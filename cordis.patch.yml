@@ -1,0 +1,6 @@
+# dsh-global-selection bundle patch.
+# Insert one Host row (the process bridge / LLM translation) and one optional
+# browser half (the settings page shown on this bundle's page in Plugins).
+- insert:
+    - id: global-selection
+      name: 'dsh-global-selection'

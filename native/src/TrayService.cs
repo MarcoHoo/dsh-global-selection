@@ -1,0 +1,249 @@
+// TrayService.cs - WinForms NotifyIcon for discoverability/status. The
+// production right-click menu is a native ContextMenuStrip: a WPF popup
+// cannot reliably receive clicks from the Windows notification-overflow
+// flyout, which collapses and takes foreground while the menu is opening.
+using System;
+using System.Diagnostics;
+using System.Drawing;
+using System.Windows.Forms;
+
+namespace DshGlobalSelection
+{
+    internal sealed class TrayService : IDisposable
+    {
+        private readonly NotifyIcon _notify;
+        private readonly Func<Palette> _getPalette;
+        private readonly Func<HelperConfig> _getConfig;
+        private readonly Func<bool> _isPaused;
+        private readonly Action _togglePause;
+        private readonly Func<bool> _openDsh;
+        private readonly Icon _icon;
+        private readonly bool _ownsIcon;
+        private readonly ContextMenuStrip _nativeMenu;
+        private TrayMenuWindow _menu;
+        private bool _disposed;
+
+        public TrayService(Func<Palette> getPalette, Func<HelperConfig> getConfig, Func<bool> isPaused,
+            Action togglePause, Func<bool> openDsh, string iconPath)
+        {
+            _getPalette = getPalette;
+            _getConfig = getConfig;
+            _isPaused = isPaused;
+            _togglePause = togglePause;
+            _openDsh = openDsh;
+
+            _notify = new NotifyIcon();
+            _nativeMenu = BuildNativeMenu();
+            string iconSource;
+            _icon = LoadIcon(iconPath, out _ownsIcon, out iconSource);
+            try
+            {
+                _notify.Icon = _icon;
+                _notify.Text = "DSH 全局划词";
+                _notify.MouseDoubleClick += OnMouseDoubleClick;
+                _notify.ContextMenuStrip = _nativeMenu;
+                _notify.Visible = true;
+                Log.Info("tray icon shown (iconSource=" + iconSource + ")");
+            }
+            catch (Exception ex)
+            {
+                Log.Exception("tray init", ex);
+            }
+            Refresh();
+        }
+
+        /// <summary>
+        /// Native WinForms tray menu. Entries are rebuilt on each Opening so
+        /// pause state and the feature switch are always current.
+        /// </summary>
+        private ContextMenuStrip BuildNativeMenu()
+        {
+            ContextMenuStrip menu = new ContextMenuStrip();
+            menu.Font = new Font("Microsoft YaHei UI", 9F);
+            menu.Opening += delegate
+            {
+                try
+                {
+                    menu.Items.Clear();
+                    HelperConfig cfg = _getConfig();
+                    bool paused = _isPaused();
+                    string status = !cfg.Enabled ? "全局划词 · 已关闭" : (paused ? "全局划词 · 已暂停" : "全局划词 · 运行中");
+                    ToolStripMenuItem header = new ToolStripMenuItem(status);
+                    header.Enabled = false;
+                    menu.Items.Add(header);
+                    menu.Items.Add(new ToolStripSeparator());
+
+                    ToolStripMenuItem pause = new ToolStripMenuItem(paused ? "继续划词" : "暂停划词");
+                    pause.Click += delegate
+                    {
+                        try { _togglePause(); } catch (Exception ex) { Log.Exception("tray pause", ex); }
+                    };
+                    menu.Items.Add(pause);
+
+                    ToolStripMenuItem open = new ToolStripMenuItem("打开 DeepSeek Harness");
+                    open.Click += delegate
+                    {
+                        try
+                        {
+                            if (!_openDsh()) ShowBalloon("DSH 全局划词", "未找到 DeepSeek Harness 窗口，请先打开应用。");
+                        }
+                        catch (Exception ex) { Log.Exception("tray open DSH", ex); }
+                    };
+                    menu.Items.Add(open);
+                }
+                catch (Exception ex) { Log.Exception("tray menu opening", ex); }
+            };
+            return menu;
+        }
+
+        private static Icon LoadIcon(string iconPath, out bool owns, out string source)
+        {
+            owns = false;
+            source = "SystemIcons.Application";
+            try
+            {
+                if (!string.IsNullOrEmpty(iconPath) && System.IO.File.Exists(iconPath))
+                {
+                    Icon ic = new Icon(iconPath);
+                    owns = true;
+                    source = "--icon file";
+                    return ic;
+                }
+            }
+            catch (Exception ex) { Log.Exception("load --icon", ex); }
+            try
+            {
+                string exe = Process.GetCurrentProcess().MainModule.FileName;
+                Icon ic = Icon.ExtractAssociatedIcon(exe);
+                if (ic != null) { owns = true; source = "embedded exe icon"; return ic; }
+            }
+            catch (Exception ex) { Log.Exception("extract app icon", ex); }
+            return SystemIcons.Application;
+        }
+
+        public IntPtr MenuHwnd
+        {
+            get
+            {
+                try
+                {
+                    TrayMenuWindow m = _menu;
+                    if (m != null && m.IsVisible) return m.Hwnd;
+                }
+                catch { }
+                return IntPtr.Zero;
+            }
+        }
+
+        public void Refresh()
+        {
+            if (_disposed) return;
+            try
+            {
+                HelperConfig cfg = _getConfig();
+                bool paused = _isPaused();
+                string text = "DSH 全局划词";
+                if (paused) text += " · 已暂停";
+                else if (cfg != null && !cfg.Enabled) text += " · 已关闭";
+                _notify.Text = text;
+            }
+            catch (Exception ex) { Log.Exception("tray refresh", ex); }
+        }
+
+        private void OnMouseDoubleClick(object sender, MouseEventArgs e)
+        {
+            if (_disposed) return;
+            if (e.Button == MouseButtons.Left)
+            {
+                if (!_openDsh()) ShowBalloon("DSH 全局划词", "未找到 DeepSeek Harness 窗口，请先打开应用。");
+            }
+        }
+
+        public void ShowMenuForDev() { ShowMenu(); }
+
+        /// <summary>Test/status hook: the open menu window (or null).</summary>
+        public System.Windows.Window MenuWindowForSnapshot
+        {
+            get
+            {
+                try { TrayMenuWindow m = _menu; if (m != null && m.IsVisible) return m; } catch { }
+                return null;
+            }
+        }
+
+        private void ShowMenu()
+        {
+            try
+            {
+                if (_menu != null)
+                {
+                    try { _menu.Close(); } catch { }
+                    _menu = null;
+                }
+                HelperConfig cfg = _getConfig();
+                TrayMenuWindow m = new TrayMenuWindow(_getPalette(), cfg.Enabled, _isPaused(), cfg.Hotkey,
+                    delegate { _togglePause(); }, delegate { _openDsh(); });
+                m.Closed += delegate
+                {
+                    if (ReferenceEquals(_menu, m)) _menu = null;
+                };
+                _menu = m;
+                m.ShowAtCursor();
+            }
+            catch (Exception ex)
+            {
+                Log.Exception("tray menu", ex);
+                _menu = null;
+            }
+        }
+
+        public void ShowBalloon(string title, string text)
+        {
+            if (_disposed) return;
+            try
+            {
+                _notify.BalloonTipTitle = title;
+                _notify.BalloonTipText = text;
+                _notify.ShowBalloonTip(2800);
+            }
+            catch { }
+        }
+
+        /// <summary>Close the tray menu if it is open (called on any outside mouse-down).</summary>
+        public void CloseMenu()
+        {
+            try
+            {
+                TrayMenuWindow m = _menu;
+                _menu = null;
+                if (m != null) m.Close();
+            }
+            catch { }
+        }
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            try
+            {
+                if (_menu != null) { _menu.Close(); _menu = null; }
+            }
+            catch { }
+            try
+            {
+                _notify.Visible = false;
+                _notify.ContextMenuStrip = null;
+                _notify.MouseDoubleClick -= OnMouseDoubleClick;
+                _notify.Dispose();
+            }
+            catch { }
+            try { _nativeMenu.Dispose(); } catch { }
+            try
+            {
+                if (_ownsIcon && _icon != null) _icon.Dispose();
+            }
+            catch { }
+        }
+    }
+}

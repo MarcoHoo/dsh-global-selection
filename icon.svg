@@ -1,0 +1,27 @@
+<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="gsel-frame" x1="5" y1="10" x2="27" y2="29" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#86B7FF"/>
+      <stop offset="1" stop-color="#5576FF"/>
+    </linearGradient>
+    <linearGradient id="gsel-lines" x1="10" y1="14" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#D0E2FF"/>
+      <stop offset="1" stop-color="#8AB4FF"/>
+    </linearGradient>
+    <linearGradient id="gsel-spark" x1="24" y1="4" x2="32" y2="13" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F6E8FF"/>
+      <stop offset="0.55" stop-color="#C4B5FD"/>
+      <stop offset="1" stop-color="#7C8CFF"/>
+    </linearGradient>
+    <mask id="gsel-spark-cut">
+      <rect width="36" height="36" fill="#fff"/>
+      <path d="M27.7 3.8C28.2 6.8 29.2 7.8 32.2 8.3C29.2 8.8 28.2 9.8 27.7 12.8C27.2 9.8 26.2 8.8 23.2 8.3C26.2 7.8 27.2 6.8 27.7 3.8Z" fill="#000"/>
+    </mask>
+  </defs>
+  <g mask="url(#gsel-spark-cut)">
+    <rect x="4.75" y="10.75" width="22.5" height="18.5" rx="5.25" fill="url(#gsel-frame)" fill-opacity="0.14" stroke="url(#gsel-frame)" stroke-width="2"/>
+    <path d="M10.25 15.75H21.25M10.25 19.75H18.25M10.25 23.75H15.25" stroke="url(#gsel-lines)" stroke-width="2.25" stroke-linecap="round"/>
+  </g>
+  <path d="M27.7 3.8C28.2 6.8 29.2 7.8 32.2 8.3C29.2 8.8 28.2 9.8 27.7 12.8C27.2 9.8 26.2 8.8 23.2 8.3C26.2 7.8 27.2 6.8 27.7 3.8Z" fill="url(#gsel-spark)"/>
+  <path d="M31.65 13.9C31.87 15.1 32.27 15.5 33.47 15.72C32.27 15.94 31.87 16.34 31.65 17.54C31.43 16.34 31.03 15.94 29.83 15.72C31.03 15.5 31.43 15.1 31.65 13.9Z" fill="#B6A7FF"/>
+</svg>

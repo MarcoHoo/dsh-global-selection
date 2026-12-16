@@ -1,0 +1,151 @@
+// ToolbarView.cs - the compact action pill shown next to a fresh selection.
+using System;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+
+namespace DshGlobalSelection
+{
+    internal enum ToolbarFeedback
+    {
+        None,
+        Copied,
+        CopyFailed
+    }
+
+    internal sealed class ToolbarView : UserControl
+    {
+        public const double ShadowMargin = 18;
+
+        private readonly Border _pill;
+        private readonly Border _divider;
+        private readonly Border _divider2;
+        private readonly DshButton _translateBtn;
+        private readonly DshButton _copyBtn;
+        private readonly DshButton _historyBtn;
+        private Palette _palette;
+        private ToolbarFeedback _feedback = ToolbarFeedback.None;
+
+        public event EventHandler TranslateClicked;
+        public event EventHandler CopyClicked;
+        public event EventHandler HistoryClicked;
+
+        public ToolbarView(Palette palette)
+        {
+            _palette = palette;
+            Focusable = false;
+            SnapsToDevicePixels = true;
+            UseLayoutRounding = true;
+
+            _pill = new Border();
+            _pill.Margin = new Thickness(ShadowMargin);
+            _pill.CornerRadius = new CornerRadius(14);
+            _pill.BorderThickness = new Thickness(1);
+            _pill.Padding = new Thickness(6, 5, 6, 5);
+            _pill.Effect = Ui.Shadow(palette);
+            _pill.SnapsToDevicePixels = true;
+
+            StackPanel sp = new StackPanel();
+            sp.Orientation = Orientation.Horizontal;
+            sp.VerticalAlignment = VerticalAlignment.Center;
+
+            _translateBtn = new DshButton(palette, ButtonVariant.ToolbarAccent, "翻译", Ui.IconSparkle, true, 15, 30, 9,
+                new Thickness(9, 0, 10, 0), IconTone.Accent, false);
+            System.Windows.Automation.AutomationProperties.SetName(_translateBtn, "翻译");
+
+            _divider = new Border();
+            _divider.Width = 1;
+            _divider.Height = 16;
+            _divider.Margin = new Thickness(2, 0, 2, 0);
+            _divider.VerticalAlignment = VerticalAlignment.Center;
+
+            _copyBtn = new DshButton(palette, ButtonVariant.Toolbar, "复制", Ui.IconCopy, false, 15, 30, 9,
+                new Thickness(9, 0, 11, 0), IconTone.MatchText, false);
+            System.Windows.Automation.AutomationProperties.SetName(_copyBtn, "复制");
+
+            _divider2 = new Border();
+            _divider2.Width = 1;
+            _divider2.Height = 16;
+            _divider2.Margin = new Thickness(2, 0, 2, 0);
+            _divider2.VerticalAlignment = VerticalAlignment.Center;
+
+            _historyBtn = new DshButton(palette, ButtonVariant.Toolbar, "历史", Ui.IconHistory, false, 15, 30, 9,
+                new Thickness(9, 0, 11, 0), IconTone.MatchText, false);
+            System.Windows.Automation.AutomationProperties.SetName(_historyBtn, "历史");
+            ToolTipService.SetToolTip(_historyBtn, "查看最近一次翻译");
+
+            _translateBtn.Click += delegate
+            {
+                EventHandler h = TranslateClicked;
+                if (h != null) h(this, EventArgs.Empty);
+            };
+            _copyBtn.Click += delegate
+            {
+                EventHandler h = CopyClicked;
+                if (h != null) h(this, EventArgs.Empty);
+            };
+            _historyBtn.Click += delegate
+            {
+                EventHandler h = HistoryClicked;
+                if (h != null) h(this, EventArgs.Empty);
+            };
+
+            sp.Children.Add(_translateBtn);
+            sp.Children.Add(_divider);
+            sp.Children.Add(_copyBtn);
+            sp.Children.Add(_divider2);
+            sp.Children.Add(_historyBtn);
+            _pill.Child = sp;
+            Content = _pill;
+            ApplyPalette(palette);
+        }
+
+        public Button TranslateButton { get { return _translateBtn; } }
+        public Button CopyButton { get { return _copyBtn; } }
+        public Button HistoryButton { get { return _historyBtn; } }
+        public ToolbarFeedback Feedback { get { return _feedback; } }
+
+        public void ApplyPalette(Palette p)
+        {
+            _palette = p;
+            _pill.Background = p.ToolbarBg;
+            _pill.BorderBrush = p.ToolbarBorder;
+            Ui.SetShadow(_pill, p);
+            _divider.Background = p.ToolbarDivider;
+            _divider2.Background = p.ToolbarDivider;
+            _translateBtn.ApplyPalette(p);
+            _copyBtn.ApplyPalette(p);
+            _historyBtn.ApplyPalette(p);
+            ApplyFeedbackVisual();
+        }
+
+        public void SetFeedback(ToolbarFeedback f)
+        {
+            _feedback = f;
+            ApplyFeedbackVisual();
+        }
+
+        private void ApplyFeedbackVisual()
+        {
+            Palette p = _palette;
+            if (_feedback == ToolbarFeedback.Copied)
+            {
+                _copyBtn.SetVariant(ButtonVariant.Toolbar);
+                _copyBtn.SetTone(ButtonTone.Success);
+                _copyBtn.SetLabel("已复制", Ui.IconCheck, false);
+            }
+            else if (_feedback == ToolbarFeedback.CopyFailed)
+            {
+                _copyBtn.SetVariant(ButtonVariant.Toolbar);
+                _copyBtn.SetTone(ButtonTone.Error);
+                _copyBtn.SetLabel("复制失败", Ui.IconError, false);
+            }
+            else
+            {
+                _copyBtn.SetVariant(ButtonVariant.Toolbar);
+                _copyBtn.SetTone(ButtonTone.None);
+                _copyBtn.SetLabel("复制", Ui.IconCopy, false);
+            }
+        }
+    }
+}

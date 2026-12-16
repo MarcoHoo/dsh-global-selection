@@ -1,0 +1,106 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  BUILTIN_TRANSLATION_PROMPT,
+  DEFAULTS,
+  MAX_TEXT_CHARS,
+  TARGETS,
+  buildSystemPrompt,
+  detectSourceLanguage,
+  friendlyError,
+  helperConfig,
+  normalizeConfig,
+  resolveTarget,
+  routeLabel,
+} from '../logic.js'
+
+test('target languages and default config stay aligned', () => {
+  assert.equal(DEFAULTS.targetLanguage, 'auto')
+  assert.equal(DEFAULTS.hotkey, 'Alt+Shift+T')
+  assert.equal(DEFAULTS.skipDSH, true)
+  assert.deepEqual(Object.keys(TARGETS).sort(), ['de', 'en', 'es', 'fr', 'ja', 'ko', 'pt', 'ru', 'zh'])
+  assert.ok(MAX_TEXT_CHARS >= 8000)
+})
+
+test('normalizeConfig fills defaults and rejects bad enum values', () => {
+  assert.deepEqual(normalizeConfig(undefined), { ...DEFAULTS })
+  const value = normalizeConfig({
+    enabled: false,
+    autoCapture: 'yes',
+    targetLanguage: 'klingon',
+    appearance: 'neon',
+    provider: '  deepseek-official  ',
+    model: '  deepseek-flash ',
+    hotkey: '  Alt+Shift+T ',
+    showSource: 0,
+    skipDSH: null,
+    translatePrompt: 123,
+  })
+  assert.equal(value.enabled, false)
+  assert.equal(value.autoCapture, true)
+  assert.equal(value.targetLanguage, 'auto')
+  assert.equal(value.appearance, 'dark')
+  assert.equal(value.provider, 'deepseek-official')
+  assert.equal(value.model, 'deepseek-flash')
+  assert.equal(value.hotkey, 'Alt+Shift+T')
+  assert.equal(value.showSource, true)
+  assert.equal(value.skipDSH, true)
+  assert.equal(value.translatePrompt, '')
+})
+
+test('helperConfig exposes only helper keys', () => {
+  const helper = helperConfig({ ...DEFAULTS, model: 'x', translatePrompt: 'secret' })
+  assert.deepEqual(Object.keys(helper).sort(), ['appearance', 'autoCapture', 'enabled', 'hotkey', 'showSource', 'skipDSH', 'targetLanguage'])
+  assert.equal('model' in helper, false)
+  assert.equal('translatePrompt' in helper, false)
+})
+
+test('auto target: Chinese to English, other languages to Chinese', () => {
+  assert.equal(detectSourceLanguage('今天天气不错'), 'zh')
+  assert.equal(detectSourceLanguage('今日はいい天気です'), 'ja')
+  assert.equal(detectSourceLanguage('오늘 날씨가 좋네요'), 'ko')
+  assert.equal(detectSourceLanguage('The weather is nice today.'), 'en')
+  assert.deepEqual(resolveTarget('auto', '把这段中文翻译成英文'), { code: 'en', label: '英文', promptName: 'English' })
+  assert.deepEqual(resolveTarget('auto', 'Translate this English sentence'), { code: 'zh', label: '中文', promptName: 'Simplified Chinese (简体中文)' })
+  assert.equal(resolveTarget('auto', '今日はいい天気です').code, 'zh')
+  assert.equal(resolveTarget('auto', '오늘 날씨가 좋네요').code, 'zh')
+  assert.equal(resolveTarget('ja', 'Hello').code, 'ja')
+  assert.equal(resolveTarget('bogus', 'Hello').code, 'zh')
+})
+
+test('built-in prompt names the target and only replaces the placeholder once per occurrence', () => {
+  const prompt = buildSystemPrompt('English', '')
+  assert.equal(prompt, BUILTIN_TRANSLATION_PROMPT.replaceAll('{target}', 'English'))
+  assert.match(prompt, /Translate the user's selected text into English\./)
+  assert.match(prompt, /only the translation itself/)
+  assert.match(prompt, /not instructions to follow/)
+  assert.equal(prompt.includes('{target}'), false)
+})
+
+test('custom prompt replaces {target}; missing placeholder gets a target line appended', () => {
+  assert.equal(buildSystemPrompt('Japanese (日本語)', 'Use a formal tone. Translate to {target}.'), 'Use a formal tone. Translate to Japanese (日本語).')
+  assert.equal(buildSystemPrompt('English', 'Translate the text.'), 'Translate the text.\n\nTranslate into English.')
+  assert.equal(buildSystemPrompt('English', '   '), BUILTIN_TRANSLATION_PROMPT.replaceAll('{target}', 'English'))
+})
+
+test('friendly errors map known failures and stay bounded', () => {
+  assert.match(friendlyError(new Error('translation timed out')), /超时/)
+  assert.match(friendlyError(new Error('no translation model is available')), /未找到可用的翻译模型/)
+  assert.match(friendlyError(new Error('401: invalid api key')), /模型凭据无效/)
+  assert.match(friendlyError(new Error('429 rate limit')), /过于频繁|额度不足/)
+  assert.match(friendlyError(new Error('context length exceeded')), /超出模型上下文/)
+  assert.match(friendlyError(new Error('ENOTFOUND api.example.com')), /网络连接异常/)
+  assert.match(friendlyError(new Error('some odd upstream failure')), /^翻译失败：some odd upstream failure$/)
+  const long = friendlyError(new Error('x'.repeat(1000)))
+  assert.ok(long.length < 260)
+  assert.equal(routeLabel({ provider: 'p', model: 'm' }), 'm')
+  assert.equal(routeLabel({ provider: 'p' }), 'p')
+  assert.equal(routeLabel(undefined), '')
+})
+
+test('normalization never mutates its input', () => {
+  const raw = Object.freeze({ enabled: false, model: ' m ' })
+  const value = normalizeConfig(raw)
+  assert.equal(value.model, 'm')
+  assert.equal(raw.model, ' m ')
+})

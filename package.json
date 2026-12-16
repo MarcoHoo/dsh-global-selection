@@ -1,0 +1,65 @@
+{
+  "name": "dsh-global-selection",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Windows global selection popup for DeepSeek Harness: select text in any app, then 翻译 with DSH's configured model or 复制 to the clipboard.",
+  "keywords": [
+    "deepseek",
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "selection",
+    "translate",
+    "clipboard",
+    "windows"
+  ],
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "logic.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "icon.ico",
+    "native/GlobalSelection.exe",
+    "native/GlobalSelection.exe.config",
+    "native/README.md",
+    "native/build.ps1",
+    "native/app.manifest",
+    "native/app.config",
+    "native/assets",
+    "native/src",
+    "test",
+    "docs",
+    "README.md",
+    "README.en.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build:native": "powershell -NoProfile -ExecutionPolicy Bypass -File native/build.ps1",
+    "test:logic": "node --test test/logic.test.mjs"
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "3.20.0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  },
+  "engines": {
+    "dsh": "^0.3.0-rc.2"
+  }
+}
