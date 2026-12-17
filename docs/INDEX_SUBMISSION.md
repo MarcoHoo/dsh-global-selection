@@ -16,7 +16,8 @@
 ## 当前公开索引状态（2026-12-17 核对）
 
 - 已添加的索引：`https://dshopen.org/index.json`（开放插件市场），当前共 854 个插件；
-- 搜索 `dsh-global-selection` / `MarcoHoo` / `global-selection`：**尚未收录**；
+- 提交前搜索 `dsh-global-selection` / `MarcoHoo` / `global-selection`：尚未收录；2026-12-17 已提交收录申请 [#1153](https://github.com/polang233/dsh-plugin-index/issues/1153)（状态以 Issue 页面为准，当前为 OPEN，等待维护者审核）；
+- 本次提交对应的固定 GitHub 提交：`8d79d7a214141bd34c6ac30e4e85ea00f297b2bd`（版本 `1.0.0`）；
 - 仓库 `https://github.com/MarcoHoo/dsh-global-selection` 已公开，许可证 MIT，默认分支 `main`；
 - npm 上没有 `dsh-global-selection`（未发布 npm），因此走**固定 GitHub 提交**收录路径；不需要先发布 npm；
 - 已满足/补齐的条件：
@@ -27,6 +28,8 @@
   - 依赖 `@deepseek-ai/schemastery@3.20.0` 为公开 npm 包。
 
 ## 提交步骤
+
+> 本次（2026-12-17）已完成下面第 1–3 步：元数据提交已推送，收录申请已提交为 [#1153](https://github.com/polang233/dsh-plugin-index/issues/1153)。以下步骤保留作为后续更新、重新申请或其他索引投稿时参考。
 
 1. 把本次元数据/文档改动提交并推送到 GitHub，然后取得**完整 40 位**提交 SHA：
 
