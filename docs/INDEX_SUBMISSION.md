@@ -1,0 +1,83 @@
+# 提交到开放插件市场（dshopen.org）
+
+## 先分清两种「标题」
+
+| 出现位置 | 数据来源 | 本插件当前值 |
+| --- | --- | --- |
+| DSH「插件 → 已安装」、插件详情页 | 包内 `locale/zh.json`、`locale/en.json` 的 `meta.title` | 中文 `全局划词`；English `Global selection popup` |
+| DSH「插件 → 发现」列表 | 所添加的**公开索引**里的 `plugins[].title`（`{ "zh": "...", "en": "..." }`）；浏览时只读索引，不读你本地安装的包 | 尚未收录，因此发现页搜不到 |
+
+所以：
+
+- 本地已安装插件的标题/简介，改 `locale/*.json` 的 `meta.title` / `meta.description` 并重新加载插件即可（本次已更新简介，标题保持 `全局划词` / `Global selection popup`）。
+- 「发现」页里别人的插件有标题，是因为他们已经被对应的公开索引收录。`dshopen.org` 的构建在收录时读取发布包/固定提交归档中的 `locale/en.json` 与 `locale/zh.json` 来生成名称和介绍，维护者的编辑文案可以覆盖；所以要把标题写在这两个 locale 文件里（本插件已设好），并在申请里写明希望使用的中英文名称。
+- 索引里的 `title` 最终是索引自己的字段；插件包里标题再完整，也不会自动出现在别人的索引里。只有当你自己托管一个索引时，才能在自己的索引 JSON 里直接设置 `title`、`plugins` 和版本来源，然后把该索引地址添加到「发现 → 添加索引源」。
+
+## 当前公开索引状态（2026-12-17 核对）
+
+- 已添加的索引：`https://dshopen.org/index.json`（开放插件市场），当前共 854 个插件；
+- 搜索 `dsh-global-selection` / `MarcoHoo` / `global-selection`：**尚未收录**；
+- 仓库 `https://github.com/MarcoHoo/dsh-global-selection` 已公开，许可证 MIT，默认分支 `main`；
+- npm 上没有 `dsh-global-selection`（未发布 npm），因此走**固定 GitHub 提交**收录路径；不需要先发布 npm；
+- 已满足/补齐的条件：
+  - `package.json` 声明 `dsh.bundle.patch`（`./cordis.patch.yml`）、`engines.dsh`（`^0.3.0-rc.2`）、`license: MIT`；
+  - `repository` / `homepage` / `bugs` 字段（本次补齐；投稿常见退回原因之一就是缺 `repository`）；
+  - `native/GlobalSelection.exe` 与 `native/GlobalSelection.exe.config` 已随 Git 提交（构建产物在仓库里，安装目录可直接运行）；
+  - `icon.svg` / `icon.ico`、README、截图在仓库内；
+  - 依赖 `@deepseek-ai/schemastery@3.20.0` 为公开 npm 包。
+
+## 提交步骤
+
+1. 把本次元数据/文档改动提交并推送到 GitHub，然后取得**完整 40 位**提交 SHA：
+
+   ```powershell
+   git -C E:\MApp\dsh-global-selection add -A
+   git -C E:\MApp\dsh-global-selection commit -m "docs: update metadata and marketplace notes"
+   git -C E:\MApp\dsh-global-selection push
+   git -C E:\MApp\dsh-global-selection rev-parse HEAD
+   ```
+
+2. 打开收录申请（GitHub 表单）：
+
+   <https://github.com/polang233/dsh-plugin-index/issues/new?template=plugin-add.yml>
+
+3. 按下表填写：
+
+   | 字段 | 填写内容 |
+   | --- | --- |
+   | 插件地址 / Plugin link | `https://github.com/MarcoHoo/dsh-global-selection` |
+   | 简短说明 / Summary | 见下方「可直接粘贴的申请文案」 |
+   | 插件实际效果 / Screenshots | 可选。可附 `docs/screenshots/toolbar.png`、`translation-card.png`、`translation-card-light.png`（均为原生界面预览；如有真实桌面使用截图更好，注意遮住个人信息） |
+   | 补充信息 / Additional details | 标题请求：中文「全局划词」，English「Global selection popup」；版本 `1.0.0`；固定 GitHub 提交：`<粘贴第 1 步的完整 40 位 SHA>`；许可证 MIT；测试环境 DSH `0.3.0-rc.2`、Windows 10 22H2（本机测试）；目标平台 Windows 10/11；无 npm 发布，使用固定提交收录；入口与补丁在仓库根，`native/GlobalSelection.exe` 及配置已随提交，可从仓库直接安装 |
+
+### 可直接粘贴的申请文案
+
+中文：
+
+> Windows 全局划词翻译插件：在任意应用里选中文字，光标旁弹出「翻译 / 复制 / 历史」悬浮条。翻译调用 DSH 当前配置的模型并流式显示；复制把选中文字写入剪贴板；历史直接打开最近一次翻译。译文卡片支持目标语言下拉、拖动/缩放、翻译历史侧栏和本地历史保存。仅支持 Windows 10/11，默认快捷键 Alt+Shift+T。
+
+English:
+
+> Global text-selection translator for Windows: select text in any app to translate with DSH's configured model, copy the selection, or reopen the most recent translation. Includes a target-language dropdown, a draggable/resizable result card, a local translation-history sidebar and configurable hotkey. Windows 10/11 only; default hotkey Alt+Shift+T.
+
+### 补充信息模板
+
+```text
+Desired title: 全局划词 / Global selection popup
+Repository: https://github.com/MarcoHoo/dsh-global-selection
+Version: 1.0.0
+Pinned commit: <完整 40 位 SHA>
+License: MIT
+DSH: 0.3.0-rc.2
+Platform: Windows 10 22H2 (tested); target Windows 10/11
+Install source: pinned GitHub commit (no npm release)
+```
+
+4. 维护者会核对包归属、许可证、补丁、入口与构建产物，并做一次安全审查。有问题会在 Issue 中回复；按要求补充后，在原 Issue 回复新的版本或提交 SHA 即可。
+5. 通过后会出现在 `dshopen.org` 索引里；在 DSH「发现」页刷新即可搜到「全局划词」。标题、简介、图标由维护者写入索引；以后要改名称/简介/仓库，再用同一个「插件收录申请」表单说明要更正的内容。
+
+## 备注
+
+- 收录后默认跟踪 npm `latest`；本插件走固定提交，所以以后每次升级都需要回到原 Issue 回复新版本号或新提交 SHA，由维护者重新核对。
+- 如果以后发布 npm：去掉 `private: true`，按 `files` 清单打包并发布，维护者可将来源改为 npm；这并非现在收录的必要条件。
+- 其他社区索引（如 awesome-dsh-plugin 等）各有自己的收录流程；被 dshopen.org 收录不会自动出现在其他索引。
