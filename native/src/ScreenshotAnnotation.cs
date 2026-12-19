@@ -33,6 +33,15 @@ namespace DshGlobalSelection
         public double X, Y;
         public double FontSizePx = 24;
         public double WrapWidthPx = 360;
+        public string FontFamily = "";
+        public bool Bold;
+        public bool Italic;
+        public bool TextStroke;
+        public double AngleDeg;
+        public double CenterX;
+        public double CenterY;
+        /// <summary>Renderer-only: 1.0 normally, 0.54 for the dimmed outside-selection pass.</summary>
+        public double RenderDimFactor = 1.0;
         public Color Color = Color.FromRgb(0xFF, 0x3B, 0x30);
         public double WidthPx = 4;
         public bool Filled;
@@ -73,6 +82,9 @@ namespace DshGlobalSelection
                 dark.Kind = a.Kind; dark.X1 = a.X1; dark.Y1 = a.Y1; dark.X2 = a.X2; dark.Y2 = a.Y2;
                 dark.Points = a.Points; dark.Text = a.Text; dark.X = a.X; dark.Y = a.Y;
                 dark.FontSizePx = a.FontSizePx; dark.WrapWidthPx = a.WrapWidthPx;
+                dark.FontFamily = a.FontFamily; dark.Bold = a.Bold; dark.Italic = a.Italic; dark.TextStroke = a.TextStroke;
+                dark.AngleDeg = a.AngleDeg; dark.CenterX = a.CenterX; dark.CenterY = a.CenterY;
+                dark.RenderDimFactor = dimFactor;
                 dark.WidthPx = a.WidthPx; dark.Filled = a.Filled;
                 dark.Color = Color.FromArgb(a.Color.A,
                     (byte)Math.Max(0, Math.Min(255, (int)Math.Round(a.Color.R * dimFactor))),
@@ -198,14 +210,47 @@ namespace DshGlobalSelection
             if (string.IsNullOrEmpty(a.Text)) return;
             try
             {
+                FontFamily family = string.IsNullOrEmpty(a.FontFamily) ? Ui.Font : new FontFamily(a.FontFamily);
+                Typeface tf = new Typeface(family, a.Italic ? FontStyles.Italic : FontStyles.Normal,
+                    a.Bold ? FontWeights.Bold : FontWeights.Normal, FontStretches.Normal);
                 SolidColorBrush brush = new SolidColorBrush(a.Color);
                 brush.Freeze();
                 FormattedText ft = new FormattedText(a.Text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-                    new Typeface(Ui.Font, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
-                    Math.Max(1.0, a.FontSizePx), brush, 1.0);
+                    tf, Math.Max(1.0, a.FontSizePx), brush, 1.0);
                 if (a.WrapWidthPx > 1) ft.MaxTextWidth = a.WrapWidthPx;
                 ft.TextAlignment = TextAlignment.Left;
-                dc.DrawText(ft, new Point(a.X, a.Y));
+                bool rotated = Math.Abs(a.AngleDeg) > 0.001;
+                if (rotated)
+                {
+                    double cx = a.CenterX, cy = a.CenterY;
+                    if (Math.Abs(cx) < 0.001 && Math.Abs(cy) < 0.001)
+                    {
+                        cx = a.X + (a.WrapWidthPx > 1 ? a.WrapWidthPx : ft.Width) / 2.0;
+                        cy = a.Y + ft.Height / 2.0;
+                    }
+                    dc.PushTransform(new RotateTransform(a.AngleDeg, cx, cy));
+                }
+                if (a.TextStroke)
+                {
+                    Geometry geo = ft.BuildGeometry(new Point(a.X, a.Y));
+                    if (geo != null)
+                    {
+                        double f = Math.Max(0.0, Math.Min(1.0, a.RenderDimFactor));
+                        byte outlineByte = (byte)Math.Max(0, Math.Min(255, (int)Math.Round(255.0 * f)));
+                        SolidColorBrush outlineBrush = new SolidColorBrush(Color.FromArgb(255, outlineByte, outlineByte, outlineByte));
+                        outlineBrush.Freeze();
+                        Pen outline = new Pen(outlineBrush, Math.Max(1.5, a.FontSizePx * 0.085));
+                        outline.LineJoin = PenLineJoin.Round;
+                        outline.Freeze();
+                        geo.Freeze();
+                        dc.DrawGeometry(brush, outline, geo);
+                    }
+                }
+                else
+                {
+                    dc.DrawText(ft, new Point(a.X, a.Y));
+                }
+                if (rotated) dc.Pop();
             }
             catch { }
         }

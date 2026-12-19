@@ -329,6 +329,32 @@ namespace DshGlobalSelection
                         SendDevState();
                         break;
                     }
+                case "dev-screenshot-font":
+                    {
+                        string family = Json.Str(msg, "family") ?? "";
+                        bool ok = _screenshot != null && _screenshot.DevSetTextFontFamily(family);
+                        Log.Info("dev-screenshot-font ok=" + ok + " family=" + Safe(family));
+                        SendDevState();
+                        break;
+                    }
+                case "dev-screenshot-fontsize":
+                    {
+                        string raw = Json.Str(msg, "value") ?? "";
+                        double px;
+                        bool parsed = double.TryParse(raw, out px);
+                        bool ok = parsed && _screenshot != null && _screenshot.DevSetTextFontSize(px);
+                        Log.Info("dev-screenshot-fontsize ok=" + ok + " value=" + Safe(raw));
+                        SendDevState();
+                        break;
+                    }
+                case "dev-screenshot-typing":
+                    {
+                        string text = Json.Str(msg, "text") ?? "";
+                        bool ok = _screenshot != null && _screenshot.DevTypeText(text);
+                        Log.Info("dev-screenshot-typing ok=" + ok + " chars=" + text.Length);
+                        SendDevState();
+                        break;
+                    }
                 case "dev-screenshot-text":
                     {
                         string text = Json.Str(msg, "text") ?? "";

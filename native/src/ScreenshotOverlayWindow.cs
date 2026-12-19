@@ -2,6 +2,7 @@
 // 8-handle selection, Snipaste-style icon toolbar + contextual style panel and annotations.
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -9,6 +10,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 
@@ -23,7 +25,7 @@ namespace DshGlobalSelection
         public event Action QuickSaveRequested;
         public event Action CancelRequested;
 
-        private enum Gesture { None, Select, Move, Resize, Annotate }
+        private enum Gesture { None, Select, Move, Resize, Annotate, TextScale, TextRotate }
 
         private static readonly Color SnipBlue = Color.FromRgb(0x20, 0x80, 0xF0);
         private static readonly Color SnipBg = Color.FromRgb(0xF2, 0xF2, 0xF2);
@@ -65,10 +67,35 @@ namespace DshGlobalSelection
         private readonly Stack<ScreenshotAnnotation> _redo = new Stack<ScreenshotAnnotation>();
         private ScreenshotAnnotation _preview;
         private TextBox _textBox;
+        private Canvas _textEditRoot;
+        private Border[] _textScaleHandles;
+        private Border _textRotateHandle;
         private bool _textEditing;
         private Point _textAtPx;
         private const double TextFontDip = 16.0;
         private const double TextWrapDip = 240.0;
+        // Persistent text style for the next/active text annotation (Snipaste text panel).
+        private bool _textBold;
+        private bool _textItalic;
+        private bool _textStroke;
+        private string _textFontFamily = "";
+        private double _textFontSizePx; // physical snapshot px; dropdown and scaling use this value
+        private double _textWrapWidthPx; // physical px, scales together with font size
+        private double _textAngleDeg;
+        private bool _textDefaultsReady;
+        private ComboBox _textFontCombo;
+        private ComboBox _textSizeCombo;
+        private bool _textStyleBuilding;
+        private List<string> _fontNames;
+        // Text handle gesture state
+        private double _textGestureStartFont;
+        private double _textGestureStartWrap;
+        private double _textGestureCenterX, _textGestureCenterY;
+        private double _textGestureStartDist = 1.0;
+        private double _textGestureStartPointerAngle;
+        private double _textGestureStartAngle;
+        private double _textScaleLastLogFont = -1;
+        private double _textScaleLastLogWrap = -1;
 
         private Gesture _gesture = Gesture.None;
         private ScreenshotHandle _handle = ScreenshotHandle.None;
@@ -136,6 +163,7 @@ namespace DshGlobalSelection
             Width = bounds.Width / _dpiScale;
             Height = bounds.Height / _dpiScale;
 
+            _textFontFamily = PickDefaultFontFamily();
             BuildVisualTree();
             SourceInitialized += OnSourceInitialized;
             Loaded += OnLoaded;
@@ -298,6 +326,7 @@ namespace DshGlobalSelection
             _toolbarStack = new StackPanel();
             _toolbarStack.Orientation = Orientation.Vertical;
             _toolbarStack.Visibility = Visibility.Collapsed;
+            Panel.SetZIndex(_toolbarStack, 30); // above dynamic text editing chrome
             _layer.Children.Add(_toolbarStack);
 
             _root.MouseLeftButtonDown += OnRootMouseLeftDown;
@@ -360,10 +389,29 @@ namespace DshGlobalSelection
         private void OnRootSizeChanged()
         {
             if (_root == null || _root.ActualWidth <= 1 || _root.ActualHeight <= 1) return;
+            EnsureTextDefaults();
             PositionHint();
             PositionToast();
             UpdateSelectionVisual();
             if (ToolbarVisible) PositionToolbar();
+        }
+
+        private void EnsureTextDefaults()
+        {
+            if (_textDefaultsReady || RootW <= 1) return;
+            _textFontSizePx = TextFontDip * PxPerDip;
+            _textWrapWidthPx = TextWrapDip * PxPerDip;
+            _textDefaultsReady = true;
+        }
+
+        private static string PickDefaultFontFamily()
+        {
+            string[] wanted = new string[] { "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI" };
+            List<string> names = new List<string>();
+            try { foreach (FontFamily ff in Fonts.SystemFontFamilies) names.Add(ff.Source); } catch { }
+            for (int i = 0; i < wanted.Length; i++) if (names.Contains(wanted[i])) return wanted[i];
+            if (names.Count > 0) { names.Sort(StringComparer.CurrentCultureIgnoreCase); return names[0]; }
+            return "Segoe UI";
         }
 
         // ------------------------------------------------------------------
@@ -464,6 +512,266 @@ namespace DshGlobalSelection
             return bar;
         }
 
+        // ------------------------------------------------------------------
+        // textured text style panel (B / I / outline, font family, font size, colour palette)
+        // ------------------------------------------------------------------
+        private List<string> GetFontNames()
+        {
+            if (_fontNames != null) return _fontNames;
+            List<string> names = new List<string>();
+            try { foreach (FontFamily ff in Fonts.SystemFontFamilies) names.Add(ff.Source); } catch { }
+            names.Sort(StringComparer.CurrentCultureIgnoreCase);
+            if (names.Count == 0) names.Add("Segoe UI");
+            _fontNames = names;
+            return names;
+        }
+
+        private static void StyleTextCombo(ComboBox c, double width)
+        {
+            c.Width = width;
+            c.Height = 27;
+            c.FontSize = 12.5;
+            c.FontFamily = Ui.Font;
+            c.VerticalAlignment = VerticalAlignment.Center;
+            c.Margin = new Thickness(2, 0, 2, 0);
+            c.BorderBrush = NeutralBorder;
+            c.BorderThickness = new Thickness(1);
+            c.Background = Brushes.White;
+            c.MaxDropDownHeight = 300;
+            c.PreviewMouseWheel += delegate(object s, MouseWheelEventArgs e) { if (!c.IsDropDownOpen) e.Handled = true; };
+        }
+
+        private Border MakeTextToggleButton(string label, bool active, string tooltip, Action onClick, bool bold, bool italic, string fontName)
+        {
+            Border b = new Border();
+            b.Width = 31.5; b.Height = 31;
+            b.Background = active ? BlueBrush : Brushes.Transparent;
+            b.Cursor = Cursors.Hand; b.ToolTip = tooltip; b.SnapsToDevicePixels = true;
+            TextBlock t = new TextBlock();
+            t.Text = label; t.FontSize = 14.5;
+            t.FontFamily = new FontFamily(fontName);
+            t.FontWeight = bold ? FontWeights.Bold : FontWeights.Medium;
+            t.FontStyle = italic ? FontStyles.Italic : FontStyles.Normal;
+            t.Foreground = active ? WhiteBrush : IconBrush;
+            t.HorizontalAlignment = HorizontalAlignment.Center; t.VerticalAlignment = VerticalAlignment.Center;
+            b.Child = t;
+            if (!active)
+            {
+                b.MouseEnter += delegate { if (b.Background == Brushes.Transparent) b.Background = HoverBrush; };
+                b.MouseLeave += delegate { if (b.Background == HoverBrush) b.Background = Brushes.Transparent; };
+            }
+            b.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; onClick(); };
+            return b;
+        }
+
+        private Border BuildTextStylePanel()
+        {
+            _textStyleBuilding = true;
+            Border panel = new Border();
+            panel.Background = BgBrush; panel.BorderBrush = BlueBrush; panel.BorderThickness = new Thickness(1);
+            panel.Height = 33; panel.Margin = new Thickness(0, 4, 0, 0);
+            panel.HorizontalAlignment = HorizontalAlignment.Left; panel.SnapsToDevicePixels = true;
+            StackPanel row = new StackPanel(); row.Orientation = Orientation.Horizontal; row.VerticalAlignment = VerticalAlignment.Center;
+            row.Children.Add(MakeTextToggleButton("B", _textBold, "加粗（Ctrl+B）", delegate { ToggleTextBold(); }, true, false, "Segoe UI"));
+            row.Children.Add(MakeTextToggleButton("I", _textItalic, "斜体（Ctrl+I）", delegate { ToggleTextItalic(); }, false, true, "Georgia"));
+            row.Children.Add(MakeTextToggleButton("A", _textStroke, "文字描边（白色外描边）", delegate { ToggleTextStroke(); }, true, false, "Segoe UI"));
+            row.Children.Add(MakeSep());
+
+            ComboBox fontCombo = new ComboBox();
+            StyleTextCombo(fontCombo, 168);
+            fontCombo.ToolTip = "字体";
+            fontCombo.IsTextSearchEnabled = true;
+            fontCombo.ItemsSource = GetFontNames();
+            object selectedFont = fontCombo.Items.Contains(_textFontFamily) ? (object)_textFontFamily : null;
+            fontCombo.SelectedItem = selectedFont;
+            if (fontCombo.SelectedItem == null)
+            {
+                string fallback = PickDefaultFontFamily();
+                if (fontCombo.Items.Contains(fallback)) fontCombo.SelectedItem = fallback;
+            }
+            _textFontCombo = fontCombo;
+            fontCombo.SelectionChanged += delegate(object s, SelectionChangedEventArgs e)
+            {
+                if (_textStyleBuilding) return;
+                string fam = fontCombo.SelectedItem as string;
+                if (!string.IsNullOrEmpty(fam)) SetTextFontFamily(fam);
+            };
+            row.Children.Add(fontCombo);
+            row.Children.Add(MakeSep());
+
+            ComboBox sizeCombo = new ComboBox();
+            StyleTextCombo(sizeCombo, 64);
+            sizeCombo.IsEditable = true;
+            sizeCombo.IsTextSearchEnabled = false;
+            sizeCombo.ToolTip = "字体大小（6–300 px，可直接输入数值）";
+            sizeCombo.ItemsSource = new string[] { "8", "9", "10", "11", "12", "14", "16", "18", "20", "24", "28", "32", "36", "40", "48", "56", "64", "72", "96" };
+            sizeCombo.Text = FormatFontSize(_textFontSizePx);
+            _textSizeCombo = sizeCombo;
+            sizeCombo.SelectionChanged += delegate(object s, SelectionChangedEventArgs e)
+            {
+                if (_textStyleBuilding) return;
+                string v = sizeCombo.SelectedItem as string;
+                double n;
+                if (v != null && double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out n))
+                { SetTextFontSize(n); RefocusTextEditorSoft(); }
+            };
+            sizeCombo.KeyDown += delegate(object s, KeyEventArgs e)
+            {
+                if (e.Key == Key.Enter) { e.Handled = true; CommitFontSizeEntry(true); }
+            };
+            sizeCombo.LostFocus += delegate { CommitFontSizeEntry(false); };
+            row.Children.Add(sizeCombo);
+            row.Children.Add(MakeSep());
+
+            Border current = new Border();
+            current.Width = 30; current.Height = 26;
+            current.Background = Sb(_currentColor);
+            current.BorderBrush = Sb(0xFF8A8A8A);
+            current.BorderThickness = new Thickness(1);
+            current.Margin = new Thickness(2, 0, 4, 0);
+            current.VerticalAlignment = VerticalAlignment.Center;
+            current.ToolTip = "当前颜色" + (IsInSwatches(_currentColor) ? "" : " · 自定义（后续可调）");
+            row.Children.Add(current);
+
+            UniformGrid grid = new UniformGrid();
+            grid.Rows = 2; grid.Columns = 10; grid.Width = 152; grid.Height = 31;
+            grid.VerticalAlignment = VerticalAlignment.Center;
+            for (int i = 0; i < Swatches.Length; i++)
+            {
+                Color col = Swatches[i];
+                Border sb = new Border();
+                sb.Background = Sb(col);
+                sb.Margin = new Thickness(1.4, 1.3, 1.4, 1.3);
+                sb.Cursor = Cursors.Hand;
+                sb.ToolTip = HexOf(col);
+                bool selectedSwatch = SameColor(col, _currentColor);
+                sb.BorderBrush = selectedSwatch ? BlueBrush : Sb(0xFF9A9A9A);
+                sb.BorderThickness = new Thickness(selectedSwatch ? 1.6 : 0.5);
+                sb.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)
+                {
+                    e.Handled = true;
+                    // Colour changes apply live to the text being edited (no commit, unlike other tools).
+                    SetColor(col);
+                    if (_textEditing) { ApplyTextStyleToEditor(); RefocusTextEditorSoft(); }
+                };
+                grid.Children.Add(sb);
+            }
+            row.Children.Add(grid);
+            panel.Child = row;
+            _textStyleBuilding = false;
+            return panel;
+        }
+
+        private static string FormatFontSize(double px)
+        {
+            double r = Math.Round(px, 1);
+            if (Math.Abs(r - Math.Round(r)) < 0.05) return ((int)Math.Round(r)).ToString(CultureInfo.InvariantCulture);
+            return r.ToString("0.#", CultureInfo.InvariantCulture);
+        }
+
+        private void SetTextSizeComboText()
+        {
+            if (_textSizeCombo == null) return;
+            bool prev = _textStyleBuilding; _textStyleBuilding = true;
+            try { _textSizeCombo.SelectedIndex = -1; _textSizeCombo.Text = FormatFontSize(_textFontSizePx); }
+            catch { }
+            finally { _textStyleBuilding = prev; }
+        }
+
+        private void CommitFontSizeEntry(bool refocus)
+        {
+            if (_textSizeCombo == null) return;
+            string raw = (_textSizeCombo.Text ?? "").Trim();
+            double n;
+            if (raw.Length > 0 && double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out n))
+            {
+                SetTextFontSize(n);
+                if (refocus) RefocusTextEditorSoft();
+            }
+            else SetTextSizeComboText();
+        }
+
+        private void SetTextFontFamily(string family)
+        {
+            if (string.IsNullOrEmpty(family) || _textFontFamily == family) return;
+            _textFontFamily = family;
+            Log.Info("screenshot: text font=" + family);
+            if (_textEditing) { ApplyTextStyleToEditor(); RefocusTextEditorSoft(); }
+        }
+
+        private void SetTextFontSize(double px)
+        {
+            if (double.IsNaN(px) || double.IsInfinity(px)) return;
+            px = Math.Round(Math.Max(6.0, Math.Min(300.0, px)), 1);
+            if (Math.Abs(px - _textFontSizePx) < 0.05) { SetTextSizeComboText(); return; }
+            _textFontSizePx = px;
+            Log.Info("screenshot: text font size=" + FormatFontSize(px) + "px");
+            if (_textEditing && _textBox != null) ApplyTextStyleToEditor();
+            SetTextSizeComboText();
+        }
+
+        private void ToggleTextBold()
+        {
+            _textBold = !_textBold;
+            Log.Info("screenshot: text bold=" + _textBold);
+            if (_textEditing) ApplyTextStyleToEditor();
+            RebuildToolbar();
+            RefocusTextEditorSoft();
+        }
+
+        private void ToggleTextItalic()
+        {
+            _textItalic = !_textItalic;
+            Log.Info("screenshot: text italic=" + _textItalic);
+            if (_textEditing) ApplyTextStyleToEditor();
+            RebuildToolbar();
+            RefocusTextEditorSoft();
+        }
+
+        private void ToggleTextStroke()
+        {
+            _textStroke = !_textStroke;
+            Log.Info("screenshot: text stroke=" + _textStroke);
+            if (_textEditing) ApplyTextStyleToEditor();
+            RebuildToolbar();
+            RefocusTextEditorSoft();
+        }
+
+        private void RefocusTextEditorSoft()
+        {
+            if (!_textEditing || _textBox == null) return;
+            TextBox tb = _textBox;
+            Dispatcher.BeginInvoke(new Action(delegate
+            {
+                if (_textEditing && ReferenceEquals(_textBox, tb))
+                { try { tb.Focus(); Keyboard.Focus(tb); } catch { } }
+            }), DispatcherPriority.Input);
+        }
+
+        private void ApplyTextStyleToEditor()
+        {
+            if (!_textEditing || _textBox == null) return;
+            try
+            {
+                _textBox.FontFamily = string.IsNullOrEmpty(_textFontFamily) ? Ui.Font : new FontFamily(_textFontFamily);
+                _textBox.FontSize = Math.Max(1.0, _textFontSizePx / PxPerDip);
+                _textBox.FontWeight = _textBold ? FontWeights.Bold : FontWeights.Normal;
+                _textBox.FontStyle = _textItalic ? FontStyles.Italic : FontStyles.Normal;
+                _textBox.Foreground = Sb(_currentColor);
+                if (_textStroke)
+                {
+                    DropShadowEffect glow = new DropShadowEffect();
+                    glow.Color = Colors.White; glow.ShadowDepth = 0; glow.Opacity = 1.0;
+                    glow.BlurRadius = Math.Max(3.0, _textBox.FontSize * 0.16);
+                    _textBox.Effect = glow;
+                }
+                else _textBox.Effect = null;
+                AdjustTextHeight(_textBox);
+                LayoutTextEditChrome();
+            }
+            catch { }
+        }
+
         private Border MakeStyleChoice(string icon, bool active, string tooltip, Action onClick)
         {
             Border b = new Border();
@@ -487,6 +795,7 @@ namespace DshGlobalSelection
 
         private Border BuildStylePanel()
         {
+            if (_tool == ScreenshotTool.Text) return BuildTextStylePanel();
             Border panel = new Border();
             panel.Background = BgBrush;
             panel.BorderBrush = BlueBrush;
@@ -646,7 +955,7 @@ namespace DshGlobalSelection
             RebuildToolbar();
         }
 
-        private void SetColor(Color c) { _currentColor = c; ResetStatus(); RebuildToolbar(); }
+        private void SetColor(Color c) { _currentColor = c; ResetStatus(); if (_textEditing && _tool == ScreenshotTool.Text) ApplyTextStyleToEditor(); RebuildToolbar(); }
 
         private void ToggleShapeFill()
         {
@@ -893,17 +1202,17 @@ namespace DshGlobalSelection
             if (_closing) return;
             if (IsInToolbar(e.OriginalSource)) return;
             if (IsInTextBox(e.OriginalSource)) return;
-            if (_textEditing) CommitActiveText();
             Point pos = e.GetPosition(_root);
             int px, py; DipToPixel(pos, out px, out py);
             bool accepted = HandlePointerDown(px, py);
-            if (accepted && !_textEditing) { try { _root.CaptureMouse(); } catch { } }
+            if (accepted && (!_textEditing || _gesture == Gesture.TextScale || _gesture == Gesture.TextRotate)) { try { _root.CaptureMouse(); } catch { } }
             if (accepted) e.Handled = true;
         }
 
         private void OnRootMouseMove(object sender, MouseEventArgs e)
         {
-            if (_closing || _textEditing) return;
+            if (_closing) return;
+            if (_textEditing && _gesture != Gesture.TextScale && _gesture != Gesture.TextRotate) return;
             if (_gesture == Gesture.None && IsInToolbar(e.OriginalSource)) return;
             Point pos = e.GetPosition(_root);
             int px, py; DipToPixel(pos, out px, out py);
@@ -948,6 +1257,7 @@ namespace DshGlobalSelection
         private void OnLostMouseCapture(object sender, MouseEventArgs e)
         {
             if (_closing || _gesture == Gesture.None) return;
+            if (_gesture == Gesture.TextScale || _gesture == Gesture.TextRotate) { _gesture = Gesture.None; return; }
             if (_gesture == Gesture.Move || _gesture == Gesture.Resize) _selection = _gestureStartRect;
             else if (_gesture == Gesture.Annotate) { _preview = null; _annotationLayer.Preview = null; _annotationLayer.InvalidateVisual(); }
             _gesture = Gesture.None;
@@ -961,6 +1271,11 @@ namespace DshGlobalSelection
             int cx = Math.Max(0, Math.Min(_snapshot.PixelWidth, px));
             int cy = Math.Max(0, Math.Min(_snapshot.PixelHeight, py));
             _cursorX = cx; _cursorY = cy;
+            if (_textEditing)
+            {
+                if (TryBeginTextHandleGesture(cx, cy)) return true;
+                CommitActiveText();
+            }
             if (_hasSelection)
             {
                 ScreenshotHandle h = HitHandle(cx, cy);
@@ -997,6 +1312,8 @@ namespace DshGlobalSelection
             int cx = Math.Max(0, Math.Min(_snapshot.PixelWidth, px));
             int cy = Math.Max(0, Math.Min(_snapshot.PixelHeight, py));
             _cursorX = cx; _cursorY = cy;
+            if (_gesture == Gesture.TextScale) { UpdateTextScale(cx, cy); return; }
+            if (_gesture == Gesture.TextRotate) { UpdateTextRotate(cx, cy); return; }
             if (_gesture == Gesture.Select) { UpdateSelectionVisual(); return; }
             if (_gesture == Gesture.Resize) { UpdateResize(cx, cy); return; }
             if (_gesture == Gesture.Move) { UpdateMove(cx, cy); return; }
@@ -1010,6 +1327,20 @@ namespace DshGlobalSelection
             int cx = Math.Max(0, Math.Min(_snapshot.PixelWidth, px));
             int cy = Math.Max(0, Math.Min(_snapshot.PixelHeight, py));
             _cursorX = cx; _cursorY = cy;
+            if (_gesture == Gesture.TextScale)
+            {
+                _gesture = Gesture.None;
+                Log.Info("screenshot: text scaled font=" + FormatFontSize(_textFontSizePx) + "px wrap=" + (int)Math.Round(_textWrapWidthPx) + "px");
+                RefocusTextEditorSoft();
+                return;
+            }
+            if (_gesture == Gesture.TextRotate)
+            {
+                _gesture = Gesture.None;
+                Log.Info("screenshot: text rotated angle=" + Math.Round(_textAngleDeg, 1));
+                RefocusTextEditorSoft();
+                return;
+            }
             if (_gesture == Gesture.Select)
             {
                 _gesture = Gesture.None;
@@ -1168,33 +1499,196 @@ namespace DshGlobalSelection
         private void BeginTextEdit(int px, int py)
         {
             if (_textEditing) CommitActiveText();
+            EnsureTextDefaults();
             _gesture = Gesture.None;
             _textEditing = true;
+            _textAngleDeg = 0;
             _textAtPx = new Point(px, py);
+            double wrapDip = Math.Max(60.0, _textWrapWidthPx / PxPerDip);
+            double dipX = px / PxPerDip;
+            double dipY = py / PxPerDip;
+            double minX = 7.0, maxX = Math.Max(minX, RootW - wrapDip - 7.0);
+            dipX = Math.Max(minX, Math.Min(dipX, maxX));
+            dipY = Math.Max(30.0, Math.Min(dipY, Math.Max(30.0, RootH - 40.0)));
+            _textAtPx = new Point(dipX * PxPerDip, dipY * PxPerDip);
+
             TextBox tb = new TextBox();
             tb.FontFamily = Ui.Font;
-            tb.FontSize = TextFontDip;
+            tb.FontSize = Math.Max(1.0, _textFontSizePx / PxPerDip);
             tb.FontWeight = FontWeights.Normal;
             tb.Foreground = Sb(_currentColor);
             tb.Background = Sb(0x22000000);
             tb.BorderBrush = BlueBrush;
             tb.BorderThickness = new Thickness(1);
             tb.Padding = new Thickness(4, 2, 4, 2);
-            tb.Width = TextWrapDip;
+            tb.Width = wrapDip;
             tb.MinHeight = 30;
             tb.MaxHeight = 360;
+            tb.Height = 33;
             tb.AcceptsReturn = true;
             tb.TextWrapping = TextWrapping.Wrap;
             tb.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
             tb.TextChanged += delegate { AdjustTextHeight(tb); };
-            double dipX = px * RootW / _snapshot.PixelWidth;
-            double dipY = py * RootH / _snapshot.PixelHeight;
-            dipX = Math.Max(4, Math.Min(dipX, RootW - TextWrapDip - 4));
-            Canvas.SetLeft(tb, dipX); Canvas.SetTop(tb, Math.Min(dipY, RootH - 34));
+
+            Canvas root = new Canvas();
+            root.Width = wrapDip + 14.0;
+            root.Height = 30.0 + tb.Height + 7.0;
+            _textEditRoot = root;
+            Panel.SetZIndex(root, 10); // below toolbar (30), above selection visuals
+            tb.Name = "ScreenshotTextEditor";
             _textBox = tb;
-            _layer.Children.Add(tb);
+            Canvas.SetLeft(tb, 7.0); Canvas.SetTop(tb, 30.0);
+            root.Children.Add(tb);
+            BuildTextEditChrome();
+            Canvas.SetLeft(root, dipX - 7.0); Canvas.SetTop(root, dipY - 30.0);
+            _layer.Children.Add(root);
+            tb.Text = "";
+            ApplyTextStyleToEditor();
             try { tb.Focus(); Keyboard.Focus(tb); } catch { }
-            Dispatcher.BeginInvoke(new Action(delegate { try { tb.Focus(); Keyboard.Focus(tb); } catch { } }), DispatcherPriority.Input);
+            Dispatcher.BeginInvoke(new Action(delegate { if (_textEditing && ReferenceEquals(_textBox, tb)) { try { tb.Focus(); Keyboard.Focus(tb); } catch { } } }), DispatcherPriority.Input);
+        }
+
+        private static Border MakeTextGizmo(string glyph, double size, bool circle)
+        {
+            Border b = new Border();
+            b.Width = size; b.Height = size;
+            b.Background = Brushes.White;
+            b.BorderBrush = BlueBrush;
+            b.BorderThickness = new Thickness(1.2);
+            b.CornerRadius = new CornerRadius(circle ? size / 2.0 : 2.0);
+            b.SnapsToDevicePixels = true;
+            b.IsHitTestVisible = false;
+            TextBlock t = new TextBlock();
+            t.Text = glyph;
+            t.FontFamily = new FontFamily("Segoe UI Symbol");
+            t.FontSize = circle ? 11.0 : 9.5;
+            t.Foreground = BlueBrush;
+            t.HorizontalAlignment = HorizontalAlignment.Center;
+            t.VerticalAlignment = VerticalAlignment.Center;
+            b.Child = t;
+            return b;
+        }
+
+        private void BuildTextEditChrome()
+        {
+            if (_textEditRoot == null) return;
+            string[] glyphs = new string[] { "↖", "↗", "↙", "↘" };
+            _textScaleHandles = new Border[4];
+            for (int i = 0; i < 4; i++)
+            {
+                Border h = MakeTextGizmo(glyphs[i], 14.0, false);
+                _textScaleHandles[i] = h;
+                _textEditRoot.Children.Add(h);
+            }
+            _textRotateHandle = MakeTextGizmo("⟳", 20.0, true);
+            _textEditRoot.Children.Add(_textRotateHandle);
+            LayoutTextEditChrome();
+        }
+
+        private void LayoutTextEditChrome()
+        {
+            if (_textEditRoot == null || _textBox == null) return;
+            double wrapDip = Math.Max(20.0, _textWrapWidthPx / PxPerDip);
+            double boxH = Math.Max(10.0, _textBox.Height);
+            const double padL = 7.0, padT = 30.0, padR = 7.0, padB = 7.0;
+            _textEditRoot.Width = wrapDip + padL + padR;
+            _textEditRoot.Height = boxH + padT + padB;
+            _textBox.Width = wrapDip;
+            Canvas.SetLeft(_textBox, padL); Canvas.SetTop(_textBox, padT);
+            if (_textScaleHandles != null)
+            {
+                double hs = 14.0;
+                double[] hx = new double[] { padL - hs / 2.0, padL + wrapDip - hs / 2.0, padL - hs / 2.0, padL + wrapDip - hs / 2.0 };
+                double[] hy = new double[] { padT - hs / 2.0, padT - hs / 2.0, padT + boxH - hs / 2.0, padT + boxH - hs / 2.0 };
+                for (int i = 0; i < 4; i++) { Canvas.SetLeft(_textScaleHandles[i], hx[i]); Canvas.SetTop(_textScaleHandles[i], hy[i]); }
+            }
+            if (_textRotateHandle != null)
+            {
+                Canvas.SetLeft(_textRotateHandle, padL + wrapDip / 2.0 - 10.0);
+                Canvas.SetTop(_textRotateHandle, 1.0);
+            }
+            _textEditRoot.RenderTransform = new RotateTransform(_textAngleDeg, padL + wrapDip / 2.0, padT + boxH / 2.0);
+        }
+
+        private bool TryBeginTextHandleGesture(int px, int py)
+        {
+            if (!_textEditing || _textBox == null || _textEditRoot == null) return false;
+            double W = _textWrapWidthPx;
+            double H = Math.Max(1.0, _textBox.Height * PxPerDip);
+            double cx = _textAtPx.X + W / 2.0, cy = _textAtPx.Y + H / 2.0;
+            double rad = _textAngleDeg * Math.PI / 180.0;
+            double cos = Math.Cos(rad), sin = Math.Sin(rad);
+            double dx = px - cx, dy = py - cy;
+            double ux = cos * dx + sin * dy;
+            double uy = -sin * dx + cos * dy;
+            double radius = 11.0 * PxPerDip;
+            double best = radius * radius;
+            int corner = -1;
+            double[] hx = new double[] { -W / 2.0, W / 2.0, -W / 2.0, W / 2.0 };
+            double[] hy = new double[] { -H / 2.0, -H / 2.0, H / 2.0, H / 2.0 };
+            for (int i = 0; i < 4; i++)
+            {
+                double ddx = ux - hx[i], ddy = uy - hy[i];
+                double d2 = ddx * ddx + ddy * ddy;
+                if (d2 <= best) { best = d2; corner = i; }
+            }
+            if (corner >= 0)
+            {
+                _gesture = Gesture.TextScale;
+                _textGestureStartFont = _textFontSizePx;
+                _textGestureStartWrap = _textWrapWidthPx;
+                _textGestureCenterX = cx; _textGestureCenterY = cy;
+                double gdx = px - cx, gdy = py - cy;
+                _textGestureStartDist = Math.Max(1.0, Math.Sqrt(gdx * gdx + gdy * gdy));
+                _textScaleLastLogFont = -1; _textScaleLastLogWrap = -1;
+                return true;
+            }
+            // Rotation handle sits above the top-centre; its centre is 19 DIP above the text top edge.
+            double rx = 0.0;
+            double ry = -H / 2.0 - 19.0 * PxPerDip;
+            double rdx = ux - rx, rdy = uy - ry;
+            double rr = 14.0 * PxPerDip;
+            if (rdx * rdx + rdy * rdy <= rr * rr)
+            {
+                _gesture = Gesture.TextRotate;
+                _textGestureCenterX = cx; _textGestureCenterY = cy;
+                _textGestureStartPointerAngle = Math.Atan2(py - cy, px - cx) * 180.0 / Math.PI;
+                _textGestureStartAngle = _textAngleDeg;
+                return true;
+            }
+            return false;
+        }
+
+        private void UpdateTextScale(int px, int py)
+        {
+            double dx = px - _textGestureCenterX, dy = py - _textGestureCenterY;
+            double dist = Math.Max(1.0, Math.Sqrt(dx * dx + dy * dy));
+            double factor = dist / _textGestureStartDist;
+            double newFont = Math.Max(6.0, Math.Min(300.0, Math.Round(_textGestureStartFont * factor, 1)));
+            double newWrap = Math.Max(60.0, Math.Min(4000.0, Math.Round(_textGestureStartWrap * factor, 1)));
+            if (Math.Abs(newFont - _textFontSizePx) > 0.01 || Math.Abs(newWrap - _textWrapWidthPx) > 0.01)
+            {
+                _textFontSizePx = newFont; _textWrapWidthPx = newWrap;
+                if (_textBox != null)
+                {
+                    _textBox.FontSize = Math.Max(1.0, newFont / PxPerDip);
+                    _textBox.Width = Math.Max(1.0, newWrap / PxPerDip);
+                    AdjustTextHeight(_textBox);
+                }
+                SetTextSizeComboText();
+                LayoutTextEditChrome();
+            }
+        }
+
+        private void UpdateTextRotate(int px, int py)
+        {
+            double cur = Math.Atan2(py - _textGestureCenterY, px - _textGestureCenterX) * 180.0 / Math.PI;
+            double ang = _textGestureStartAngle + (cur - _textGestureStartPointerAngle);
+            if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0) ang = Math.Round(ang / 15.0) * 15.0;
+            while (ang > 180.0) ang -= 360.0;
+            while (ang < -180.0) ang += 360.0;
+            _textAngleDeg = ang;
+            LayoutTextEditChrome();
         }
 
         private void AdjustTextHeight(TextBox tb)
@@ -1206,12 +1700,16 @@ namespace DshGlobalSelection
                 tb.Height = Math.Min(360.0, h);
             }
             catch { }
+            LayoutTextEditChrome();
         }
 
         private void CommitActiveText()
         {
             if (!_textEditing) return;
-            TextBox tb = _textBox; _textBox = null; _textEditing = false;
+            TextBox tb = _textBox;
+            Canvas root = _textEditRoot;
+            _textBox = null; _textEditing = false;
+            if (_gesture == Gesture.TextScale || _gesture == Gesture.TextRotate) _gesture = Gesture.None;
             if (tb != null)
             {
                 string text = tb.Text ?? "";
@@ -1219,14 +1717,20 @@ namespace DshGlobalSelection
                 {
                     ScreenshotAnnotation a = new ScreenshotAnnotation();
                     a.Kind = ScreenshotTool.Text; a.Text = text; a.X = _textAtPx.X; a.Y = _textAtPx.Y;
-                    a.FontSizePx = TextFontDip * PxPerDip; a.WrapWidthPx = TextWrapDip * PxPerDip;
+                    a.FontSizePx = _textFontSizePx; a.WrapWidthPx = _textWrapWidthPx;
+                    a.FontFamily = _textFontFamily; a.Bold = _textBold; a.Italic = _textItalic; a.TextStroke = _textStroke;
+                    a.AngleDeg = _textAngleDeg;
+                    a.CenterX = _textAtPx.X + _textWrapWidthPx / 2.0;
+                    a.CenterY = _textAtPx.Y + (tb.Height * PxPerDip) / 2.0;
                     a.Color = _currentColor; a.WidthPx = _strokeWidth;
                     _annotations.Add(a); _redo.Clear();
                     Log.Info("screenshot: annotation added kind=" + a.Kind + " total=" + _annotations.Count);
+                    Log.Info("screenshot: text style font=" + _textFontFamily + " size=" + FormatFontSize(_textFontSizePx) + "px bold=" + _textBold + " italic=" + _textItalic + " stroke=" + _textStroke + " angle=" + Math.Round(_textAngleDeg, 1));
                     if (_annotations.Count > 100) _annotations.RemoveAt(0);
                 }
-                try { _layer.Children.Remove(tb); } catch { }
             }
+            if (root != null) { try { _layer.Children.Remove(root); } catch { } }
+            _textEditRoot = null; _textScaleHandles = null; _textRotateHandle = null;
             _annotationLayer.InvalidateVisual();
             if (_hasSelection) RebuildToolbar();
             ActivateAndFocus();
@@ -1235,8 +1739,13 @@ namespace DshGlobalSelection
         private void CancelActiveText()
         {
             if (!_textEditing) return;
-            TextBox tb = _textBox; _textBox = null; _textEditing = false;
-            if (tb != null) { try { _layer.Children.Remove(tb); } catch { } }
+            TextBox tb = _textBox;
+            Canvas root = _textEditRoot;
+            _textBox = null; _textEditing = false;
+            if (_gesture == Gesture.TextScale || _gesture == Gesture.TextRotate) _gesture = Gesture.None;
+            _textEditRoot = null; _textScaleHandles = null; _textRotateHandle = null;
+            if (root != null) { try { _layer.Children.Remove(root); } catch { } }
+            else if (tb != null) { try { _layer.Children.Remove(tb); } catch { } }
             ActivateAndFocus();
         }
 
@@ -1247,6 +1756,8 @@ namespace DshGlobalSelection
             bool shift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
             if (_textEditing)
             {
+                if (ctrl && !shift && e.Key == Key.B) { e.Handled = true; ToggleTextBold(); return; }
+                if (ctrl && !shift && e.Key == Key.I) { e.Handled = true; ToggleTextItalic(); return; }
                 if (e.Key == Key.Escape) { e.Handled = true; CancelActiveText(); }
                 else if (e.Key == Key.Enter && ctrl) { e.Handled = true; CommitActiveText(); }
                 return;
@@ -1373,6 +1884,12 @@ namespace DshGlobalSelection
             if (i < 0 || i >= Swatches.Length) return false;
             SetColor(Swatches[i]); return true;
         }
+        public bool DevSetTypingText(string text)
+        {
+            if (!_textEditing || _textBox == null) return false;
+            _textBox.Text = text ?? "";
+            return true;
+        }
         public bool DevSetTextAndCommit(string text)
         {
             if (!_textEditing || _textBox == null) return false;
@@ -1380,6 +1897,22 @@ namespace DshGlobalSelection
             CommitActiveText();
             return true;
         }
+        public bool TextEditing { get { return _textEditing; } }
+        public bool TextBold { get { return _textBold; } }
+        public bool TextItalic { get { return _textItalic; } }
+        public bool TextStroke { get { return _textStroke; } }
+        public string TextFontFamily { get { return _textFontFamily; } }
+        public double TextFontSizePx { get { return _textFontSizePx; } }
+        public double TextWrapWidthPx { get { return _textWrapWidthPx; } }
+        public double TextAngleDeg { get { return _textAngleDeg; } }
+        public double TextBoxHeightPx { get { return _textBox != null ? _textBox.Height * PxPerDip : 0; } }
+        public double TextCenterX { get { return _textAtPx.X + _textWrapWidthPx / 2.0; } }
+        public double TextCenterY { get { return _textAtPx.Y + TextBoxHeightPx / 2.0; } }
+        public void DevToggleTextBold() { ToggleTextBold(); }
+        public void DevToggleTextItalic() { ToggleTextItalic(); }
+        public void DevToggleTextStroke() { ToggleTextStroke(); }
+        public void DevSetTextFontFamily(string family) { SetTextFontFamily(family); if (_hasSelection) RebuildToolbar(); }
+        public void DevSetTextFontSize(double px) { SetTextFontSize(px); }
         public double CurrentWidthPx { get { return _strokeWidth; } }
         public string CurrentColorHex { get { return HexOf(_currentColor); } }
     }

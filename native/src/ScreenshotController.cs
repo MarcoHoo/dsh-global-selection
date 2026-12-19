@@ -419,15 +419,24 @@ namespace DshGlobalSelection
                 case "toggle-variant": return _overlay.DevToggleVariant() ? "ok" : "not-applicable";
                 case "toggle-fill": _overlay.DevToggleShapeFill(); return "ok";
                 case "cycle-width": _overlay.DevCycleWidth(1); return "ok";
+                case "text-bold": _overlay.DevToggleTextBold(); return "ok";
+                case "text-italic": _overlay.DevToggleTextItalic(); return "ok";
+                case "text-stroke": _overlay.DevToggleTextStroke(); return "ok";
                 default: return "unknown";
             }
         }
 
         public void DevWheel(int delta) { if (_overlay != null) _overlay.DevWheel(delta); }
+        public bool DevSetTextFontFamily(string family) { if (_overlay == null) return false; _overlay.DevSetTextFontFamily(family); return true; }
+        public bool DevSetTextFontSize(double px) { if (_overlay == null) return false; _overlay.DevSetTextFontSize(px); return true; }
 
         public bool DevSetText(string text)
         {
             return _overlay != null && _overlay.DevSetTextAndCommit(text);
+        }
+        public bool DevTypeText(string text)
+        {
+            return _overlay != null && _overlay.DevSetTypingText(text);
         }
 
         public string DevSnapshot(string dir, string name)
@@ -493,6 +502,17 @@ namespace DshGlobalSelection
                     d["currentWidthPx"] = _overlay.CurrentWidthPx;
                     d["shapeFilled"] = _overlay.ShapeFilled;
                     d["thicknessSelected"] = _overlay.ThicknessSelected;
+                    d["textEditing"] = _overlay.TextEditing;
+                    d["textBold"] = _overlay.TextBold;
+                    d["textItalic"] = _overlay.TextItalic;
+                    d["textStroke"] = _overlay.TextStroke;
+                    d["textFontFamily"] = _overlay.TextFontFamily;
+                    d["textFontSizePx"] = _overlay.TextFontSizePx;
+                    d["textWrapWidthPx"] = _overlay.TextWrapWidthPx;
+                    d["textAngleDeg"] = _overlay.TextAngleDeg;
+                    d["textBoxHeightPx"] = _overlay.TextBoxHeightPx;
+                    d["textCenterX"] = _overlay.TextCenterX;
+                    d["textCenterY"] = _overlay.TextCenterY;
                     if (_snapshot != null)
                     {
                         d["selectionScreenPx"] = new int[] { _snapshot.Bounds.Left + sel.X, _snapshot.Bounds.Top + sel.Y, sel.Width, sel.Height };
