@@ -239,7 +239,7 @@ namespace DshGlobalSelection
                         byte outlineByte = (byte)Math.Max(0, Math.Min(255, (int)Math.Round(255.0 * f)));
                         SolidColorBrush outlineBrush = new SolidColorBrush(Color.FromArgb(255, outlineByte, outlineByte, outlineByte));
                         outlineBrush.Freeze();
-                        Pen outline = new Pen(outlineBrush, Math.Max(1.2, a.FontSizePx * 0.055));
+                        Pen outline = new Pen(outlineBrush, Math.Max(0.8, a.FontSizePx * 0.04));
                         outline.LineJoin = PenLineJoin.Round;
                         outline.Freeze();
                         geo.Freeze();

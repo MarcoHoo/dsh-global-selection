@@ -25,7 +25,7 @@ namespace DshGlobalSelection
         public event Action QuickSaveRequested;
         public event Action CancelRequested;
 
-        private enum Gesture { None, Select, Move, Resize, Annotate, TextScale, TextRotate }
+        private enum Gesture { None, Select, Move, Resize, Annotate, TextScale, TextRotate, TextMove }
 
         private static readonly Color SnipBlue = Color.FromRgb(0x20, 0x80, 0xF0);
         private static readonly Color SnipBg = Color.FromRgb(0xF2, 0xF2, 0xF2);
@@ -98,6 +98,8 @@ namespace DshGlobalSelection
         private double _textGestureStartDist = 1.0;
         private double _textGestureStartPointerAngle;
         private double _textGestureStartAngle;
+        private double _textGestureStartX, _textGestureStartY;
+        private double _textMoveStartX, _textMoveStartY;
         private double _textScaleLastLogFont = -1;
         private double _textScaleLastLogWrap = -1;
 
@@ -1168,6 +1170,7 @@ namespace DshGlobalSelection
                 if (hit == TextHitTL || hit == TextHitBR) Cursor = Cursors.SizeNWSE;
                 else if (hit == TextHitBL) Cursor = Cursors.SizeNESW;
                 else if (hit == TextHitRotate || hit == TextHitClose) Cursor = Cursors.Hand;
+                else if (hit == TextHitEdge) Cursor = Cursors.SizeAll;
                 else Cursor = Cursors.IBeam;
                 return;
             }
@@ -1238,7 +1241,7 @@ namespace DshGlobalSelection
             int px, py; DipToPixel(pos, out px, out py);
             if (_textEditing)
             {
-                if (_gesture == Gesture.TextScale || _gesture == Gesture.TextRotate) { HandlePointerMove(px, py); return; }
+                if (_gesture == Gesture.TextScale || _gesture == Gesture.TextRotate || _gesture == Gesture.TextMove) { HandlePointerMove(px, py); return; }
                 if (_gesture == Gesture.None && !IsInToolbar(e.OriginalSource)) UpdateHoverCursor(px, py);
                 return;
             }
@@ -1284,7 +1287,7 @@ namespace DshGlobalSelection
         private void OnLostMouseCapture(object sender, MouseEventArgs e)
         {
             if (_closing || _gesture == Gesture.None) return;
-            if (_gesture == Gesture.TextScale || _gesture == Gesture.TextRotate) { _gesture = Gesture.None; return; }
+            if (_gesture == Gesture.TextScale || _gesture == Gesture.TextRotate || _gesture == Gesture.TextMove) { _gesture = Gesture.None; return; }
             if (_gesture == Gesture.Move || _gesture == Gesture.Resize) _selection = _gestureStartRect;
             else if (_gesture == Gesture.Annotate) { _preview = null; _annotationLayer.Preview = null; _annotationLayer.InvalidateVisual(); }
             _gesture = Gesture.None;
@@ -1341,6 +1344,7 @@ namespace DshGlobalSelection
             _cursorX = cx; _cursorY = cy;
             if (_gesture == Gesture.TextScale) { UpdateTextScale(cx, cy); return; }
             if (_gesture == Gesture.TextRotate) { UpdateTextRotate(cx, cy); return; }
+            if (_gesture == Gesture.TextMove) { UpdateTextMove(cx, cy); return; }
             if (_gesture == Gesture.Select) { UpdateSelectionVisual(); return; }
             if (_gesture == Gesture.Resize) { UpdateResize(cx, cy); return; }
             if (_gesture == Gesture.Move) { UpdateMove(cx, cy); return; }
@@ -1365,6 +1369,13 @@ namespace DshGlobalSelection
             {
                 _gesture = Gesture.None;
                 Log.Info("screenshot: text rotated angle=" + Math.Round(_textAngleDeg, 1));
+                RefocusTextEditorSoft();
+                return;
+            }
+            if (_gesture == Gesture.TextMove)
+            {
+                _gesture = Gesture.None;
+                Log.Info("screenshot: text moved to " + Math.Round(_textAtPx.X, 1) + "," + Math.Round(_textAtPx.Y, 1));
                 RefocusTextEditorSoft();
                 return;
             }
@@ -1659,7 +1670,7 @@ namespace DshGlobalSelection
             UpdateEditingTextPreview();
         }
 
-        private const int TextHitNone = 0, TextHitRotate = 1, TextHitClose = 2, TextHitTL = 3, TextHitBL = 4, TextHitBR = 5;
+        private const int TextHitNone = 0, TextHitRotate = 1, TextHitClose = 2, TextHitTL = 3, TextHitBL = 4, TextHitBR = 5, TextHitEdge = 6;
 
         private int HitTextHandle(int px, int py)
         {
@@ -1692,6 +1703,10 @@ namespace DshGlobalSelection
             double rdx = ux - rx, rdy = uy - ry;
             double rr = 14.0 * PxPerDip;
             if (rdx * rdx + rdy * rdy <= rr * rr) return TextHitRotate;
+            // A 6 DIP band just outside the input box (covers the drawn border plus a comfortable grab margin).
+            bool insideBox = Math.Abs(ux) <= W / 2.0 && Math.Abs(uy) <= H / 2.0;
+            double band = 6.0 * PxPerDip;
+            if (!insideBox && Math.Abs(ux) <= W / 2.0 + band && Math.Abs(uy) <= H / 2.0 + band) return TextHitEdge;
             return TextHitNone;
         }
 
@@ -1714,6 +1729,13 @@ namespace DshGlobalSelection
                 _textGestureCenterX = cx; _textGestureCenterY = cy;
                 _textGestureStartPointerAngle = Math.Atan2(py - cy, px - cx) * 180.0 / Math.PI;
                 _textGestureStartAngle = _textAngleDeg;
+                return true;
+            }
+            if (hit == TextHitEdge)
+            {
+                _gesture = Gesture.TextMove;
+                _textGestureStartX = px; _textGestureStartY = py;
+                _textMoveStartX = _textAtPx.X; _textMoveStartY = _textAtPx.Y;
                 return true;
             }
             _gesture = Gesture.TextScale;
@@ -1815,6 +1837,13 @@ namespace DshGlobalSelection
             // Real live outlined text, rendered by the same renderer as the committed annotation.
             _annotationLayer.Preview = MakeTextAnnotation(_textBox);
             _annotationLayer.InvalidateVisual();
+        }
+
+        private void UpdateTextMove(int px, int py)
+        {
+            double dx = px - _textGestureStartX, dy = py - _textGestureStartY;
+            _textAtPx = new Point(_textMoveStartX + dx, _textMoveStartY + dy);
+            LayoutTextEditChrome();
         }
 
         private double MeasureWrappedTextHeightDip(string text)

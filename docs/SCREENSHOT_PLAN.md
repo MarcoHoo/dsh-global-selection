@@ -455,3 +455,9 @@ index.js (DSH Host) ── NDJSON stdio ──► GlobalSelection.exe (C# 5 / WP
 - 高度：`AdjustTextHeight` 改用 `MeasureWrappedTextHeightDip`（当前字体/粗斜/最大换行宽的 FormattedText 高度）设置 `tb.Height = clamp(18..360, measured + 4 DIP)`，取代旧的 `lines*(FontSize*1.45)+10`。默认 24 px 字：高 36.5 px（旧 49.8）；61.3 px 字：高 83.9 px（旧约104）；TextBox ExtentHeight 与测量值一致（20/52/207.3 DIP），不裁切不出现滚动条。
 - 一级工具栏定位：`PositionToolbar` 现在按**主工具栏宽度** `mainW`（第一个子元素 DesiredSize.Width，428.7 DIP）把其右缘对齐选区右缘；`_toolbarStack` 左缘与主工具栏相同，宽的文字面板（546.7 DIP）向右展开（与 Snipaste 参考一致，可超出选区右缘），主工具栏不再左移。
 - 验证：无工具时 toolbarLeft=2938 DIP、mainW=428.7；文字工具时 toolbarWidth=546.7、mainW=428.7、toolbarLeft 仍=2938，主工具栏右缘仍=3366.67=选区右缘。缩放中心回归：中心 (4666.655,618.24) 缩放前后不变，高度使用新公式仍成立；提交正常。
+
+### 10.19 输入框边缘拖动与再细化描边（2026-12-19 15:40）
+
+- 用户要求：鼠标悬浮输入框边缘时显示十字箭头（WPF `Cursors.SizeAll`），按住可拖动输入框；文字描边再细一点。
+- 实现：`HitTextHandle` 在角/旋转命中后新增 `TextHitEdge`（旋转后的本地坐标中，输入框外 0–6 DIP 的抓取带）；悬停时 `UpdateHoverCursor` 设为 `SizeAll`（角仍优先为缩放双箭头、X/旋转仍手形）；`TryBeginTextHandleGesture` 启动 `Gesture.TextMove` 并记录起点，`UpdateTextMove` 把 `_textAtPx` 平移指针 delta 后 `LayoutTextEditChrome`；指针 Move/Up 与丢失捕获都纳入 TextMove，不提交、不新增标注。描边线宽由 `max(1.2, size*0.055)` 改为 `max(0.8, size*0.04)`。
+- 验证：输入 asfd 开描边后，悬停左边框外 3 DIP → `SizeAll`；移入文字内部 → `IBeam`；角上 → `SizeNWSE` 优先；从边缘拖动 (+80,−50)，中心 (4633.02,618.24)→(4713.02,568.24)，编辑中且 annotations=0；移动后中心缩放回归仍成立；提交/quick-save/无 ERROR。已看快照：更细的白描边与移动后的输入框。
