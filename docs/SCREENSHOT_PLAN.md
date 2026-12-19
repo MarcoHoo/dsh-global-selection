@@ -421,3 +421,7 @@ index.js (DSH Host) ── NDJSON stdio ──► GlobalSelection.exe (C# 5 / WP
 
 - 用户指出 Snipaste 在截图矩形外的标注会暗一点，要求一致。`ScreenshotAnnotationLayer` 现在按选区分两遍绘制：选区内用选区 clip 全亮绘制；选区外用 EvenOdd（整幅 − 选区）clip，**只把标注颜色的 RGB 乘以 0.54 压暗（保持不透明，不需要也不使用 `PushOpacity`）**，与背景 46% 黑色压暗一致。`UpdateSelectionVisual` 每次更新把当前 `HasSelection`/`SelectionPx` 同步给 layer 并 InvalidateVisual，因此拖手柄/移动选区时内外亮度实时切换。导出不受影响（只导出选区内全亮标注）。验证：跨选区右边界画实心红矩形，快照取色选区内 `#FF0000`、选区外 `#8A0000`（纯暗红、无背景透出）；导出 600×400 图内仍为 `#FF0000`。
 - **更正（同日）**：最初用 `PushOpacity(0.54)` 会使标注变半透明透出背景，用户明确要求“不要不透明度，压暗就行”；现改为上述 RGB 压暗，alpha 不变。
+
+### 10.13 粗细 / 实心填充互斥选中态（2026-12-19）
+
+- 用户截图指出 Snipaste 的“笔画粗细”和“实心填充”选中状态互斥：描边时粗细块蓝底选中；选择实心填充后填充（斜纹椭圆）按钮蓝底选中，粗细块变成白底深色点（未选中）；此时点击粗细块回到描边模式。已按此实现：`thicknessActive = !(shapeTool && _shapeFilled)`；粗细块背景/点颜色随选中态变化；实心形状只填充不描边；其它工具始终选中粗细块；`thicknessSelected` 暴露给 dev-state。验证：dev 互斥状态 6/6；离屏快照确认描边/填充两种面板状态与 Snipaste 参考一致。

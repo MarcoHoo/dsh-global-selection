@@ -492,6 +492,7 @@ namespace DshGlobalSelection
                     d["currentColor"] = _overlay.CurrentColorHex;
                     d["currentWidthPx"] = _overlay.CurrentWidthPx;
                     d["shapeFilled"] = _overlay.ShapeFilled;
+                    d["thicknessSelected"] = _overlay.ThicknessSelected;
                     if (_snapshot != null)
                     {
                         d["selectionScreenPx"] = new int[] { _snapshot.Bounds.Left + sel.X, _snapshot.Bounds.Top + sel.Y, sel.Width, sel.Height };

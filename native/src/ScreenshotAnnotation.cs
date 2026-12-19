@@ -117,7 +117,7 @@ namespace DshGlobalSelection
             double x = Math.Min(a.X1, a.X2), y = Math.Min(a.Y1, a.Y2);
             double w = Math.Abs(a.X2 - a.X1), h = Math.Abs(a.Y2 - a.Y1);
             if (w < 0.5 || h < 0.5) return;
-            Pen pen = MakePen(a.Color, a.WidthPx);
+            Pen pen = a.Filled ? null : MakePen(a.Color, a.WidthPx);
             Rect r = new Rect(x, y, w, h);
             Brush fill = null;
             if (a.Filled) { SolidColorBrush fb = new SolidColorBrush(a.Color); fb.Freeze(); fill = fb; }

@@ -499,21 +499,43 @@ namespace DshGlobalSelection
             row.Orientation = Orientation.Horizontal;
             row.VerticalAlignment = VerticalAlignment.Center;
 
+            // In Snipaste the stroke-width tile and the solid-fill tile are mutually exclusive:
+            // when a shape is filled, the thickness tile is NOT selected (white with a dark dot);
+            // clicking it returns to outline mode. Other tools always keep thickness selected.
+            bool thicknessActive = !((_tool == ScreenshotTool.Rectangle || _tool == ScreenshotTool.Ellipse) && _shapeFilled);
             Border thick = new Border();
             thick.Width = 33; thick.Height = 31;
-            thick.Background = BlueBrush;
+            thick.Background = thicknessActive ? BlueBrush : Brushes.Transparent;
             thick.Cursor = Cursors.Hand;
-            thick.ToolTip = "笔画粗细：" + _strokeWidth + " px（1–" + MaxWidthPx + " px，步进 1 px；滚轮 / 点击 / 1·2 / [·] 调整）";
+            thick.ToolTip = thicknessActive
+                ? ("笔画粗细：" + _strokeWidth + " px（1–" + MaxWidthPx + " px，步进 1 px；滚轮 / 点击 / 1·2 / [·] 调整）")
+                : ("当前为实心填充，点击切换回描边/笔画粗细模式");
             Canvas dotCanvas = new Canvas();
             double dot = 3.0 + (_strokeWidth - MinWidthPx) * (8.0 / (MaxWidthPx - MinWidthPx));
             Ellipse dotEl = new Ellipse();
-            dotEl.Width = dot; dotEl.Height = dot; dotEl.Fill = WhiteBrush;
+            dotEl.Width = dot; dotEl.Height = dot; dotEl.Fill = thicknessActive ? WhiteBrush : IconBrush;
             Canvas.SetLeft(dotEl, (33 - dot) / 2.0);
             Canvas.SetTop(dotEl, (31 - dot) / 2.0);
             dotCanvas.Children.Add(dotEl);
             thick.Child = dotCanvas;
-            thick.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; CommitActiveText(); CycleWidth(1); };
-            thick.MouseWheel += delegate(object s, MouseWheelEventArgs e) { e.Handled = true; CommitActiveText(); CycleWidth(e.Delta > 0 ? 1 : -1); };
+            thick.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)
+            {
+                e.Handled = true; CommitActiveText();
+                if ((_tool == ScreenshotTool.Rectangle || _tool == ScreenshotTool.Ellipse) && _shapeFilled)
+                {
+                    _shapeFilled = false;
+                    Log.Info("screenshot: shape fill=False (thickness selected)");
+                    SetStatus("形状填充：空心", false);
+                    RebuildToolbar();
+                }
+                else CycleWidth(1);
+            };
+            thick.MouseWheel += delegate(object s, MouseWheelEventArgs e)
+            {
+                e.Handled = true; CommitActiveText();
+                if ((_tool == ScreenshotTool.Rectangle || _tool == ScreenshotTool.Ellipse) && _shapeFilled) return; // fill is a separate style; no thickness adjustment while selected
+                CycleWidth(e.Delta > 0 ? 1 : -1);
+            };
             row.Children.Add(thick);
 
             if (_tool == ScreenshotTool.Rectangle || _tool == ScreenshotTool.Ellipse)
@@ -1342,6 +1364,7 @@ namespace DshGlobalSelection
         public void DevUndo() { Undo(); }
         public void DevRedo() { Redo(); }
         public bool ShapeFilled { get { return _shapeFilled; } }
+        public bool ThicknessSelected { get { return !((_tool == ScreenshotTool.Rectangle || _tool == ScreenshotTool.Ellipse) && _shapeFilled); } }
         public void DevCycleWidth(int delta) { CycleWidth(delta); }
         public void DevWheel(int delta) { CycleWidth(delta > 0 ? 1 : -1); }
         public bool DevSetColorIndex(int i)
