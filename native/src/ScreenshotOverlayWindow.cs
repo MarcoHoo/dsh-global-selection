@@ -85,6 +85,7 @@ namespace DshGlobalSelection
         private double _textMaxWrapWidthPx; // max wrap width in physical px, scales with font size
         private const double TextMinWidthDip = 40.0;
         private double _textAngleDeg;
+        private double _textMeasuredHeightDip;
         private bool _textDefaultsReady;
         private ComboBox _textFontCombo;
         private ComboBox _textSizeCombo;
@@ -1010,13 +1011,22 @@ namespace DshGlobalSelection
             _toolbarStack.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             double tw = _toolbarStack.DesiredSize.Width, th = _toolbarStack.DesiredSize.Height;
             if (tw < 1 || th < 1) return;
+            // Like Snipaste: the main toolbar stays right-aligned to the selection (its position is
+            // independent of the secondary panel's width). A wider style panel (text) simply grows
+            // to the right from the same left edge instead of shifting the main toolbar left.
+            double mainW = tw;
+            if (_toolbarStack.Children.Count > 0)
+            {
+                FrameworkElement mainEl = _toolbarStack.Children[0] as FrameworkElement;
+                if (mainEl != null && mainEl.DesiredSize.Width > 1) mainW = mainEl.DesiredSize.Width;
+            }
             Rect sel = RectDip(_selection);
             double gap = 5;
-            double x = sel.Right - tw;
+            double x = sel.Right - mainW;
             double y = sel.Bottom + gap;
             if (y + th > RootH - 4) y = sel.Top - th - gap;
             if (y < 4) y = Math.Max(12, Math.Min(sel.Bottom + gap, RootH - th - 4));
-            x = Math.Max(4, Math.Min(x, Math.Max(4, RootW - tw - 4)));
+            x = Math.Max(4, Math.Min(x, Math.Max(4, RootW - mainW - 4)));
             y = Math.Max(4, Math.Min(y, Math.Max(4, RootH - th - 4)));
             Canvas.SetLeft(_toolbarStack, x);
             Canvas.SetTop(_toolbarStack, y);
@@ -1807,13 +1817,31 @@ namespace DshGlobalSelection
             _annotationLayer.InvalidateVisual();
         }
 
+        private double MeasureWrappedTextHeightDip(string text)
+        {
+            if (string.IsNullOrEmpty(text)) text = " ";
+            try
+            {
+                FontFamily family = string.IsNullOrEmpty(_textFontFamily) ? Ui.Font : new FontFamily(_textFontFamily);
+                Typeface tf = new Typeface(family, _textItalic ? FontStyles.Italic : FontStyles.Normal, _textBold ? FontWeights.Bold : FontWeights.Normal, FontStretches.Normal);
+                string norm = text.Replace("\r\n", "\n").Replace('\r', '\n');
+                FormattedText ft = new FormattedText(norm, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, tf, Math.Max(1.0, _textFontSizePx), Brushes.Black, 1.0);
+                if (_textWrapWidthPx > 1) ft.MaxTextWidth = _textWrapWidthPx;
+                return ft.Height / PxPerDip;
+            }
+            catch { return _textFontSizePx / PxPerDip * 1.3; }
+        }
+
         private void AdjustTextHeight(TextBox tb)
         {
             try
             {
-                int lines = Math.Max(1, tb.LineCount);
-                double h = Math.Max(30.0, lines * (tb.FontSize * 1.45) + 10.0);
-                tb.Height = Math.Min(360.0, h);
+                // Size the input box to the real measured wrapped text height plus a small 4 DIP padding,
+                // instead of the old generous 1.45×font + 10 DIP formula which left a big bottom gap.
+                double measuredDip = MeasureWrappedTextHeightDip(tb.Text ?? "");
+                _textMeasuredHeightDip = measuredDip;
+                double hDip = Math.Max(18.0, Math.Min(360.0, measuredDip + 4.0));
+                tb.Height = hDip;
             }
             catch { }
             LayoutTextEditChrome();
@@ -2034,6 +2062,10 @@ namespace DshGlobalSelection
         public string TextFontFamily { get { return _textFontFamily; } }
         public double TextFontSizePx { get { return _textFontSizePx; } }
         public double TextWrapWidthPx { get { return _textWrapWidthPx; } }
+        public double TextMeasuredHeightDip { get { return _textMeasuredHeightDip; } }
+        public double TextBoxExtentHeightDip { get { return _textBox != null ? _textBox.ExtentHeight : 0.0; } }
+        public double ToolbarLeftDip { get { if (_toolbarStack == null) return 0.0; double v = Canvas.GetLeft(_toolbarStack); return double.IsNaN(v) ? 0.0 : v; } }
+        public double MainToolbarWidthDip { get { return _toolbarStack != null && _toolbarStack.Children.Count > 0 ? ((FrameworkElement)_toolbarStack.Children[0]).DesiredSize.Width : 0.0; } }
         public double TextMaxWrapWidthPx { get { return _textMaxWrapWidthPx; } }
         public double TextAngleDeg { get { return _textAngleDeg; } }
         public double TextBoxHeightPx { get { return _textBox != null ? _textBox.Height * PxPerDip : 0; } }

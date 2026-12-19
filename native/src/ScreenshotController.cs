@@ -511,6 +511,10 @@ namespace DshGlobalSelection
                     d["textFontSizePx"] = _overlay.TextFontSizePx;
                     d["textWrapWidthPx"] = _overlay.TextWrapWidthPx;
                     d["textMaxWrapWidthPx"] = _overlay.TextMaxWrapWidthPx;
+                    d["textMeasuredHeightDip"] = _overlay.TextMeasuredHeightDip;
+                    d["textBoxExtentHeightDip"] = _overlay.TextBoxExtentHeightDip;
+                    d["toolbarLeft"] = _overlay.ToolbarLeftDip;
+                    d["mainToolbarWidth"] = _overlay.MainToolbarWidthDip;
                     d["textAngleDeg"] = _overlay.TextAngleDeg;
                     d["textBoxHeightPx"] = _overlay.TextBoxHeightPx;
                     d["textCenterX"] = _overlay.TextCenterX;

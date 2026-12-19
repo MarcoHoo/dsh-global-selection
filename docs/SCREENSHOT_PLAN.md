@@ -448,3 +448,10 @@ index.js (DSH Host) ── NDJSON stdio ──► GlobalSelection.exe (C# 5 / WP
 
 - 用户要求：缩放文字时以输入框的几何中心为中心。此前 `UpdateTextScale` 保留 `_textAtPx` 左上角固定；现在缩放开始记录几何中心（同旋转中心），每次更新字号/最大换行宽并让自动宽度/高度重算后，反推 `_textAtPx = 中心 − 新宽/2、中心 − 新高/2`；`LayoutTextEditChrome` 每次按 `_textAtPx` 设置 root 的 Canvas.Left/Top，因此左右上下对称伸缩，旋转中心也保持一致。
 - 验证（dev）：「Hello 文字」粗斜体，缩放前中心 (4668.4, 624.9)、136.8×49.8；1.5× 后中心仍 (4668.4, 624.9)、195.22×66.91、字号 24→35.8；左边界 4600→4570.79、上边界 600→591.44（两侧/上下对称）；旋转 45.17° 后中心不变；提交、quick-save、无 ERROR。
+
+### 10.18 文字框底部留白与一级工具栏固定（2026-12-19 15:35）
+
+- 用户反馈：最后一行文字与输入框下边缘留白过大；文字二级面板出现时一级工具栏向左移动（应像 Snipaste 一样保持原位）。
+- 高度：`AdjustTextHeight` 改用 `MeasureWrappedTextHeightDip`（当前字体/粗斜/最大换行宽的 FormattedText 高度）设置 `tb.Height = clamp(18..360, measured + 4 DIP)`，取代旧的 `lines*(FontSize*1.45)+10`。默认 24 px 字：高 36.5 px（旧 49.8）；61.3 px 字：高 83.9 px（旧约104）；TextBox ExtentHeight 与测量值一致（20/52/207.3 DIP），不裁切不出现滚动条。
+- 一级工具栏定位：`PositionToolbar` 现在按**主工具栏宽度** `mainW`（第一个子元素 DesiredSize.Width，428.7 DIP）把其右缘对齐选区右缘；`_toolbarStack` 左缘与主工具栏相同，宽的文字面板（546.7 DIP）向右展开（与 Snipaste 参考一致，可超出选区右缘），主工具栏不再左移。
+- 验证：无工具时 toolbarLeft=2938 DIP、mainW=428.7；文字工具时 toolbarWidth=546.7、mainW=428.7、toolbarLeft 仍=2938，主工具栏右缘仍=3366.67=选区右缘。缩放中心回归：中心 (4666.655,618.24) 缩放前后不变，高度使用新公式仍成立；提交正常。
