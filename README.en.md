@@ -1,8 +1,8 @@
-# Global selection popup · dsh-global-selection
+# Translate & Screenshot · dsh-global-selection
 
-A Windows global selection plugin for DeepSeek Harness: select text in **any app** and a small toolbar appears beside the cursor with **翻译 (Translate)**, **复制 (Copy)** and **历史 (History)**. Translate calls the model already configured in DSH with a built-in translation prompt and streams the answer into a copyable card; Copy writes the selection to the system clipboard; History opens the most recent translation directly. It replaces the global select-text popup of Tencent ima — keep DSH running and no separate utility is needed. The plugin also includes **local screenshots** (M1 basic capture + M2 annotation editor): press `Alt+A`, drag a region, resize it with eight round handles, annotate it with a Snipaste-style toolbar, then copy or save the PNG.
+A Windows selection-translation and screenshot plugin for DeepSeek Harness: select text in **any app** and a small toolbar appears beside the cursor with **翻译 (Translate)**, **复制 (Copy)** and **历史 (History)**. Translate calls the model already configured in DSH with a built-in translation prompt and streams the answer into a copyable card; Copy writes the selection to the system clipboard; History opens the most recent translation directly. It replaces the global select-text popup of Tencent ima — keep DSH running and no separate utility is needed. The plugin also includes **local screenshots and annotations** (M2; text supports fonts, size, bold/italic, outline, rotation and scaling): press `Alt+A`, drag a region, resize it with eight round handles, annotate it with a Snipaste-style toolbar, then copy or save the PNG.
 
-[中文 README](README.md)
+[中文 README](README.md) · **v1.1.0** · [Changelog](CHANGELOG.md)
 
 ## Screenshots
 
@@ -41,13 +41,13 @@ The **翻译历史** list on the left mirrors DSH's session sidebar: each title 
 - **Copy**: puts exactly the highlighted selection on the clipboard, changes the button to **已复制 (Copied)** briefly, then hides the toolbar. Clipboard failures show **复制失败**.
 - **Manual capture**: press `Alt+Shift+T` after selecting text to show the toolbar when automatic detection is unavailable (the hotkey is configurable or can be cleared).
 - **Appearance**: dark, light, or follow the Windows app theme. Card, toolbar and menu surfaces are achromatic (black/white/grey); accent colours remain on icons, the badge, target dropdown, primary buttons, selected history row, highlights and error/copy feedback.
-- **Screenshot (M1)**: press `Alt+A` (configurable/clearable; the tray menu also has **截图…**) to show a frozen full-desktop overlay. Drag a region with a live pixel W × H readout; on release, Enter / **复制并完成** copies to the clipboard and closes, `Ctrl+S` saves PNG via a dialog, `Ctrl+Shift+S` quick-saves to the selected folder, and `Esc`/right-click cancels. Screenshots have their own **Enable screenshots** switch and are independent of the selection switch. See **Screenshot (M1)** below.
-- **Tray icon**: the Windows context menu of **DSH 全局划词** offers **截图…**, pause/resume and opening DSH; double-clicking the icon also brings DSH back. The helper starts with DSH and exits with it.
-- **Settings in DSH**: open **Plugins → 全局划词**. Changes apply live and persist without restarting DSH.
+- **Screenshots (M2)**: press `Alt+A` (configurable/clearable; also in the tray menu) to open a frozen full-screen snapshot. After releasing the selection, eight round handles resize each edge/corner, and with no tool active you can drag inside the selection to move it. Snipaste-style icon toolbar (shape, arrow, pencil, marker, text, etc.; mosaic/eraser/pin are disabled placeholders) and a secondary colour/width panel that appears after clicking a tool. Annotations may be drawn outside the selection and are not cleared when the selection is resized. Enter/copy copies the annotated PNG, `Ctrl+S` saves as, `Ctrl+Shift+S` quick-saves, `Esc`/right-click cancels. Screenshots have their own **Enable screenshots** switch, independent of selection translation. See **Screenshot (M2)** below.
+- **Tray icon**: the Windows context menu of **划词翻译与截图** offers **截图…**, pause/resume and opening DSH; double-clicking the icon also brings DSH back. The helper starts with DSH and exits with it.
+- **Settings in DSH**: open **Plugins → 划词翻译与截图**. Changes apply live and persist without restarting DSH.
 
 ## Installation and startup
 
-Install from **Plugins → Add plugin → local directory**, select this plugin's directory, and enable **全局划词**. Start DSH; after about a second the helper is ready and the tray icon **DSH 全局划词** appears. There is no separate app to launch.
+Install from **Plugins → Add plugin → local directory**, select this plugin's directory, and enable **划词翻译与截图**. Start DSH; after about a second the helper is ready and the tray icon **划词翻译与截图** appears. There is no separate app to launch.
 
 To reinstall or use another profile, repeat the same steps. Disabling or uninstalling the **plugin component** (the switch at the top right of the page) stops the helper. The in-page **Enable selection actions** toggle is only a feature switch, as explained below. The plugin does not uninstall ima automatically; once you are satisfied, remove ima in Windows Settings → Apps.
 
@@ -97,7 +97,7 @@ Card controls: drag the title/header to move the card; drag the diagonal marks i
 
 ## Settings
 
-Open **Plugins → 全局划词 → details** in DSH. Settings are written to the profile's `cordis.patch.yml` and applied live.
+Open **Plugins → 划词翻译与截图 → details** in DSH. Settings are written to the profile's `cordis.patch.yml` and applied live.
 
 | Setting | Behaviour |
 | --- | --- |
@@ -197,6 +197,17 @@ node --test .\test\logic.test.mjs
 After rebuilding `native/`, restart the helper (use the component switch at the top right of the plugin page, or restart DSH) so the running old process is replaced. After editing `index.js`, also toggle the component; `client.js` is hot-reloaded into an open DSH page (refresh if necessary).
 
 See [docs/VERIFICATION.md](docs/VERIFICATION.md) for real desktop (Notepad, Chrome) and DSH-model results, remaining unverified items and screenshots. Native development test scripts are not kept in the delivered bundle; use the protocol and test notes in `native/README.md` if you need to build a regression harness for changes.
+
+## Support this project
+
+If this plugin has been helpful, you are welcome to scan either code below to buy the author a coffee. Tips are purely optional and do not affect any feature.
+
+<table>
+<tr>
+<td align="center"><img src="docs/support/wechat-pay.png" alt="WeChat Pay QR code" width="260"><br><sub>WeChat Pay</sub></td>
+<td align="center"><img src="docs/support/alipay.jpg" alt="Alipay QR code" width="260"><br><sub>Alipay</sub></td>
+</tr>
+</table>
 
 ## License
 

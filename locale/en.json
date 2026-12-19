@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Global selection popup",
-    "description": "Select text in any Windows app and a floating toolbar appears beside the cursor with 翻译 (Translate), 复制 (Copy) and 历史 (History). Translate calls the configured DeepSeek Harness model with a built-in prompt and streams the result; Copy writes the selection to the clipboard; History opens the most recent translation directly. The result card offers a target-language dropdown, drag/resize and a translation-history sidebar. Direction defaults to Chinese→English and other languages→Chinese; default hotkey Alt+Shift+T (configurable). Settings live on this plugin's page under Plugins. DSH windows are skipped by default to avoid overlapping DSH's own menu; turn that option off to use the popup inside DSH too. Up to 8,000 characters per translation; Windows 10/11 only."
+    "title": "Translate & Screenshot",
+    "description": "Select text in any Windows app to translate, copy or view history; press Alt+A for local screenshots with annotations: eight selection handles, a Snipaste-style toolbar, rectangle/ellipse/arrow/line/pencil/marker/text (bold, italic, outline, font, size, rotation and scaling), undo/redo, and copy/save PNG. Translation uses the model configured in DeepSeek Harness and keeps local history. Settings live under Plugins → Translate & Screenshot. Windows 10/11 only; default hotkeys Alt+Shift+T / Alt+A."
   }
 }

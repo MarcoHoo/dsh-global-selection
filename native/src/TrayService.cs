@@ -41,7 +41,7 @@ namespace DshGlobalSelection
             try
             {
                 _notify.Icon = _icon;
-                _notify.Text = "DSH 全局划词";
+                _notify.Text = "划词翻译与截图";
                 _notify.MouseDoubleClick += OnMouseDoubleClick;
                 _notify.ContextMenuStrip = _nativeMenu;
                 _notify.Visible = true;
@@ -69,7 +69,7 @@ namespace DshGlobalSelection
                     menu.Items.Clear();
                     HelperConfig cfg = _getConfig();
                     bool paused = _isPaused();
-                    string status = !cfg.Enabled ? "全局划词 · 已关闭" : (paused ? "全局划词 · 已暂停" : "全局划词 · 运行中");
+                    string status = !cfg.Enabled ? "划词翻译与截图 · 已关闭" : (paused ? "划词翻译与截图 · 已暂停" : "划词翻译与截图 · 运行中");
                     ToolStripMenuItem header = new ToolStripMenuItem(status);
                     header.Enabled = false;
                     menu.Items.Add(header);
@@ -96,7 +96,7 @@ namespace DshGlobalSelection
                     {
                         try
                         {
-                            if (!_openDsh()) ShowBalloon("DSH 全局划词", "未找到 DeepSeek Harness 窗口，请先打开应用。");
+                            if (!_openDsh()) ShowBalloon("划词翻译与截图", "未找到 DeepSeek Harness 窗口，请先打开应用。");
                         }
                         catch (Exception ex) { Log.Exception("tray open DSH", ex); }
                     };
@@ -153,7 +153,7 @@ namespace DshGlobalSelection
             {
                 HelperConfig cfg = _getConfig();
                 bool paused = _isPaused();
-                string text = "DSH 全局划词";
+                string text = "划词翻译与截图";
                 if (paused) text += " · 已暂停";
                 else if (cfg != null && !cfg.Enabled) text += " · 已关闭";
                 _notify.Text = text;
@@ -166,7 +166,7 @@ namespace DshGlobalSelection
             if (_disposed) return;
             if (e.Button == MouseButtons.Left)
             {
-                if (!_openDsh()) ShowBalloon("DSH 全局划词", "未找到 DeepSeek Harness 窗口，请先打开应用。");
+                if (!_openDsh()) ShowBalloon("划词翻译与截图", "未找到 DeepSeek Harness 窗口，请先打开应用。");
             }
         }
 

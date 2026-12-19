@@ -1,6 +1,6 @@
 # Native Windows helper
 
-`GlobalSelection.exe` is the native half of **全局划词** (`dsh-global-selection`). It is a C# 5 / .NET Framework 4.8 WPF application with no installer and no external runtime dependencies beyond what Windows 10/11 ships. It is started and supervised by the DSH Host plugin (`../index.js`) and exits when DSH or the plugin stops.
+`GlobalSelection.exe` is the native half of **划词翻译与截图** (`dsh-global-selection`). It is a C# 5 / .NET Framework 4.8 WPF application with no installer and no external runtime dependencies beyond what Windows 10/11 ships. It is started and supervised by the DSH Host plugin (`../index.js`) and exits when DSH or the plugin stops.
 
 For the real-desktop verification record, what remains unverified, and screenshots, see [`../docs/VERIFICATION.md`](../docs/VERIFICATION.md).
 
@@ -57,7 +57,7 @@ stdout carries protocol JSON only; diagnostics go to `%LOCALAPPDATA%\dsh-global-
 
 | Message | Meaning |
 | --- | --- |
-| `{"type":"ready","version":"1.0.0","pid":…}` | initialization finished: mouse hook, tray and hotkey window are ready |
+| `{"type":"ready","version":"1.1.0","pid":…}` | initialization finished: mouse hook, tray and hotkey window are ready |
 | `{"type":"translate","id":"…","text":"…"}` | user clicked 翻译 or retried |
 | `{"type":"cancel","id":"…"}` | card closed, stopped, or superseded |
 | `{"type":"log","level":"info|warn|error","message":"…"}` | optional diagnostics; never includes selection/translation text |

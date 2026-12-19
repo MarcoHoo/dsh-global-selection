@@ -75,7 +75,7 @@ namespace DshGlobalSelection
             dot.VerticalAlignment = VerticalAlignment.Center;
             dot.Background = (!enabled || paused) ? palette.MenuMuted : palette.MenuAccent;
             statusLeft.Children.Add(dot);
-            string statusText = !enabled ? "全局划词 · 已关闭" : (paused ? "全局划词 · 已暂停" : "全局划词 · 运行中");
+            string statusText = !enabled ? "划词翻译与截图 · 已关闭" : (paused ? "划词翻译与截图 · 已暂停" : "划词翻译与截图 · 运行中");
             TextBlock statusLabel = Ui.Text(statusText, 12, FontWeights.Medium, palette.MenuMuted);
             statusLabel.Margin = new Thickness(7, 0, 0, 0);
             statusLeft.Children.Add(statusLabel);

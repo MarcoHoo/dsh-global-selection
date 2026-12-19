@@ -1,5 +1,7 @@
 # 提交到开放插件市场（dshopen.org）
 
+> **v1.1.0 状态（2026-12-19）**：本文件保留下方 2026-12-17 的 v1.0.0 初次收录记录。改名与 v1.1.0 的更新步骤见文末「v1.1.0 更新与开放插件市场同步（2026-12-19）」。
+
 ## 先分清两种「标题」
 
 | 出现位置 | 数据来源 | 本插件当前值 |
@@ -84,3 +86,29 @@ Install source: pinned GitHub commit (no npm release)
 - 收录后默认跟踪 npm `latest`；本插件走固定提交，所以以后每次升级都需要回到原 Issue 回复新版本号或新提交 SHA，由维护者重新核对。
 - 如果以后发布 npm：去掉 `private: true`，按 `files` 清单打包并发布，维护者可将来源改为 npm；这并非现在收录的必要条件。
 - 其他社区索引（如 awesome-dsh-plugin 等）各有自己的收录流程；被 dshopen.org 收录不会自动出现在其他索引。
+
+
+## v1.1.0 更新与开放插件市场同步（2026-12-19）
+
+### 当前状态（从 https://dshopen.org/index.json 读取）
+
+- `plugins[]` 中本插件条目：`name: dsh-global-selection`，`title.zh: 全局划词`，`title.en: Global Selection`。
+- 当前仅收录 **1.0.0**：`source.type: git`，commit `8d79d7a214141bd34c6ac30e4e85ea00f297b2bd`（固定 GitHub 提交，非 npm）。**读到的索引尚未包含 v1.1.0，也未改名。**
+- 原收录申请 [#1153](https://github.com/polang233/dsh-plugin-index/issues/1153) 已关闭（2026-12-17），维护者回复：已按固定提交收录。
+- 本机 npm 未登录；`https://registry.npmjs.org/dsh-global-selection` 返回 404；`package.json` 仍为 `private: true`。
+
+### 市场规则（dshopen.org 维护仓库 `polang233/dsh-plugin-index`，2026-12-19 查阅）
+
+- 收录后默认**跟踪 npm 的 latest**，索引每 **6 小时** 构建一次（GitHub Actions「Check and publish index」）。
+- **固定了版本或 Git 提交**的条目，要等维护者重新核查后才会升级；升级时在**原 Issue 回复**新版本或新的 40 位 commit SHA（已关闭的 Issue 也可回复）。
+- 要**改名称、简介或仓库地址**，另用[插件收录申请](https://github.com/polang233/dsh-plugin-index/issues/new?template=plugin-add.yml)写明包名与要改的内容。
+- 当前索引的 Git 来源必须使用完整 40 位提交 SHA；**GitHub Release 的附件不能作为市场安装源**（我们的 v1.1.0 更新渠道仍是 GitHub 源码提交，Release 附件只是额外下载）。
+- 生成后的索引在 https://dshopen.org/index.json；DSH 默认缓存约 10 分钟，市场状态可看线上 `status.json`。
+- 如需让普通版本自动同步：把包发布到 npm（需要 `private` 去掉、npm 登录并 `npm publish`），请维护者把来源切换为 npm 并跟踪 `latest`；之后普通版本升级不再逐个等固定 SHA 复核，但仍受维护规则约束。当前 `private: true` 且无 npm 登录，**此次按既有固定 Git 提交路径发布**，不擅自切 npm。
+
+### 用户确认 README 后要执行的步骤（尚未执行）
+
+1. 确认当前 README 收款码与名称 → 在 `main` 上合入 `feat/screenshot` 并提交 v1.1.0 发布提交（本地已准备，**未 push / 未 tag / 未 Release / 未评论 Issue**）。
+2. `git push origin main`；创建并推送 tag `v1.1.0`；用 `gh release create v1.1.0` 发布 GitHub Release，上传 `native/GlobalSelection.exe` 附件，Release Notes 见 `CHANGELOG.md` 的 v1.1.0。
+3. 在 [#1153](https://github.com/polang233/dsh-plugin-index/issues/1153) 回复 v1.1.0 + 新完整 40 位提交 SHA，请求升级；用插件收录申请表单提交改名（`title.zh: 划词翻译与截图`、`title.en: Translate & Screenshot`）并指向原 Issue；等维护者审核后 CI 每 6 小时重建索引。
+4. 验证 `https://dshopen.org/index.json` 中条目的 `title` 与 `versions[0].version/source.commit`；DSH 刷新索引（或等 10 分钟缓存过期）。

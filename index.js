@@ -1,5 +1,5 @@
 /**
- * Host half of the Global selection popup plugin.
+ * Host half of the Translate & Screenshot plugin.
  *
  * It owns the native helper process (global mouse selection, floating toolbar
  * and translation card) and bridges its translation requests to this DSH
@@ -35,7 +35,7 @@ const LOG_DIR = path.join(process.env.LOCALAPPDATA || path.join(homedir(), 'AppD
 const LOG_FILE = path.join(LOG_DIR, 'host.log')
 const MAX_LOG_BYTES = 256 * 1024
 const MAX_RESTART_ATTEMPTS = 6
-const HELPER_VERSION = '1.0.1'
+const HELPER_VERSION = '1.1.0'
 
 export const name = PACKAGE_NAME
 

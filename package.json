@@ -1,8 +1,8 @@
 {
   "name": "dsh-global-selection",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "private": true,
-  "description": "Windows global selection popup for DeepSeek Harness: select text in any app, then translate with DSH's configured model, copy the selection, or reopen the latest translation from local history.",
+  "description": "Windows plugin for DeepSeek Harness: translate text selected in any app with local history, and capture or annotate screenshots with a Snipaste-style editor.",
   "keywords": [
     "deepseek",
     "deepseek-harness",
@@ -11,7 +11,10 @@
     "selection",
     "translate",
     "clipboard",
-    "windows"
+    "windows",
+    "screenshot",
+    "annotation",
+    "snipaste"
   ],
   "type": "module",
   "license": "MIT",
@@ -50,6 +53,7 @@
     "docs",
     "README.md",
     "README.en.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "scripts": {
