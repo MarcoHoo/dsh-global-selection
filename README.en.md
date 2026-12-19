@@ -1,6 +1,6 @@
 # Global selection popup · dsh-global-selection
 
-A Windows global selection plugin for DeepSeek Harness: select text in **any app** and a small toolbar appears beside the cursor with **翻译 (Translate)**, **复制 (Copy)** and **历史 (History)**. Translate calls the model already configured in DSH with a built-in translation prompt and streams the answer into a copyable card; Copy writes the selection to the system clipboard; History opens the most recent translation directly. It replaces the global select-text popup of Tencent ima — keep DSH running and no separate utility is needed. The plugin is also gaining **local screenshots** (currently M1): press `Alt+A`, drag a region, then copy it or save it as PNG.
+A Windows global selection plugin for DeepSeek Harness: select text in **any app** and a small toolbar appears beside the cursor with **翻译 (Translate)**, **复制 (Copy)** and **历史 (History)**. Translate calls the model already configured in DSH with a built-in translation prompt and streams the answer into a copyable card; Copy writes the selection to the system clipboard; History opens the most recent translation directly. It replaces the global select-text popup of Tencent ima — keep DSH running and no separate utility is needed. The plugin also includes **local screenshots** (M1 basic capture + M2 annotation editor): press `Alt+A`, drag a region, resize it with eight round handles, annotate it with a Snipaste-style toolbar, then copy or save the PNG.
 
 [中文 README](README.md)
 
@@ -61,19 +61,27 @@ To reinstall or use another profile, repeat the same steps. Disabling or uninsta
 6. Press `Esc`, click outside, or click `×` to close. Closing or starting another translation cancels the in-flight request.
 7. Click any title in **翻译历史** to review that translation; complete a new translation to see it appear at the top, selected. Scroll inside the sidebar when there are more entries than fit. Hover a title and click the trash icon on its right to delete that entry only (if it is the selected entry, the next newest one is shown; deleting the last entry shows the empty-history hint).
 
-## Screenshot (M1)
+## Screenshot (M2)
 
-1. Press `Alt+A`, or choose **截图…** in the tray menu. The desktop freezes and dims while a hint at the top says **拖动鼠标框选截图区域**; moving the pointer shows its physical X/Y coordinates in a small chip.
-2. Hold the left mouse button and drag a rectangle; the chip shows the live `width × height` in pixels. On release the selection becomes bright again and a toolbar appears: **复制并完成**, **保存**, **快速保存**, **取消**. Dragging again outside the toolbar replaces the selection.
-3. Output:
-   - `Enter` / `Ctrl+C` / **复制并完成** copies the cropped PNG image to the clipboard and closes (Bitmap and PNG formats are provided);
-   - `Ctrl+S` / **保存** opens a Save As dialog for PNG, starting in `Pictures\dsh-global-selection` (or the configured quick-save folder);
-   - `Ctrl+Shift+S` / **快速保存** writes `DSH_Screenshot_yyyy-MM-dd_HH-mm-ss.png` into the quick-save folder (collisions get a numeric suffix);
-   - `Esc` / right-click / **取消** closes without touching the clipboard or writing a file.
-4. **Copy to clipboard on completion** is on by default: saving a PNG also copies it. Turn it off to leave the clipboard alone when saving; explicit `Enter` / **复制并完成** still copies.
-5. Screenshots are independent of **Enable selection actions**: turning selection off leaves `Alt+A` working. Use the **Screenshot** group in settings to toggle screenshots, change the hotkey, auto-copy, or the quick-save folder. Selection hooks are suspended during a screenshot and resume afterwards.
-6. Everything is local. M1 does not yet include annotations, pinning or screenshot OCR/translation; those arrive in M2/M3 by plan.
+1. Press `Alt+A`, or choose **截图…** in the tray menu. The desktop freezes and dims. Drag a rectangle; a dark `W × H px` label sits above its top-left corner. On release the selection turns bright and shows **8 white, blue-ringed round handles** (4 corners + 4 edge midpoints) and the Snipaste-style icon toolbar.
+2. Adjusting the selection:
+   - Drag any round handle to resize from that corner/edge while the opposite side stays fixed; the `W × H px` label updates live.
+   - With no annotation tool active, drag inside the selection to move it, or drag outside it to select a new region. With a tool active, dragging draws instead.
+   - Annotations live in full-screen snapshot coordinates: **you can draw outside the selection rectangle**, and moving, resizing or reselecting never clears existing annotations. Marks outside stay visible; enlarge the selection later to include them in the output. Export contains only the final selection area with its annotations composited.
+3. Annotation toolbar (left-to-right exactly as the Snipaste reference; icon-only with tooltips; right-aligned under the selection, about 427×33 DIP):
 
+   `[shape] [arrow] [pencil] [marker] [mosaic] [T text] [eraser] | [undo] [redo] | [× cancel] [pin] [save] [copy]`
+
+   - **Clicking a drawing tool opens a second panel directly below**: a blue thickness block with a white dot (4 widths; click or mouse wheel cycles), a variant dropdown + mini toggle for shape/arrow tools (rectangle↔ellipse, arrow↔line; `Tab` does the same), a current-colour swatch and a 2×10 colour palette. Clicking the active tool again returns to selection adjustment and hides the panel.
+   - Implemented tools: **rectangle, ellipse, line, arrow, pencil, marker, text**. `R` rectangle, `A` arrow, `B` pencil, `T` text; `Shift` constrains squares/circles/45°; `Ctrl+Z` / `Ctrl+Y` undo/redo. Text input supports the Chinese IME; `Ctrl+Enter` or clicking outside commits; while editing, `Esc` cancels only the text box.
+   - **Mosaic, eraser and pin (paste image)** are greyed placeholder icons (tooltips say M4/M3); their positions match the Snipaste layout and they perform no action yet.
+4. Output (annotations composited):
+   - `Enter` / `Ctrl+C` / copy icon: copy the final selection with its annotations as PNG to the clipboard and close;
+   - `Ctrl+S` / save icon: PNG Save As dialog, starting in `Pictures\dsh-global-selection` (or the configured quick-save folder); `Shift` + save icon acts as quick save;
+   - `Ctrl+Shift+S` / `Shift` + save icon: save directly as `DSH_Screenshot_yyyy-MM-dd_HH-mm-ss.png` into the quick-save folder (a numeric suffix is added on collision);
+   - `Esc` / right-click (when not ending a stroke) / ×: cancel without changing the clipboard or writing a file.
+5. **Copy to clipboard on completion** is on by default: saving also copies. Turn it off to leave the clipboard alone when saving; explicit copy still copies. Screenshots are independent of **Enable selection actions**; use the **Screenshot** group in settings for the hotkey, auto-copy and quick-save folder. Selection hooks are suspended during a screenshot and restored afterwards.
+6. Everything is local. Pinning (`Alt+S`) and the M4 privacy tools / colour picker / window detection arrive later by plan.
 DSH windows are **skipped by default** because DSH already provides its own selection menu (and the installed `dsh-select-quote` bundle adds more actions there). Turn off **Skip DSH windows** in settings to use this popup inside DSH as well.
 
 Card controls: drag the title/header to move the card; drag the diagonal marks in its bottom-right corner to resize the window; move the pointer near the bottom edge of the source (**原文**) frame and drag to adjust the source height (double-click near that edge to reset it); double-click the header to reset position, size and source height.

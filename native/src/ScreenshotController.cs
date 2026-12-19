@@ -219,6 +219,13 @@ namespace DshGlobalSelection
                 return null;
             }
             Int32Rect sel = _overlay.SelectionPx;
+            List<ScreenshotAnnotation> anns = _overlay.GetAnnotationsCopy();
+            if (anns.Count > 0)
+            {
+                BitmapSource composed = ScreenshotAnnotationRenderer.RenderExport(_snapshot.Image, sel, anns);
+                if (composed == null) error = "compose failed";
+                return composed;
+            }
             BitmapSource crop = ScreenCaptureService.Crop(_snapshot.Image, sel);
             if (crop == null) error = "empty selection";
             return crop;
@@ -389,14 +396,35 @@ namespace DshGlobalSelection
             if (_overlay == null) return "no-overlay";
             string t = target ?? "";
             if (t.StartsWith("screenshot-", StringComparison.Ordinal)) t = t.Substring("screenshot-".Length);
+            if (t.StartsWith("tool-", StringComparison.Ordinal))
+            {
+                string n = t.Substring(5);
+                if (n == "mosaic" || n == "eraser" || n == "pin") return "disabled";
+                return _overlay.DevActivateTool(n) ? "ok" : "unknown";
+            }
+            if (t.StartsWith("color-", StringComparison.Ordinal))
+            {
+                int ci;
+                if (int.TryParse(t.Substring(6), out ci) && _overlay.DevSetColorIndex(ci)) return "ok";
+                return "unknown";
+            }
             switch (t)
             {
                 case "copy": _overlay.DevClickButton("copy"); return "ok";
                 case "save": _overlay.DevClickButton("save"); return "ok";
                 case "quick-save": case "quicksave": _overlay.DevClickButton("quick-save"); return "ok";
                 case "cancel": _overlay.DevClickButton("cancel"); return "ok";
+                case "undo": _overlay.DevUndo(); return "ok";
+                case "redo": _overlay.DevRedo(); return "ok";
+                case "toggle-variant": return _overlay.DevToggleVariant() ? "ok" : "not-applicable";
+                case "cycle-width": _overlay.DevCycleWidth(1); return "ok";
                 default: return "unknown";
             }
+        }
+
+        public bool DevSetText(string text)
+        {
+            return _overlay != null && _overlay.DevSetTextAndCommit(text);
         }
 
         public string DevSnapshot(string dir, string name)
@@ -449,6 +477,17 @@ namespace DshGlobalSelection
                     d["overlayDpi"] = Native.DpiForWindowSafe(hwnd);
                     Int32Rect sel = _overlay.SelectionPx;
                     d["selectionPx"] = new int[] { sel.X, sel.Y, sel.Width, sel.Height };
+                    d["tool"] = _overlay.ToolName;
+                    d["annotations"] = _overlay.AnnotationCount;
+                    d["redoDepth"] = _overlay.RedoCount;
+                    d["canUndo"] = _overlay.CanUndo;
+                    d["canRedo"] = _overlay.CanRedo;
+                    d["handleCount"] = _overlay.HandleCount;
+                    d["stylePanelVisible"] = _overlay.StylePanelVisible;
+                    d["toolbarWidth"] = Math.Round(_overlay.ToolbarWidthDip, 1);
+                    d["toolbarHeight"] = Math.Round(_overlay.ToolbarHeightDip, 1);
+                    d["currentColor"] = _overlay.CurrentColorHex;
+                    d["currentWidthPx"] = _overlay.CurrentWidthPx;
                     if (_snapshot != null)
                     {
                         d["selectionScreenPx"] = new int[] { _snapshot.Bounds.Left + sel.X, _snapshot.Bounds.Top + sel.Y, sel.Width, sel.Height };
