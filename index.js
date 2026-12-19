@@ -48,7 +48,7 @@ export const Config = z.object({
   showSource: z.boolean().default(true).volatile(),
   skipDSH: z.boolean().default(true).volatile(),
   screenshotEnabled: z.boolean().default(true).volatile(),
-  screenshotHotkey: z.string().default('Alt+A').volatile(),
+  screenshotHotkey: z.string().default('Alt+Q').volatile(),
   screenshotAutoCopy: z.boolean().default(true).volatile(),
   screenshotQuickSaveDir: z.string().default('').volatile(),
   provider: z.string().default('').volatile(),

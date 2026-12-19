@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Translate & Screenshot",
-    "description": "Select text in any Windows app to translate, copy or view history; press Alt+A for local screenshots with annotations: eight selection handles, a Snipaste-style toolbar, rectangle/ellipse/arrow/line/pencil/marker/text (bold, italic, outline, font, size, rotation and scaling), undo/redo, and copy/save PNG. Translation uses the model configured in DeepSeek Harness and keeps local history. Settings live under Plugins → Translate & Screenshot. Windows 10/11 only; default hotkeys Alt+Shift+T / Alt+A."
+    "description": "Select text in any Windows app to translate, copy or view history; press Alt+Q for local screenshots with annotations: eight selection handles, a Snipaste-style toolbar, rectangle/ellipse/arrow/line/pencil/marker/text (bold, italic, outline, font, size, rotation and scaling), undo/redo, and copy/save PNG. Translation uses the model configured in DeepSeek Harness and keeps local history. Settings live under Plugins → Translate & Screenshot. Windows 10/11 only; default hotkeys Alt+Shift+T / Alt+Q."
   }
 }

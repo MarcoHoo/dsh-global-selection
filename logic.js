@@ -32,7 +32,7 @@ export const DEFAULTS = Object.freeze({
   showSource: true,
   skipDSH: true,
   screenshotEnabled: true,
-  screenshotHotkey: 'Alt+A',
+  screenshotHotkey: 'Alt+Q',
   screenshotAutoCopy: true,
   screenshotQuickSaveDir: '',
   provider: '',

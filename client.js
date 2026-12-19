@@ -24,7 +24,7 @@ window.__ModuleLoader__.load({
       showSource: true,
       skipDSH: true,
       screenshotEnabled: true,
-      screenshotHotkey: 'Alt+A',
+      screenshotHotkey: 'Alt+Q',
       screenshotAutoCopy: true,
       screenshotQuickSaveDir: '',
       provider: '',
@@ -41,9 +41,8 @@ window.__ModuleLoader__.load({
       heroDesc: '在任意 Windows 应用中选中文字，光标旁会出现「翻译」与「复制」。翻译直接使用 DSH 当前配置的模型，不占用对话上下文。',
       heroOn: '已开启',
       heroOff: '已关闭',
-      groupGeneral: '常规',
+      groupSelectionTranslation: '划词翻译',
       groupScreenshot: '截图',
-      groupTranslation: '翻译',
       advancedTitle: '高级设置',
       advancedDesc: '自定义翻译提示词、覆盖翻译模型',
       enabledLabel: '启用划词功能',
@@ -92,8 +91,8 @@ window.__ModuleLoader__.load({
       screenshotEnabledLabel: '启用截图功能',
       screenshotEnabledHint: '独立于划词功能：关闭划词不会影响截图。这里控制截图快捷键与托盘入口。',
       screenshotHotkeyLabel: '截图快捷键',
-      screenshotHotkeyHint: '按此快捷键进入区域截图；留空可关闭快捷键（仍可从托盘菜单选择「截图…」）。示例：Alt+A。移出输入框或按 Enter 保存。',
-      screenshotHotkeyPlaceholder: 'Alt+A',
+      screenshotHotkeyHint: '按此快捷键进入区域截图；留空可关闭快捷键（仍可从托盘菜单选择「截图…」）。示例：Alt+Q。移出输入框或按 Enter 保存。',
+      screenshotHotkeyPlaceholder: 'Alt+Q',
       screenshotAutoCopyLabel: '完成时自动复制到剪贴板',
       screenshotAutoCopyHint: '保存（Ctrl+S / Ctrl+Shift+S）或按 Enter 完成截图时，同时把 PNG 复制到剪贴板。',
       screenshotQuickSaveDirLabel: '快速保存目录',
@@ -106,9 +105,8 @@ window.__ModuleLoader__.load({
       heroDesc: 'Select text in any Windows app and a floating toolbar appears beside the cursor with 翻译 (Translate) and 复制 (Copy). Translation calls the model DSH is already configured to use and does not consume conversation context.',
       heroOn: 'On',
       heroOff: 'Off',
-      groupGeneral: 'General',
+      groupSelectionTranslation: 'Selection translation',
       groupScreenshot: 'Screenshot',
-      groupTranslation: 'Translation',
       advancedTitle: 'Advanced settings',
       advancedDesc: 'Custom translation prompt and model override',
       enabledLabel: 'Enable selection actions',
@@ -157,8 +155,8 @@ window.__ModuleLoader__.load({
       screenshotEnabledLabel: 'Enable screenshots',
       screenshotEnabledHint: 'Independent of selection actions: turning selection off does not disable screenshots. Controls the screenshot hotkey and tray entry.',
       screenshotHotkeyLabel: 'Screenshot hotkey',
-      screenshotHotkeyHint: 'Press this chord to start a region screenshot. Leave empty to disable the global hotkey (the tray menu still works). Example: Alt+A. Leave the field or press Enter to save.',
-      screenshotHotkeyPlaceholder: 'Alt+A',
+      screenshotHotkeyHint: 'Press this chord to start a region screenshot. Leave empty to disable the global hotkey (the tray menu still works). Example: Alt+Q. Leave the field or press Enter to save.',
+      screenshotHotkeyPlaceholder: 'Alt+Q',
       screenshotAutoCopyLabel: 'Copy to clipboard on completion',
       screenshotAutoCopyHint: 'Also copies the PNG when you save (Ctrl+S / Ctrl+Shift+S) or complete with Enter.',
       screenshotQuickSaveDirLabel: 'Quick-save folder',
@@ -403,6 +401,7 @@ window.__ModuleLoader__.load({
 .dgs-segment:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
 .dgs-segment:disabled { cursor: default; opacity: 0.55; }
 .dgs-advanced { margin-top: 22px; }
+.dgs-group > .dgs-advanced { margin-top: 12px; }
 .dgs-advanced > summary {
   display: flex;
   align-items: center;
@@ -829,8 +828,8 @@ window.__ModuleLoader__.load({
         error ? h('div', { className: 'dgs-error', role: 'alert' }, h(AlertIcon), h('span', null, error)) : null,
         readOnly ? h('div', { className: 'dgs-error', role: 'status' }, h(AlertIcon), h('span', null, t('readOnly'))) : null,
 
-        h('section', { className: 'dgs-group', 'aria-labelledby': 'dgs-general-title' },
-          h('h3', { id: 'dgs-general-title', className: 'dgs-groupTitle' }, t('groupGeneral')),
+        h('section', { className: 'dgs-group', 'aria-labelledby': 'dgs-selection-translation-title' },
+          h('h3', { id: 'dgs-selection-translation-title', className: 'dgs-groupTitle' }, t('groupSelectionTranslation')),
           h('div', { className: 'dgs-card' },
             h(Switch, {
               label: t('enabledLabel'), hint: t('enabledHint'), checked: value.enabled, disabled,
@@ -856,42 +855,7 @@ window.__ModuleLoader__.load({
             h(Switch, {
               label: t('skipDSHLabel'), hint: t('skipDSHHint'), checked: value.skipDSH, disabled,
               onChange: (next) => { void setField('skipDSH', next) },
-            }))),
-
-        h('section', { className: 'dgs-group', 'aria-labelledby': 'dgs-screenshot-title' },
-          h('h3', { id: 'dgs-screenshot-title', className: 'dgs-groupTitle' }, t('groupScreenshot')),
-          h('div', { className: 'dgs-card' },
-            h(Switch, {
-              label: t('screenshotEnabledLabel'), hint: t('screenshotEnabledHint'), checked: value.screenshotEnabled, disabled,
-              onChange: (next) => { void setField('screenshotEnabled', next) },
             }),
-            h(DraftRow, {
-              label: t('screenshotHotkeyLabel'), hint: t('screenshotHotkeyHint'), value: value.screenshotHotkey,
-              placeholder: t('screenshotHotkeyPlaceholder'), disabled,
-              maxLength: 80, inputClass: 'is-short', ariaLabel: t('screenshotHotkeyLabel'),
-              onCommit: (draft) => {
-                const next = draft.trim()
-                if (hotkeySyntaxProblem(next) !== null) {
-                  setError(t('hotkeyInvalid'))
-                  return Promise.resolve(false)
-                }
-                return setField('screenshotHotkey', next)
-              },
-            }),
-            h(Switch, {
-              label: t('screenshotAutoCopyLabel'), hint: t('screenshotAutoCopyHint'), checked: value.screenshotAutoCopy, disabled,
-              onChange: (next) => { void setField('screenshotAutoCopy', next) },
-            }),
-            h(DraftRow, {
-              label: t('screenshotQuickSaveDirLabel'), hint: t('screenshotQuickSaveDirHint'), value: value.screenshotQuickSaveDir,
-              placeholder: t('screenshotQuickSaveDirPlaceholder'), disabled, maxLength: 500,
-              ariaLabel: t('screenshotQuickSaveDirLabel'),
-              onCommit: (draft) => setField('screenshotQuickSaveDir', draft.trim()),
-            }))),
-
-        h('section', { className: 'dgs-group', 'aria-labelledby': 'dgs-translation-title' },
-          h('h3', { id: 'dgs-translation-title', className: 'dgs-groupTitle' }, t('groupTranslation')),
-          h('div', { className: 'dgs-card' },
             h(SelectRow, {
               label: t('targetLabel'), hint: t('targetHint'), value: value.targetLanguage,
               options: targets, disabled, onChange: (next) => { void setField('targetLanguage', next) },
@@ -903,7 +867,7 @@ window.__ModuleLoader__.load({
             h(SegmentedRow, {
               label: t('appearanceLabel'), hint: t('appearanceHint'), value: value.appearance,
               options: appearances, disabled, onChange: (next) => { void setField('appearance', next) },
-            }))),
+            })),
 
         h('details', { className: 'dgs-advanced' },
           h('summary', null,
@@ -936,7 +900,38 @@ window.__ModuleLoader__.load({
                   value: value.model, placeholder: t('modelPlaceholder'), disabled,
                   label: t('modelLabel'), maxLength: 200, className: 'is-model',
                   onCommit: (draft) => setField('model', draft.trim()),
-                }))))),
+                })))))),
+
+        h('section', { className: 'dgs-group', 'aria-labelledby': 'dgs-screenshot-title' },
+          h('h3', { id: 'dgs-screenshot-title', className: 'dgs-groupTitle' }, t('groupScreenshot')),
+          h('div', { className: 'dgs-card' },
+            h(Switch, {
+              label: t('screenshotEnabledLabel'), hint: t('screenshotEnabledHint'), checked: value.screenshotEnabled, disabled,
+              onChange: (next) => { void setField('screenshotEnabled', next) },
+            }),
+            h(DraftRow, {
+              label: t('screenshotHotkeyLabel'), hint: t('screenshotHotkeyHint'), value: value.screenshotHotkey,
+              placeholder: t('screenshotHotkeyPlaceholder'), disabled,
+              maxLength: 80, inputClass: 'is-short', ariaLabel: t('screenshotHotkeyLabel'),
+              onCommit: (draft) => {
+                const next = draft.trim()
+                if (hotkeySyntaxProblem(next) !== null) {
+                  setError(t('hotkeyInvalid'))
+                  return Promise.resolve(false)
+                }
+                return setField('screenshotHotkey', next)
+              },
+            }),
+            h(Switch, {
+              label: t('screenshotAutoCopyLabel'), hint: t('screenshotAutoCopyHint'), checked: value.screenshotAutoCopy, disabled,
+              onChange: (next) => { void setField('screenshotAutoCopy', next) },
+            }),
+            h(DraftRow, {
+              label: t('screenshotQuickSaveDirLabel'), hint: t('screenshotQuickSaveDirHint'), value: value.screenshotQuickSaveDir,
+              placeholder: t('screenshotQuickSaveDirPlaceholder'), disabled, maxLength: 500,
+              ariaLabel: t('screenshotQuickSaveDirLabel'),
+              onCommit: (draft) => setField('screenshotQuickSaveDir', draft.trim()),
+            }))),
 
         h('div', { className: 'dgs-foot' }, t('footer')))
     }

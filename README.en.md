@@ -1,6 +1,6 @@
 # Translate & Screenshot · dsh-global-selection
 
-A Windows selection-translation and screenshot plugin for DeepSeek Harness: select text in **any app** and a small toolbar appears beside the cursor with **翻译 (Translate)**, **复制 (Copy)** and **历史 (History)**. Translate calls the model already configured in DSH with a built-in translation prompt and streams the answer into a copyable card; Copy writes the selection to the system clipboard; History opens the most recent translation directly. It replaces the global select-text popup of Tencent ima — keep DSH running and no separate utility is needed. The plugin also includes **local screenshots and annotations** (M2; text supports fonts, size, bold/italic, outline, rotation and scaling): press `Alt+A`, drag a region, resize it with eight round handles, annotate it with a Snipaste-style toolbar, then copy or save the PNG.
+A Windows selection-translation and screenshot plugin for DeepSeek Harness: select text in **any app** and a small toolbar appears beside the cursor with **翻译 (Translate)**, **复制 (Copy)** and **历史 (History)**. Translate calls the model already configured in DSH with a built-in translation prompt and streams the answer into a copyable card; Copy writes the selection to the system clipboard; History opens the most recent translation directly. It replaces the global select-text popup of Tencent ima — keep DSH running and no separate utility is needed. The plugin also includes **local screenshots and annotations** (M2; text supports fonts, size, bold/italic, outline, rotation and scaling): press `Alt+Q`, drag a region, resize it with eight round handles, annotate it with a Snipaste-style toolbar, then copy or save the PNG.
 
 [中文 README](README.md) · **v1.1.0** · [Changelog](CHANGELOG.md)
 
@@ -41,7 +41,7 @@ The **翻译历史** list on the left mirrors DSH's session sidebar: each title 
 - **Copy**: puts exactly the highlighted selection on the clipboard, changes the button to **已复制 (Copied)** briefly, then hides the toolbar. Clipboard failures show **复制失败**.
 - **Manual capture**: press `Alt+Shift+T` after selecting text to show the toolbar when automatic detection is unavailable (the hotkey is configurable or can be cleared).
 - **Appearance**: dark, light, or follow the Windows app theme. Card, toolbar and menu surfaces are achromatic (black/white/grey); accent colours remain on icons, the badge, target dropdown, primary buttons, selected history row, highlights and error/copy feedback.
-- **Screenshots (M2)**: press `Alt+A` (configurable/clearable; also in the tray menu) to open a frozen full-screen snapshot. After releasing the selection, eight round handles resize each edge/corner, and with no tool active you can drag inside the selection to move it. Snipaste-style icon toolbar (shape, arrow, pencil, marker, text, etc.; mosaic/eraser/pin are disabled placeholders) and a secondary colour/width panel that appears after clicking a tool. Annotations may be drawn outside the selection and are not cleared when the selection is resized. Enter/copy copies the annotated PNG, `Ctrl+S` saves as, `Ctrl+Shift+S` quick-saves, `Esc`/right-click cancels. Screenshots have their own **Enable screenshots** switch, independent of selection translation. See **Screenshot (M2)** below.
+- **Screenshots (M2)**: press `Alt+Q` (configurable/clearable; also in the tray menu) to open a frozen full-screen snapshot. After releasing the selection, eight round handles resize each edge/corner, and with no tool active you can drag inside the selection to move it. Snipaste-style icon toolbar (shape, arrow, pencil, marker, text, etc.; mosaic/eraser/pin are disabled placeholders) and a secondary colour/width panel that appears after clicking a tool. Annotations may be drawn outside the selection and are not cleared when the selection is resized. Enter/copy copies the annotated PNG, `Ctrl+S` saves as, `Ctrl+Shift+S` quick-saves, `Esc`/right-click cancels. Screenshots have their own **Enable screenshots** switch, independent of selection translation. See **Screenshot (M2)** below.
 - **Tray icon**: the Windows context menu of **划词翻译与截图** offers **截图…**, pause/resume and opening DSH; double-clicking the icon also brings DSH back. The helper starts with DSH and exits with it.
 - **Settings in DSH**: open **Plugins → 划词翻译与截图**. Changes apply live and persist without restarting DSH.
 
@@ -63,7 +63,7 @@ To reinstall or use another profile, repeat the same steps. Disabling or uninsta
 
 ## Screenshot (M2)
 
-1. Press `Alt+A`, or choose **截图…** in the tray menu. The desktop freezes and dims. Drag a rectangle; a dark `W × H px` label sits above its top-left corner. On release the selection turns bright and shows **8 white, blue-ringed round handles** (4 corners + 4 edge midpoints) and the Snipaste-style icon toolbar.
+1. Press `Alt+Q`, or choose **截图…** in the tray menu. The desktop freezes and dims. Drag a rectangle; a dark `W × H px` label sits above its top-left corner. On release the selection turns bright and shows **8 white, blue-ringed round handles** (4 corners + 4 edge midpoints) and the Snipaste-style icon toolbar.
 2. Adjusting the selection:
    - Drag any round handle to resize from that corner/edge while the opposite side stays fixed; the `W × H px` label updates live.
    - With no annotation tool active, drag inside the selection to move it, or drag outside it to select a new region. With a tool active, dragging draws instead.
@@ -99,6 +99,8 @@ Card controls: drag the title/header to move the card; drag the diagonal marks i
 
 Open **Plugins → 划词翻译与截图 → details** in DSH. Settings are written to the profile's `cordis.patch.yml` and applied live.
 
+The settings page has two groups: **Selection translation** (target language, show source, popup appearance, and the collapsible Advanced settings at the bottom) and **Screenshot**. The default screenshot hotkey is **`Alt+Q`**.
+
 | Setting | Behaviour |
 | --- | --- |
 | Enable selection actions | Feature switch. Off disables the toolbar and hotkey immediately while the helper stays ready with DSH; on resumes. To stop the plugin component completely, use the component switch at the top right of the page. |
@@ -108,8 +110,8 @@ Open **Plugins → 划词翻译与截图 → details** in DSH. Settings are writ
 | Target language | Auto (Chinese→English, others→Chinese) or a fixed language. This is the initial target when no language has been picked in the card yet; a choice made in the card's dropdown is remembered for the rest of the DSH session, and after a restart the configured default applies again. |
 | Show source text in results | Keeps the selected text above the translation for comparison. Long source and result areas scroll; the source height can also be adjusted by placing the pointer near the bottom edge of the source frame and dragging (double-click near that edge to reset). |
 | Popup appearance | Dark / Light / System. |
-| Screenshot → Enable screenshots | Independent of **Enable selection actions**. Controls `Alt+A`, the tray **截图…** entry and screenshots in general; off disables screenshots. |
-| Screenshot → Screenshot hotkey | Default `Alt+A`; empty disables the global hotkey (the tray entry still works). Invalid syntax is rejected; a chord taken by another program is reported in the log. |
+| Screenshot → Enable screenshots | Independent of **Enable selection actions**. Controls `Alt+Q`, the tray **截图…** entry and screenshots in general; off disables screenshots. |
+| Screenshot → Screenshot hotkey | Default `Alt+Q`; empty disables the global hotkey (the tray entry still works). Invalid syntax is rejected; a chord taken by another program is reported in the log. |
 | Screenshot → Copy to clipboard on completion | On by default. Saving with `Ctrl+S` / `Ctrl+Shift+S` or confirming with Enter also copies the PNG; off leaves the clipboard to explicit copy only. |
 | Screenshot → Quick-save folder | Folder used by `Ctrl+Shift+S`; empty means `Pictures\dsh-global-selection`; absolute paths are supported. |
 | Advanced → Custom translation prompt | Empty uses the built-in prompt. `{target}` is replaced by the target language name; if omitted, a target-language line is appended. Leave the field or press Ctrl+Enter to save. |

@@ -1,4 +1,4 @@
-// ScreenshotController.cs - M1 screenshot session lifecycle: Alt+A/tray entry,
+// ScreenshotController.cs - M1 screenshot session lifecycle: Alt+Q/tray entry,
 // frozen-frame overlay, clipboard capture, PNG save/quick-save and hotkey config.
 using System;
 using System.Collections.Generic;

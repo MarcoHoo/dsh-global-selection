@@ -195,7 +195,7 @@ namespace DshGlobalSelection
         public bool SkipDSH = true;
         public string TargetLanguage = "auto";
         public bool ScreenshotEnabled = true;
-        public string ScreenshotHotkey = "Alt+A";
+        public string ScreenshotHotkey = "Alt+Q";
         public bool ScreenshotAutoCopy = true;
         public string ScreenshotQuickSaveDir = "";
 

@@ -469,3 +469,9 @@ index.js (DSH Host) ── NDJSON stdio ──► GlobalSelection.exe (C# 5 / WP
 ### 10.21 一级工具栏去掉左右内边距（2026-12-19 15:49）
 
 - 用户截图指出选中矩形/椭圆工具时，一级工具栏最左（形状蓝底）和最右（复制）外侧还有明显白边。已把 `BuildMainToolbar` 的 `bar.Padding = new Thickness(2,0,2,0)` 改为 `new Thickness(0)`：激活的形状单元格贴住左边蓝框，最右复制按钮贴住右边蓝框；所有工具同样生效。工具栏实测宽度 428.7 → **424.7×33.3 DIP**，仍右对齐选区右缘（toolbarLeft=2942，右缘=3366.67 DIP）。二级面板不变。
+
+### 10.22 设置页分组与截图默认快捷键（2026-12-19 16:57）
+
+- 设置页按用户要求只保留两组：**「划词翻译」**（原常规+翻译合并；启用划词、选中后自动弹出、唤起快捷键、DSH 内不弹出、翻译目标语言、显示原文、弹窗外观）和 **「截图」**；高级设置 `<details>` 移入划词翻译组底部（组内边距 12px）。
+- 截图默认快捷键由 `Alt+A` 改为 **`Alt+Q`**（client/logic/index schema/Core 默认值、文案、测试、README/locale/CHANGELOG）。本机 profile 里旧的显式 `screenshotHotkey: alt+A` 已改为 `Alt+Q`，helper 日志确认 `hotkey registered: Alt+Q`。
+- 验证：client/logic/index node --check 通过；logic 测试 8/8；v1.1.0 重新构建 exe（331,776 字节，SHA BC4FD726…），helper pid 7444。

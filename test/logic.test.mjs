@@ -19,7 +19,7 @@ test('target languages and default config stay aligned', () => {
   assert.equal(DEFAULTS.hotkey, 'Alt+Shift+T')
   assert.equal(DEFAULTS.skipDSH, true)
   assert.equal(DEFAULTS.screenshotEnabled, true)
-  assert.equal(DEFAULTS.screenshotHotkey, 'Alt+A')
+  assert.equal(DEFAULTS.screenshotHotkey, 'Alt+Q')
   assert.equal(DEFAULTS.screenshotAutoCopy, true)
   assert.equal(DEFAULTS.screenshotQuickSaveDir, '')
   assert.deepEqual(Object.keys(TARGETS).sort(), ['de', 'en', 'es', 'fr', 'ja', 'ko', 'pt', 'ru', 'zh'])
@@ -39,7 +39,7 @@ test('normalizeConfig fills defaults and rejects bad enum values', () => {
     showSource: 0,
     skipDSH: null,
     screenshotEnabled: 'no',
-    screenshotHotkey: '  Alt+A ',
+    screenshotHotkey: '  Alt+Q ',
     screenshotAutoCopy: 1,
     screenshotQuickSaveDir: '  C:\\shots  ',
     translatePrompt: 123,
@@ -54,7 +54,7 @@ test('normalizeConfig fills defaults and rejects bad enum values', () => {
   assert.equal(value.showSource, true)
   assert.equal(value.skipDSH, true)
   assert.equal(value.screenshotEnabled, true)
-  assert.equal(value.screenshotHotkey, 'Alt+A')
+  assert.equal(value.screenshotHotkey, 'Alt+Q')
   assert.equal(value.screenshotAutoCopy, true)
   assert.equal(value.screenshotQuickSaveDir, 'C:\\shots')
   assert.equal(value.translatePrompt, '')
@@ -65,7 +65,7 @@ test('helperConfig exposes only helper keys', () => {
   assert.deepEqual(Object.keys(helper).sort(), ['appearance', 'autoCapture', 'enabled', 'hotkey', 'screenshotAutoCopy', 'screenshotEnabled', 'screenshotHotkey', 'screenshotQuickSaveDir', 'showSource', 'skipDSH', 'targetLanguage'])
   assert.equal('model' in helper, false)
   assert.equal('translatePrompt' in helper, false)
-  assert.equal(helper.screenshotHotkey, 'Alt+A')
+  assert.equal(helper.screenshotHotkey, 'Alt+Q')
 })
 
 test('auto target: Chinese to English, other languages to Chinese', () => {
