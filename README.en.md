@@ -67,7 +67,7 @@ To reinstall or use another profile, repeat the same steps. Disabling or uninsta
 2. Adjusting the selection:
    - Drag any round handle to resize from that corner/edge while the opposite side stays fixed; the `W × H px` label updates live.
    - With no annotation tool active, drag inside the selection to move it, or drag outside it to select a new region. With a tool active, dragging draws instead.
-   - Annotations live in full-screen snapshot coordinates: **you can draw outside the selection rectangle**, and moving, resizing or reselecting never clears existing annotations. Marks outside stay visible; enlarge the selection later to include them in the output. Export contains only the final selection area with its annotations composited.
+   - Annotations live in full-screen snapshot coordinates: **you can draw outside the selection rectangle**, and moving, resizing or reselecting never clears existing annotations. Marks outside stay visible; enlarge the selection later to include them in the output. Export contains only the final selection area with its annotations composited. **Annotations outside the selection are dimmed like Snipaste** (same dim factor as the surrounding frozen screen); marks inside keep their full colour.
 3. Annotation toolbar (left-to-right exactly as the Snipaste reference; icon-only with tooltips; right-aligned under the selection, about 427×33 DIP):
 
    `[shape] [arrow] [pencil] [marker] [mosaic] [T text] [eraser] | [undo] [redo] | [× cancel] [pin] [save] [copy]`

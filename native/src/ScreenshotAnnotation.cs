@@ -201,6 +201,10 @@ namespace DshGlobalSelection
         public ScreenshotAnnotation Preview;
         public int PixelWidth = 1;
         public int PixelHeight = 1;
+        public bool HasSelection;
+        public Int32Rect SelectionPx;
+        /// <summary>Annotations outside the selection are dimmed like the frozen screen around them (matches Snipaste).</summary>
+        public double OutsideOpacity = 0.54;
 
         public ScreenshotAnnotationLayer()
         {
@@ -211,12 +215,37 @@ namespace DshGlobalSelection
         {
             if (ActualWidth <= 1 || ActualHeight <= 1 || PixelWidth < 1 || PixelHeight < 1) return;
             dc.PushTransform(new ScaleTransform(ActualWidth / PixelWidth, ActualHeight / PixelHeight));
+            if (HasSelection && SelectionPx.Width > 0 && SelectionPx.Height > 0)
+            {
+                // Inside the selection: full brightness annotations on top of the bright cut-out.
+                dc.PushClip(new RectangleGeometry(new Rect(SelectionPx.X, SelectionPx.Y, SelectionPx.Width, SelectionPx.Height)));
+                DrawAll(dc);
+                dc.Pop();
+                // Outside the selection: annotations use the same dim factor as the surrounding frozen screen.
+                GeometryGroup outside = new GeometryGroup();
+                outside.FillRule = FillRule.EvenOdd;
+                outside.Children.Add(new RectangleGeometry(new Rect(0, 0, PixelWidth, PixelHeight)));
+                outside.Children.Add(new RectangleGeometry(new Rect(SelectionPx.X, SelectionPx.Y, SelectionPx.Width, SelectionPx.Height)));
+                dc.PushClip(outside);
+                dc.PushOpacity(OutsideOpacity);
+                DrawAll(dc);
+                dc.Pop();
+                dc.Pop();
+            }
+            else
+            {
+                DrawAll(dc);
+            }
+            dc.Pop();
+        }
+
+        private void DrawAll(DrawingContext dc)
+        {
             if (Annotations != null)
             {
                 for (int i = 0; i < Annotations.Count; i++) ScreenshotAnnotationRenderer.DrawOne(dc, Annotations[i]);
             }
             if (Preview != null) ScreenshotAnnotationRenderer.DrawOne(dc, Preview);
-            dc.Pop();
         }
     }
 }

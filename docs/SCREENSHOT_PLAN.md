@@ -416,3 +416,7 @@ index.js (DSH Host) ── NDJSON stdio ──► GlobalSelection.exe (C# 5 / WP
 ### 10.11 UI 细化（2026-12-19）
 
 - 用户要求二级面板与一级面板之间留小缝隙：已给二级面板加 **4 DIP 上边距**（不再是贴紧的连续边框）；有二级面板时 toolbar 总高从 66.7 → **70.7 DIP**，无二级面板时仍 33.3 DIP；离屏截图与 dev 状态已核对，工具栏定位仍随总高度计算。
+
+### 10.12 选区外标注变暗（2026-12-19）
+
+- 用户指出 Snipaste 在截图矩形外的标注会暗一点，要求一致。`ScreenshotAnnotationLayer` 现在按选区分两遍绘制：选区内用选区 clip 全亮绘制；选区外用 EvenOdd（整幅 − 选区）clip + `Opacity 0.54` 绘制，与背景 46% 压暗一致。`UpdateSelectionVisual` 每次更新把当前 `HasSelection`/`SelectionPx` 同步给 layer 并 InvalidateVisual，因此拖手柄/移动选区时内外亮度实时切换。导出不受影响（只导出选区内全亮标注）。验证：跨选区右边界画实心红矩形，快照取色选区内 `#FF0000`、选区外 `#8F0506`（暗红）；导出 600×400 图内仍为 `#FF0000`。

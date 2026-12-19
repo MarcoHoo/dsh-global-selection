@@ -730,15 +730,23 @@ namespace DshGlobalSelection
                 _outline.Visibility = Visibility.Collapsed;
                 for (int i = 0; i < 8; i++) _handleEls[i].Visibility = Visibility.Collapsed;
                 _infoChip.Visibility = Visibility.Collapsed;
+                _annotationLayer.HasSelection = false;
+                _annotationLayer.SelectionPx = new Int32Rect(0, 0, 0, 0);
+                _annotationLayer.InvalidateVisual();
                 return;
             }
             Rect rd = RectDip(x, y, w, h);
             if (rd.Width < 0.5 || rd.Height < 0.5)
             {
                 _brightImage.Visibility = Visibility.Collapsed; _outline.Visibility = Visibility.Collapsed; _infoChip.Visibility = Visibility.Collapsed;
+                _annotationLayer.HasSelection = false; _annotationLayer.SelectionPx = new Int32Rect(0, 0, 0, 0);
+                _annotationLayer.InvalidateVisual();
                 return;
             }
             _brightClip.Rect = rd;
+            _annotationLayer.HasSelection = true;
+            _annotationLayer.SelectionPx = new Int32Rect(x, y, w, h);
+            _annotationLayer.InvalidateVisual();
             _brightImage.Visibility = Visibility.Visible;
             Canvas.SetLeft(_outline, rd.X); Canvas.SetTop(_outline, rd.Y);
             _outline.Width = rd.Width; _outline.Height = rd.Height;
