@@ -35,7 +35,7 @@ const LOG_DIR = path.join(process.env.LOCALAPPDATA || path.join(homedir(), 'AppD
 const LOG_FILE = path.join(LOG_DIR, 'host.log')
 const MAX_LOG_BYTES = 256 * 1024
 const MAX_RESTART_ATTEMPTS = 6
-const HELPER_VERSION = '1.0.0'
+const HELPER_VERSION = '1.0.1'
 
 export const name = PACKAGE_NAME
 

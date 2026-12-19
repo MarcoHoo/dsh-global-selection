@@ -27,6 +27,16 @@ namespace DshGlobalSelection
         public const double MinWindowHeight = 280; // card 232 DIP plus shadow
         public const double MaxTranslationHeight = 248;
         public const double MaxSourceHeight = 78;
+        // User-resizable source quote: the text box can be dragged between these
+        // bounds with the grip at the bottom of the source block. The translation
+        // body keeps at least MinBodyHeight of room whenever the window is tall
+        // enough (a one-line translation may naturally be shorter).
+        public const double MinSourceHeight = 40;
+        public const double MinBodyHeight = 72;
+        public const double HardMaxSourceHeight = 520;
+        // Height of the bottom fade-out zone applied to overflowing source /
+        // translation text (capped to a fraction of short viewports).
+        public const double FadeHeight = 44;
 
         public enum CardState
         {
@@ -61,6 +71,9 @@ namespace DshGlobalSelection
         private readonly TextBox _sourceBox;
         private readonly TextBlock _sourceLabel;
         private readonly TextBlock _sourceCount;
+        private readonly Grid _layout;
+        private readonly Grid _body;
+        private readonly Thumb _sourceGrip;
         private readonly StackPanel _loadingPanel;
         private readonly Path _spinnerPath;
         private readonly RotateTransform _spinnerRotate;
@@ -85,17 +98,14 @@ namespace DshGlobalSelection
         private readonly DshButton _actionBtn;
         private readonly DispatcherTimer _copyTimer;
         private Border _sidebar;
+        private SidebarHost _sidebarHost;
         private TextBlock _sidebarTitle;
         private TextBlock _sidebarCount;
-        private Button _clearHistoryBtn;
-        private TextBlock _clearHistoryLabel;
         private ScrollViewer _historyScroll;
         private StackPanel _historyList;
         private StackPanel _historyEmpty;
         private TextBlock _historyEmptyTitle;
         private TextBlock _historyEmptyHint;
-        private DispatcherTimer _clearConfirmTimer;
-        private bool _clearArmed;
         private string _selectedHistoryId = "";
 
         private Palette _palette;
@@ -103,6 +113,20 @@ namespace DshGlobalSelection
         private ChipTone _chipTone = ChipTone.Accent;
         private bool _showSource = true;
         private string _sourceText = "";
+        // NaN means automatic source height (content, capped at MaxSourceHeight).
+        // After the user drags the grip it holds the chosen text-box height in DIP.
+        private double _sourceHeight = double.NaN;
+        private double _sourceDragStartHeight;
+        private double _sourceDragMinHeight = MinSourceHeight;
+        private double _sourceDragStartCursorY = double.NaN;
+        private double _sourceDragScale = 1.0;
+        private bool _sourceDragging;
+        private bool _sourceDragChanged;
+        private bool _inSourceClampCheck;
+        private ScrollContentPresenter _sourceContentPresenter;
+        private ScrollContentPresenter _translationContentPresenter;
+        private bool _sourceFadeActive;
+        private bool _translationFadeActive;
         private string _target = "";
         private string _targetLabel = "";
         private string _targetChoice = "auto";
@@ -114,6 +138,7 @@ namespace DshGlobalSelection
 
         // auto-scroll state
         private ScrollViewer _resultScroll;
+        private ScrollViewer _sourceScroll;
         private bool _stick = true;
         private bool _suppressScrollTracking;
 
@@ -123,12 +148,18 @@ namespace DshGlobalSelection
         public event EventHandler CopyRequested;
         public event EventHandler DragRequested;
         public event EventHandler ResetLayoutRequested;
+        /// <summary>Raised when the user starts dragging the source-height grip.</summary>
+        public event EventHandler SourceResizeStarted;
+        /// <summary>Raised when the user finishes dragging the source-height grip.</summary>
+        public event EventHandler SourceResizeCompleted;
+        /// <summary>Raised when double-clicking the grip (or ResetSourceHeight) restores the automatic source height.</summary>
+        public event EventHandler SourceHeightReset;
         /// <summary>Raised with the language code ("auto", "zh", "en", …) after the user picks one.</summary>
         public event Action<string> TargetLanguageChanged;
         /// <summary>Raised when a row in the history sidebar is clicked.</summary>
         public event Action<HistoryEntry> HistoryEntrySelected;
-        /// <summary>Raised after the user confirms clearing the local history.</summary>
-        public event EventHandler HistoryCleared;
+        /// <summary>Raised after the trash button removes one history entry (with its id).</summary>
+        public event Action<string> HistoryEntryDeleted;
 
         // The dropdown and Host share these codes. Labels stay in Chinese to match
         // the plugin UI/settings; the resolved target shown in the button comes
@@ -170,8 +201,9 @@ namespace DshGlobalSelection
             // expands/scrolls while the header stays at the top and the action row
             // stays at the bottom. In auto-height mode (SizeToContent=Height) the
             // star row simply measures its content, preserving the original look.
-            Grid layout = new Grid();
-            layout.Margin = new Thickness(20, 17, 20, 24);
+            _layout = new Grid();
+            Grid layout = _layout;
+            layout.Margin = new Thickness(20, 17, 20, 14);
             layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -324,7 +356,10 @@ namespace DshGlobalSelection
             _sourceBlock = new Border();
             _sourceBlock.CornerRadius = new CornerRadius(10);
             _sourceBlock.BorderThickness = new Thickness(1);
-            _sourceBlock.Padding = new Thickness(12, 8, 8, 9);
+            // The bottom padding is intentionally small (6 DIP) so the source text
+            // sits close to the lower edge; the invisible resize strip is an overlay
+            // and therefore does not reserve any vertical space.
+            _sourceBlock.Padding = new Thickness(12, 8, 8, 6);
             _sourceBlock.Margin = new Thickness(0, 14, 0, 0);
             _sourceBlock.SnapsToDevicePixels = true;
 
@@ -358,13 +393,41 @@ namespace DshGlobalSelection
             _sourceBox.Foreground = palette.SourceText;
             sourceStack.Children.Add(_sourceBox);
             _sourceBlock.Child = sourceStack;
-            Grid.SetRow(_sourceBlock, 1);
-            layout.Children.Add(_sourceBlock);
+
+            // The source block and its resize hit strip live in one host Grid. The
+            // strip is an invisible overlay aligned to the bottom edge of the frame
+            // (covering its bottom 16 DIP: padding + bottom border + a sliver of the
+            // text viewport), so it adds no layout height and the visible bottom
+            // whitespace stays small. Hovering it shows the SizeNS cursor; drag
+            // up/down changes how many lines are visible; double-click restores auto.
+            Grid sourceHost = new Grid();
+            sourceHost.Children.Add(_sourceBlock);
+            _sourceGrip = new Thumb();
+            _sourceGrip.Background = Brushes.Transparent;
+            _sourceGrip.Cursor = Cursors.SizeNS;
+            _sourceGrip.Focusable = false;
+            _sourceGrip.IsTabStop = false;
+            _sourceGrip.Template = TransparentThumbTemplate();
+            _sourceGrip.HorizontalAlignment = HorizontalAlignment.Stretch;
+            _sourceGrip.VerticalAlignment = VerticalAlignment.Bottom;
+            _sourceGrip.Height = 16;
+            _sourceGrip.Margin = new Thickness(0);
+            AutomationProperties.SetName(_sourceGrip, "调整原文高度");
+            AutomationProperties.SetHelpText(_sourceGrip, "上下拖动调整原文高度，双击恢复默认高度");
+            ToolTipService.SetToolTip(_sourceGrip, "上下拖动调整原文高度 · 双击恢复默认");
+            _sourceGrip.DragStarted += OnSourceGripDragStarted;
+            _sourceGrip.DragDelta += OnSourceGripDragDelta;
+            _sourceGrip.DragCompleted += OnSourceGripDragCompleted;
+            _sourceGrip.PreviewMouseLeftButtonDown += OnSourceGripPreviewMouseLeftButtonDown;
+            sourceHost.Children.Add(_sourceGrip);
+            Grid.SetRow(sourceHost, 1);
+            layout.Children.Add(sourceHost);
 
             // Middle row: exactly one of loading / error / stopped / translation is
             // visible in normal use. The row takes all spare height in a resized card.
             Grid body = new Grid();
             body.VerticalAlignment = VerticalAlignment.Stretch;
+            _body = body;
             Grid.SetRow(body, 2);
             layout.Children.Add(body);
 
@@ -598,11 +661,7 @@ namespace DshGlobalSelection
             // The default Aero Thumb template paints its own button square.
             // Replace it with a transparent hit target so only our diagonal
             // marks are visible and the background stays neutral.
-            ControlTemplate thumbTemplate = new ControlTemplate(typeof(Thumb));
-            FrameworkElementFactory transparentHit = new FrameworkElementFactory(typeof(Border));
-            transparentHit.SetValue(Border.BackgroundProperty, Brushes.Transparent);
-            thumbTemplate.VisualTree = transparentHit;
-            _resizeGrip.Template = thumbTemplate;
+            _resizeGrip.Template = TransparentThumbTemplate();
             _resizeGrip.HorizontalAlignment = HorizontalAlignment.Right;
             _resizeGrip.VerticalAlignment = VerticalAlignment.Bottom;
             _resizeGrip.Margin = new Thickness(0, 0, 4, 4);
@@ -617,10 +676,10 @@ namespace DshGlobalSelection
             // SidebarHost measures the sidebar but reports zero height, so a long
             // history list never stretches an auto-height card. The sidebar is then
             // arranged at the height of the main pane and scrolls internally.
-            SidebarHost sidebarHost = new SidebarHost();
-            sidebarHost.Child = _sidebar;
-            Grid.SetColumn(sidebarHost, 0);
-            cardRoot.Children.Add(sidebarHost);
+            _sidebarHost = new SidebarHost();
+            _sidebarHost.Child = _sidebar;
+            Grid.SetColumn(_sidebarHost, 0);
+            cardRoot.Children.Add(_sidebarHost);
             Grid.SetColumn(layout, 1);
             cardRoot.Children.Add(layout);
             Grid.SetColumn(_resizeGripVisual, 1);
@@ -642,6 +701,20 @@ namespace DshGlobalSelection
             ApplyPalette(palette);
             SetSource("");
             SetStateLoadingVisual();
+            // Re-clamp a user-chosen source height whenever layout changes (manual
+            // window resize, state changes such as loading→done, open/restore). The
+            // check is cheap and only does anything when the translation body would
+            // be squeezed below its natural/minimum height.
+            LayoutUpdated += delegate
+            {
+                if (!_inSourceClampCheck && !double.IsNaN(_sourceHeight))
+                {
+                    _inSourceClampCheck = true;
+                    try { ClampSourceHeight(); }
+                    finally { _inSourceClampCheck = false; }
+                }
+                UpdateFadeMasks();
+            };
         }
 
         // ------------------------------------------------------------------
@@ -678,33 +751,6 @@ namespace DshGlobalSelection
             titles.Children.Add(_sidebarCount);
             Grid.SetColumn(titles, 0);
             head.Children.Add(titles);
-
-            _clearHistoryLabel = Ui.Text("清空", 10.5, FontWeights.Normal, palette.TextMuted);
-            _clearHistoryBtn = new Button();
-            _clearHistoryBtn.Content = _clearHistoryLabel;
-            _clearHistoryBtn.Background = Brushes.Transparent;
-            _clearHistoryBtn.BorderThickness = new Thickness(0);
-            _clearHistoryBtn.Padding = new Thickness(0);
-            _clearHistoryBtn.Focusable = true;
-            _clearHistoryBtn.IsTabStop = false;
-            _clearHistoryBtn.Cursor = Cursors.Hand;
-            _clearHistoryBtn.VerticalAlignment = VerticalAlignment.Center;
-            ControlTemplate clearTemplate = new ControlTemplate(typeof(Button));
-            FrameworkElementFactory clearBorder = new FrameworkElementFactory(typeof(Border));
-            clearBorder.SetValue(Border.BackgroundProperty, Brushes.Transparent);
-            clearBorder.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
-            clearBorder.SetValue(Border.PaddingProperty, new Thickness(6, 3, 6, 3));
-            FrameworkElementFactory clearPresenter = new FrameworkElementFactory(typeof(ContentPresenter));
-            clearPresenter.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
-            clearPresenter.SetBinding(ContentPresenter.ContentProperty, new Binding("Content") { RelativeSource = RelativeSource.TemplatedParent });
-            clearBorder.AppendChild(clearPresenter);
-            clearTemplate.VisualTree = clearBorder;
-            _clearHistoryBtn.Template = clearTemplate;
-            _clearHistoryBtn.Click += OnClearHistoryClick;
-            AutomationProperties.SetName(_clearHistoryBtn, "清空翻译历史");
-            ToolTipService.SetToolTip(_clearHistoryBtn, "清空本机保存的翻译历史");
-            Grid.SetColumn(_clearHistoryBtn, 1);
-            head.Children.Add(_clearHistoryBtn);
             head.MouseLeftButtonDown += OnHeaderMouseLeftButtonDown;
             Grid.SetRow(head, 0);
             grid.Children.Add(head);
@@ -735,14 +781,6 @@ namespace DshGlobalSelection
             grid.Children.Add(_historyEmpty);
 
             side.Child = grid;
-
-            _clearConfirmTimer = new DispatcherTimer();
-            _clearConfirmTimer.Interval = TimeSpan.FromSeconds(2.6);
-            _clearConfirmTimer.Tick += delegate
-            {
-                _clearConfirmTimer.Stop();
-                DisarmClearHistory();
-            };
             return side;
         }
 
@@ -752,12 +790,39 @@ namespace DshGlobalSelection
             FrameworkElementFactory border = new FrameworkElementFactory(typeof(Border));
             border.SetBinding(Border.BackgroundProperty, new Binding("Background") { RelativeSource = RelativeSource.TemplatedParent });
             border.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
-            border.SetValue(Border.PaddingProperty, new Thickness(9, 7, 9, 7));
+            border.SetValue(Border.PaddingProperty, new Thickness(8, 7, 4, 7));
             FrameworkElementFactory presenter = new FrameworkElementFactory(typeof(ContentPresenter));
             presenter.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Stretch);
             presenter.SetBinding(ContentPresenter.ContentProperty, new Binding("Content") { RelativeSource = RelativeSource.TemplatedParent });
             border.AppendChild(presenter);
             t.VisualTree = border;
+            return t;
+        }
+
+        /// <summary>Small transparent button template used by the per-row delete (trash) button.</summary>
+        private static ControlTemplate BuildHistoryDeleteTemplate()
+        {
+            ControlTemplate t = new ControlTemplate(typeof(Button));
+            FrameworkElementFactory border = new FrameworkElementFactory(typeof(Border));
+            border.SetBinding(Border.BackgroundProperty, new Binding("Background") { RelativeSource = RelativeSource.TemplatedParent });
+            border.SetValue(Border.CornerRadiusProperty, new CornerRadius(5));
+            border.SetValue(Border.PaddingProperty, new Thickness(2));
+            FrameworkElementFactory presenter = new FrameworkElementFactory(typeof(ContentPresenter));
+            presenter.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            presenter.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
+            presenter.SetBinding(ContentPresenter.ContentProperty, new Binding("Content") { RelativeSource = RelativeSource.TemplatedParent });
+            border.AppendChild(presenter);
+            t.VisualTree = border;
+            return t;
+        }
+
+        /// <summary>A Thumb template with a transparent hit target (no Aero square).</summary>
+        private static ControlTemplate TransparentThumbTemplate()
+        {
+            ControlTemplate t = new ControlTemplate(typeof(Thumb));
+            FrameworkElementFactory transparentHit = new FrameworkElementFactory(typeof(Border));
+            transparentHit.SetValue(Border.BackgroundProperty, Brushes.Transparent);
+            t.VisualTree = transparentHit;
             return t;
         }
 
@@ -767,11 +832,12 @@ namespace DshGlobalSelection
             RebuildHistoryList();
         }
 
-        private void RebuildHistoryList()
+        private void RebuildHistoryList(bool bringSelectedIntoView = true)
         {
             if (_historyList == null || _palette == null) return;
-            DisarmClearHistory();
             Palette p = _palette;
+            double keepOffset = 0;
+            if (!bringSelectedIntoView && _historyScroll != null) keepOffset = _historyScroll.VerticalOffset;
             List<HistoryEntry> entries = HistoryStore.All();
             bool selectionExists = false;
             if (_selectedHistoryId.Length > 0)
@@ -793,19 +859,75 @@ namespace DshGlobalSelection
                 row.HorizontalContentAlignment = HorizontalAlignment.Stretch;
                 row.Padding = new Thickness(0);
                 row.BorderThickness = new Thickness(0);
-                row.Margin = new Thickness(6, 1, 6, 1);
+                row.Margin = new Thickness(5, 1, 5, 1);
                 row.Cursor = Cursors.Hand;
                 row.Focusable = true;
                 row.IsTabStop = false;
                 row.Background = selected ? p.AccentSoft : Brushes.Transparent;
-                StackPanel content = new StackPanel();
-                content.Orientation = Orientation.Vertical;
-                string titleText = e.Title.Length > 0 ? e.Title : HistoryStore.MakeTitle(e.Source);
+
+                Grid content = new Grid();
+                content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+                // Build the title from the source text each time so existing entries
+                // also benefit from the longer TitleChars budget (the TextBlock trims
+                // visually only when the available width is actually exhausted).
+                string titleText = HistoryStore.MakeTitle(e.Source);
+                if (titleText.Length == 0) titleText = e.Title;
                 TextBlock title = Ui.Text(titleText, 12.5, selected ? FontWeights.SemiBold : FontWeights.Normal,
                     selected ? p.ChipText : p.TextPrimary);
                 title.TextTrimming = TextTrimming.CharacterEllipsis;
                 title.TextWrapping = TextWrapping.NoWrap;
+                title.VerticalAlignment = VerticalAlignment.Center;
+                Grid.SetRow(title, 0);
+                Grid.SetColumn(title, 0);
                 content.Children.Add(title);
+
+                // Per-row trash button: hidden until the pointer hovers the row, shown
+                // to the right of the title. Clicking deletes only this history entry.
+                Button trash = new Button();
+                trash.Template = BuildHistoryDeleteTemplate();
+                trash.Background = Brushes.Transparent;
+                trash.BorderThickness = new Thickness(0);
+                trash.Padding = new Thickness(0);
+                trash.Width = 16;
+                trash.Height = 16;
+                trash.Focusable = true;
+                trash.IsTabStop = false;
+                trash.Cursor = Cursors.Hand;
+                trash.VerticalAlignment = VerticalAlignment.Center;
+                trash.HorizontalAlignment = HorizontalAlignment.Right;
+                trash.Margin = new Thickness(2, 0, 0, 0);
+                trash.Visibility = Visibility.Hidden;
+                trash.Tag = e.Id;
+                Path trashPath;
+                Brush trashIdle = selected ? p.ChipText : p.TextMuted;
+                Viewbox trashIcon = Ui.Icon(Ui.IconTrash, 13, false, trashIdle, 1.25, out trashPath);
+                trash.Content = trashIcon;
+                AutomationProperties.SetName(trash, "删除历史翻译：" + titleText);
+                ToolTipService.SetToolTip(trash, "删除这条历史翻译");
+                string entryId = e.Id;
+                trash.Click += delegate(object s, RoutedEventArgs args)
+                {
+                    args.Handled = true;
+                    DeleteHistory(entryId);
+                };
+                trash.MouseEnter += delegate
+                {
+                    trash.Background = p.ButtonHover;
+                    trashPath.Stroke = p.DangerText;
+                };
+                trash.MouseLeave += delegate
+                {
+                    trash.Background = Brushes.Transparent;
+                    trashPath.Stroke = trashIdle;
+                };
+                Grid.SetRow(trash, 0);
+                Grid.SetColumn(trash, 1);
+                content.Children.Add(trash);
+
                 string when = HistoryStore.FormatWhen(e.UpdatedAt);
                 string targetLabel = e.TargetLabel;
                 if (string.IsNullOrEmpty(targetLabel)) targetLabel = e.TargetChoice == "auto" ? "自动" : TargetLanguageLabel(e.TargetChoice);
@@ -816,25 +938,43 @@ namespace DshGlobalSelection
                     TextBlock metaText = Ui.Text(meta, 10.5, FontWeights.Normal, selected ? p.ChipText : p.TextMuted);
                     metaText.Margin = new Thickness(0, 3, 0, 0);
                     metaText.TextTrimming = TextTrimming.CharacterEllipsis;
+                    metaText.TextWrapping = TextWrapping.NoWrap;
                     metaText.Opacity = selected ? 0.82 : 1.0;
+                    Grid.SetRow(metaText, 1);
+                    Grid.SetColumnSpan(metaText, 2);
                     content.Children.Add(metaText);
                 }
                 row.Content = content;
                 if (!string.IsNullOrEmpty(e.Source)) ToolTipService.SetToolTip(row, e.Source);
                 AutomationProperties.SetName(row, "打开历史翻译：" + titleText);
-                string entryId = e.Id;
                 row.Click += delegate { SelectHistory(entryId); };
-                row.MouseEnter += delegate { if (!selected) row.Background = p.ButtonHover; };
-                row.MouseLeave += delegate { if (!selected) row.Background = Brushes.Transparent; };
+                row.MouseEnter += delegate
+                {
+                    if (!selected) row.Background = p.ButtonHover;
+                    trash.Visibility = Visibility.Visible;
+                };
+                row.MouseLeave += delegate
+                {
+                    if (!selected) row.Background = Brushes.Transparent;
+                    trash.Visibility = Visibility.Hidden;
+                    trash.Background = Brushes.Transparent;
+                    trashPath.Stroke = trashIdle;
+                };
                 _historyList.Children.Add(row);
                 if (selected) selectedRow = row;
             }
             bool has = entries.Count > 0;
             _historyScroll.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
             _historyEmpty.Visibility = has ? Visibility.Collapsed : Visibility.Visible;
-            _clearHistoryBtn.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
             _sidebarCount.Text = has ? entries.Count.ToString() : "";
-            if (selectedRow != null)
+            if (!bringSelectedIntoView)
+            {
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    try { if (_historyScroll != null) _historyScroll.ScrollToVerticalOffset(keepOffset); } catch { }
+                }), DispatcherPriority.Loaded);
+            }
+            else if (selectedRow != null)
             {
                 Button rowRef = selectedRow;
                 Dispatcher.BeginInvoke(new Action(delegate
@@ -855,37 +995,94 @@ namespace DshGlobalSelection
             if (h != null) h(entry);
         }
 
-        private void DisarmClearHistory()
+        private void DeleteHistory(string id)
         {
-            _clearArmed = false;
-            try { if (_clearConfirmTimer != null) _clearConfirmTimer.Stop(); } catch { }
-            if (_clearHistoryLabel != null)
+            if (string.IsNullOrEmpty(id)) return;
+            bool wasSelected = _selectedHistoryId == id;
+            if (!HistoryStore.Delete(id))
             {
-                _clearHistoryLabel.Text = "清空";
-                if (_palette != null) _clearHistoryLabel.Foreground = _palette.TextMuted;
-            }
-        }
-
-        private void OnClearHistoryClick(object sender, RoutedEventArgs e)
-        {
-            if (_historyList == null) return;
-            if (!_clearArmed)
-            {
-                _clearArmed = true;
-                _clearHistoryLabel.Text = "确认清空";
-                if (_palette != null) _clearHistoryLabel.Foreground = _palette.TextSecondary;
-                _clearConfirmTimer.Stop();
-                _clearConfirmTimer.Start();
+                RebuildHistoryList();
                 return;
             }
-            _clearConfirmTimer.Stop();
-            _clearArmed = false;
-            HistoryStore.Clear();
-            _selectedHistoryId = "";
-            RebuildHistoryList();
-            EventHandler h = HistoryCleared;
-            if (h != null) h(this, EventArgs.Empty);
-            Log.Info("history cleared by user");
+            if (wasSelected) _selectedHistoryId = "";
+            // Keep the list's scroll position when deleting a non-selected row.
+            RebuildHistoryList(wasSelected);
+            Log.Info("history entry deleted by user id=" + (id.Length > 8 ? id.Substring(0, 8) : id) + " remaining=" + HistoryStore.All().Count);
+            Action<string> h = HistoryEntryDeleted;
+            if (h != null) h(id);
+        }
+
+        /// <summary>Dev/test helper: click the trash button built for a history entry.</summary>
+        public bool DevClickHistoryTrash(string id)
+        {
+            Button trash = FindHistoryTrash(id);
+            if (trash == null) return false;
+            trash.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, trash));
+            return true;
+        }
+
+        private Button FindHistoryTrash(string id)
+        {
+            if (_historyList == null || string.IsNullOrEmpty(id)) return null;
+            for (int i = 0; i < _historyList.Children.Count; i++)
+            {
+                Button row = _historyList.Children[i] as Button;
+                if (row == null) continue;
+                Grid content = row.Content as Grid;
+                if (content == null) continue;
+                for (int j = 0; j < content.Children.Count; j++)
+                {
+                    Button trash = content.Children[j] as Button;
+                    if (trash != null && string.Equals(trash.Tag as string, id, StringComparison.Ordinal)) return trash;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>Dev/test helper: raise the row's hover enter/leave handlers for a history row.</summary>
+        public bool DevSetHistoryHover(string id, bool hover)
+        {
+            if (_historyList == null || string.IsNullOrEmpty(id)) return false;
+            for (int i = 0; i < _historyList.Children.Count; i++)
+            {
+                Button row = _historyList.Children[i] as Button;
+                if (row == null) continue;
+                Grid content = row.Content as Grid;
+                if (content == null) continue;
+                bool match = false;
+                for (int j = 0; j < content.Children.Count; j++)
+                {
+                    Button trash = content.Children[j] as Button;
+                    if (trash != null && string.Equals(trash.Tag as string, id, StringComparison.Ordinal)) { match = true; break; }
+                }
+                if (!match) continue;
+                MouseEventArgs args = new MouseEventArgs(Mouse.PrimaryDevice, 0);
+                args.RoutedEvent = hover ? UIElement.MouseEnterEvent : UIElement.MouseLeaveEvent;
+                row.RaiseEvent(args);
+                return true;
+            }
+            return false;
+        }
+
+        public int HistoryTrashVisibleCount
+        {
+            get
+            {
+                int n = 0;
+                if (_historyList == null) return 0;
+                for (int i = 0; i < _historyList.Children.Count; i++)
+                {
+                    Button row = _historyList.Children[i] as Button;
+                    Grid content = row != null ? row.Content as Grid : null;
+                    if (content == null) continue;
+                    for (int j = 0; j < content.Children.Count; j++)
+                    {
+                        Button trash = content.Children[j] as Button;
+                        if (trash != null && trash.Tag != null && trash.Visibility == Visibility.Visible) n++;
+                    }
+                }
+                return n;
+            }
         }
 
         /// <summary>Show an already-completed history entry in the right pane.</summary>
@@ -956,6 +1153,39 @@ namespace DshGlobalSelection
         // public surface
         // ------------------------------------------------------------------
         public Thumb ResizeGrip { get { return _resizeGrip; } }
+        public Thumb SourceResizeGrip { get { return _sourceGrip; } }
+        public TextBox SourceTextBox { get { return _sourceBox; } }
+        public FrameworkElement SourceBlock { get { return _sourceBlock; } }
+        /// <summary>Chosen text-box height in DIP, or NaN when automatic.</summary>
+        public double SourceHeight { get { return _sourceHeight; } }
+        public double SourceBoxHeight { get { return _sourceBox != null ? _sourceBox.ActualHeight : 0; } }
+        public double BodyHeight { get { return _body != null ? _body.ActualHeight : 0; } }
+        public double BodyNaturalHeight { get { return NaturalBodyHeight(); } }
+        public double TranslationExtentHeight { get { return _translationBox != null ? _translationBox.ExtentHeight : 0; } }
+        public double TranslationViewportHeight { get { return _translationBox != null ? _translationBox.ViewportHeight : 0; } }
+        public double TranslationVerticalOffset { get { return _translationBox != null ? _translationBox.VerticalOffset : 0; } }
+        public double SourceExtentHeight { get { return _sourceBox != null ? _sourceBox.ExtentHeight : 0; } }
+        public double SourceViewportHeight { get { return _sourceBox != null ? _sourceBox.ViewportHeight : 0; } }
+        public double SourceVerticalOffset { get { return _sourceBox != null ? _sourceBox.VerticalOffset : 0; } }
+        public bool SourceFadeActive { get { return _sourceFadeActive; } }
+        public bool TranslationFadeActive { get { return _translationFadeActive; } }
+        /// <summary>Dev/test helper: true when the visual hit at a normalized point of the source grip is the grip itself.</summary>
+        public bool SourceGripHitAt(double normalizedX, double normalizedY)
+        {
+            try
+            {
+                if (_sourceGrip == null || _sourceGrip.ActualWidth <= 0 || _sourceGrip.ActualHeight <= 0) return false;
+                Point p = _sourceGrip.TranslatePoint(new Point(normalizedX * _sourceGrip.ActualWidth, normalizedY * _sourceGrip.ActualHeight), this);
+                DependencyObject d = this.InputHitTest(p) as DependencyObject;
+                while (d != null)
+                {
+                    if (ReferenceEquals(d, _sourceGrip)) return true;
+                    d = VisualTreeHelper.GetParent(d);
+                }
+                return false;
+            }
+            catch { return false; }
+        }
         public Button CopyButton { get { return _copyBtn; } }
         public Button ActionButton { get { return _actionBtn; } }
         public Button CloseButton { get { return _closeBtn; } }
@@ -965,6 +1195,20 @@ namespace DshGlobalSelection
         public string ChipText { get { return _chipText.Text; } }
         public string TargetLabel { get { return _targetLabel; } }
         public string SelectedHistoryId { get { return _selectedHistoryId; } }
+        public ScrollViewer HistoryScrollViewer { get { return _historyScroll; } }
+        public double HistoryScrollViewportHeight { get { return _historyScroll != null ? _historyScroll.ViewportHeight : 0; } }
+        public double HistoryScrollExtentHeight { get { return _historyScroll != null ? _historyScroll.ExtentHeight : 0; } }
+        public double HistoryScrollableHeight { get { return _historyScroll != null ? _historyScroll.ScrollableHeight : 0; } }
+        public double HistoryScrollVerticalOffset { get { return _historyScroll != null ? _historyScroll.VerticalOffset : 0; } }
+        public double HistoryScrollActualHeight { get { return _historyScroll != null ? _historyScroll.ActualHeight : 0; } }
+        public double HistoryScrollDesiredHeight { get { return _historyScroll != null ? _historyScroll.DesiredSize.Height : 0; } }
+        public string HistoryScrollBarVisibility { get { return _historyScroll != null ? _historyScroll.ComputedVerticalScrollBarVisibility.ToString() : ""; } }
+        public double SidebarActualHeight { get { return _sidebar != null ? _sidebar.ActualHeight : 0; } }
+        public double SidebarHostActualHeight { get { return _sidebarHost != null ? _sidebarHost.ActualHeight : 0; } }
+        public double SidebarHostDesiredHeight { get { return _sidebarHost != null ? _sidebarHost.DesiredSize.Height : 0; } }
+        public double SidebarDesiredHeight { get { return _sidebar != null ? _sidebar.DesiredSize.Height : 0; } }
+        public double CardActualHeight { get { return ActualHeight; } }
+        public double LayoutActualHeight { get { return _layout != null ? _layout.ActualHeight : 0; } }
         public string RouteText { get { return _routeText.Text; } }
         public string CopyLabel { get { return _copyBtn.Label; } }
         public string ActionLabel { get { return _actionBtn.Label; } }
@@ -1029,7 +1273,6 @@ namespace DshGlobalSelection
                 _historyEmptyMainIcon.Stroke = p.TextMuted;
                 _historyEmptyMainTitle.Foreground = p.TextSecondary;
                 _historyEmptyMainHint.Foreground = p.TextMuted;
-                DisarmClearHistory();
             }
             ApplyChipVisual();
             Resources["ScrollThumbBrush"] = p.ScrollThumb;
@@ -1259,6 +1502,218 @@ namespace DshGlobalSelection
             UpdateSourceVisibility();
         }
 
+        // ------------------------------------------------------------------
+        // source quote height: draggable bottom edge, session memory, clamping
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// Set the source text-box height. NaN restores the automatic content-height
+        /// mode (capped at MaxSourceHeight). Programmatic: raises no events.
+        /// </summary>
+        public void SetSourceHeight(double height)
+        {
+            if (_sourceBox == null) return;
+            if (double.IsNaN(height) || height <= 0)
+            {
+                _sourceHeight = double.NaN;
+                _sourceBox.Height = double.NaN;
+                _sourceBox.MaxHeight = MaxSourceHeight;
+                return;
+            }
+            double h = Math.Round(Math.Min(Math.Max(height, MinSourceHeight), HardMaxSourceHeight));
+            _sourceHeight = h;
+            _sourceBox.MaxHeight = h;
+            _sourceBox.Height = h;
+        }
+
+        /// <summary>Restore automatic source height and notify listeners (double-click near the bottom edge).</summary>
+        public void ResetSourceHeight()
+        {
+            SetSourceHeight(double.NaN);
+            EventHandler h = SourceHeightReset;
+            if (h != null) h(this, EventArgs.Empty);
+        }
+
+        public bool IsSourceHeightAutomatic { get { return double.IsNaN(_sourceHeight); } }
+
+        private double CurrentSourceBoxHeight()
+        {
+            if (_sourceBox != null && _sourceBox.ActualHeight > 0) return _sourceBox.ActualHeight;
+            return double.IsNaN(_sourceHeight) ? MaxSourceHeight : _sourceHeight;
+        }
+
+        /// <summary>
+        /// Largest source box height that still leaves the translation body its
+        /// minimum usable height (MinBodyHeight, or its shorter natural content
+        /// height for a one-line result). In an auto-height window the card may
+        /// first grow up to its MaxHeight; in a user-resized (manual) card the
+        /// space is shared with the translation area at the current window height.
+        /// </summary>
+        private double ComputeMaxSourceHeight()
+        {
+            double current = CurrentSourceBoxHeight();
+            double body = _body != null ? _body.ActualHeight : 0;
+            // A short translation has less than MinBodyHeight of natural content:
+            // its own content height is then the floor, not MinBodyHeight. When the
+            // body is currently squeezed below that floor (bodyDelta < 0) the source
+            // must give space back; when it has spare room, the source may take it.
+            double natural = NaturalBodyHeight();
+            double effectiveMin = Math.Min(MinBodyHeight, natural);
+            double max = current + body - effectiveMin;
+            Window win = Window.GetWindow(this);
+            if (win != null && win.SizeToContent == SizeToContent.Height)
+            {
+                double cap = win.MaxHeight;
+                if (!double.IsInfinity(cap) && cap > 0 && ActualHeight > 0)
+                {
+                    max += Math.Max(0, cap - ActualHeight);
+                }
+            }
+            if (max < MinSourceHeight) max = MinSourceHeight;
+            if (max > HardMaxSourceHeight) max = HardMaxSourceHeight;
+            return max;
+        }
+
+        /// <summary>
+        /// Height the body content naturally wants (without the window-height
+        /// constraint). Used only to tell a genuinely short translation apart from
+        /// one that a tall source box or shrunken window has squeezed.
+        /// </summary>
+        private double NaturalBodyHeight()
+        {
+            double bodyActual = _body != null ? _body.ActualHeight : 0;
+            double natural = bodyActual;
+            bool translationVisible = _translationBox != null && _translationBox.Visibility == Visibility.Visible;
+            try
+            {
+                if (translationVisible)
+                {
+                    // TextBox margin top is 14 DIP; ExtentHeight is the wrapped text height.
+                    natural = 14.0 + _translationBox.ExtentHeight;
+                }
+                else if (_loadingPanel != null && _loadingPanel.Visibility == Visibility.Visible)
+                {
+                    natural = 16.0 + _loadingPanel.ActualHeight;
+                }
+                else if (_errorPanel != null && _errorPanel.Visibility == Visibility.Visible)
+                {
+                    natural = 14.0 + _errorPanel.ActualHeight;
+                }
+                else if (_stoppedPanel != null && _stoppedPanel.Visibility == Visibility.Visible)
+                {
+                    natural = 14.0 + _stoppedPanel.ActualHeight;
+                }
+                else if (_historyEmptyPanel != null && _historyEmptyPanel.Visibility == Visibility.Visible)
+                {
+                    natural = 40.0 + _historyEmptyPanel.ActualHeight;
+                }
+            }
+            catch { }
+            // Loading / error / stopped placeholders are short; not knowing their
+            // exact content height is fine because they should always get at least
+            // MinBodyHeight of room when space is tight. Only the translation text
+            // can legitimately be shorter than the minimum (a one-line result).
+            if (!translationVisible && natural < MinBodyHeight + 1.0) natural = MinBodyHeight + 1.0;
+            if (natural < bodyActual) natural = bodyActual;
+            return natural;
+        }
+
+        /// <summary>
+        /// Shrink a user-chosen source height when the layout no longer has room for
+        /// it (for example after shrinking the card with the bottom-right grip).
+        /// Returns true when the height changed.
+        /// </summary>
+        public bool ClampSourceHeight()
+        {
+            if (double.IsNaN(_sourceHeight) || _sourceBox == null || _layout == null) return false;
+            if (_layout.ActualHeight <= 0 || _sourceBox.ActualHeight <= 0) return false;
+            double max = ComputeMaxSourceHeight();
+            if (_sourceHeight <= max + 0.25) return false;
+            double next = Math.Max(MinSourceHeight, Math.Round(max));
+            if (next >= _sourceHeight) return false;
+            _sourceHeight = next;
+            _sourceBox.MaxHeight = next;
+            _sourceBox.Height = next;
+            return true;
+        }
+
+        private void ApplySourceHeight(double target, double minHeight)
+        {
+            if (_sourceBox == null) return;
+            double min = Math.Max(1, Math.Min(MinSourceHeight, minHeight));
+            double max = ComputeMaxSourceHeight();
+            if (max < min) max = min;
+            double next = Math.Round(Math.Min(Math.Max(target, min), max));
+            if (!double.IsNaN(_sourceHeight) && Math.Abs(_sourceHeight - next) < 0.5) return;
+            _sourceHeight = next;
+            _sourceBox.MaxHeight = next;
+            _sourceBox.Height = next;
+        }
+
+        private void OnSourceGripPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ClickCount == 2)
+            {
+                e.Handled = true;
+                ResetSourceHeight();
+            }
+        }
+
+        private void OnSourceGripDragStarted(object sender, DragStartedEventArgs e)
+        {
+            // Capture the absolute cursor Y: in auto-height mode the window itself
+            // grows/repositions while dragging, so Thumb-relative deltas could jump.
+            _sourceDragStartHeight = CurrentSourceBoxHeight();
+            _sourceDragMinHeight = Math.Min(MinSourceHeight, _sourceDragStartHeight);
+            _sourceDragStartCursorY = double.NaN;
+            Native.POINT cur;
+            if (Native.GetCursorPos(out cur)) _sourceDragStartCursorY = cur.Y;
+            double dpi = 96.0;
+            try { dpi = VisualTreeHelper.GetDpi(this).DpiScaleY * 96.0; } catch { }
+            if (dpi < 48.0) dpi = 96.0;
+            _sourceDragScale = dpi / 96.0;
+            _sourceDragging = true;
+            _sourceDragChanged = false;
+            EventHandler h = SourceResizeStarted;
+            if (h != null) h(this, EventArgs.Empty);
+        }
+
+        private void OnSourceGripDragDelta(object sender, DragDeltaEventArgs e)
+        {
+            if (!_sourceDragging) return;
+            try
+            {
+                double delta = e.VerticalChange;
+                if (!double.IsNaN(_sourceDragStartCursorY))
+                {
+                    Native.POINT cur;
+                    if (Native.GetCursorPos(out cur))
+                    {
+                        delta = (cur.Y - _sourceDragStartCursorY) / _sourceDragScale;
+                    }
+                }
+                double before = _sourceHeight;
+                ApplySourceHeight(_sourceDragStartHeight + delta, _sourceDragMinHeight);
+                if (!double.IsNaN(_sourceHeight) && (double.IsNaN(before) || Math.Abs(_sourceHeight - before) >= 0.5))
+                {
+                    _sourceDragChanged = true;
+                }
+            }
+            catch (Exception ex) { Log.Exception("source height drag", ex); }
+        }
+
+        private void OnSourceGripDragCompleted(object sender, DragCompletedEventArgs e)
+        {
+            if (!_sourceDragging) return;
+            _sourceDragging = false;
+            // A plain click (including the first click of a double-click reset)
+            // sometimes raises DragStarted/DragCompleted without moving; only
+            // report a real height change to the window/persistence layer.
+            if (!_sourceDragChanged) return;
+            EventHandler h = SourceResizeCompleted;
+            if (h != null) h(this, EventArgs.Empty);
+        }
+
         /// <summary>Reset to the loading placeholder for a fresh translation request.</summary>
         public void ShowLoading()
         {
@@ -1451,7 +1906,109 @@ namespace DshGlobalSelection
 
         private void UpdateSourceVisibility()
         {
-            _sourceBlock.Visibility = (_showSource && _sourceText.Length > 0) ? Visibility.Visible : Visibility.Collapsed;
+            Visibility vis = (_showSource && _sourceText.Length > 0) ? Visibility.Visible : Visibility.Collapsed;
+            _sourceBlock.Visibility = vis;
+            if (_sourceGrip != null) _sourceGrip.Visibility = vis;
+        }
+
+        // ------------------------------------------------------------------
+        // bottom fade for overflowing source / translation text
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// Fade the bottom lines of a text box when its content overflows vertically.
+        /// The mask is applied to the inner ScrollContentPresenter, so the thin
+        /// scrollbar stays fully visible and the fade reveals the real card/source
+        /// background underneath instead of matching a solid colour.
+        /// Returns true while the box overflows and a fade mask is active.
+        /// </summary>
+        private static bool ApplyBottomFade(TextBox box, ScrollContentPresenter presenter)
+        {
+            if (box == null || presenter == null) return false;
+            bool overflow = box.Visibility == Visibility.Visible
+                && box.ActualHeight > 1
+                && box.ExtentHeight > box.ViewportHeight + 0.5;
+            if (!overflow)
+            {
+                if (presenter.OpacityMask != null) presenter.OpacityMask = null;
+                return false;
+            }
+            // Once the scrollbar is at the bottom (the last line is fully visible),
+            // remove the mask so the final line is not dimmed. The fade returns when
+            // the user scrolls back up. A small tolerance avoids flicker near the end.
+            double scrollable = box.ExtentHeight - box.ViewportHeight;
+            if (scrollable <= 0.5 || box.VerticalOffset >= scrollable - 1.0)
+            {
+                if (presenter.OpacityMask != null) presenter.OpacityMask = null;
+                return false;
+            }
+            double h = presenter.ActualHeight > 1 ? presenter.ActualHeight : box.ActualHeight;
+            if (h <= 1) return false;
+            double fade = Math.Min(FadeHeight, h * 0.55);
+            if (fade < 10) fade = Math.Min(10, h * 0.6);
+            double start = Math.Max(0.0, 1.0 - fade / h);
+            double tail = 1.0 - start;
+            LinearGradientBrush mask = new LinearGradientBrush();
+            mask.StartPoint = new Point(0, 0);
+            mask.EndPoint = new Point(0, 1);
+            mask.GradientStops.Add(new GradientStop(Color.FromArgb(255, 0, 0, 0), 0.0));
+            mask.GradientStops.Add(new GradientStop(Color.FromArgb(255, 0, 0, 0), start));
+            // Deeper-than-linear ease-out: the text is already quite faint by the
+            // time the viewport clips its last line, avoiding a visible cut edge.
+            mask.GradientStops.Add(new GradientStop(Color.FromArgb(190, 0, 0, 0), Math.Min(1.0, start + tail * 0.22)));
+            mask.GradientStops.Add(new GradientStop(Color.FromArgb(105, 0, 0, 0), Math.Min(1.0, start + tail * 0.47)));
+            mask.GradientStops.Add(new GradientStop(Color.FromArgb(32, 0, 0, 0), Math.Min(1.0, start + tail * 0.72)));
+            mask.GradientStops.Add(new GradientStop(Color.FromArgb(8, 0, 0, 0), Math.Min(1.0, start + tail * 0.88)));
+            mask.GradientStops.Add(new GradientStop(Color.FromArgb(0, 0, 0, 0), 1.0));
+            mask.Freeze();
+            presenter.OpacityMask = mask;
+            return true;
+        }
+
+        private static ScrollContentPresenter FindContentPresenter(TextBox box)
+        {
+            if (box == null) return null;
+            try
+            {
+                box.ApplyTemplate();
+                return FindVisualChild<ScrollContentPresenter>(box);
+            }
+            catch { return null; }
+        }
+
+        private void UpdateFadeMasks()
+        {
+            try
+            {
+                AttachScrollHooks();
+                AttachSourceScrollHooks();
+                if (_sourceContentPresenter == null && _sourceBox != null) _sourceContentPresenter = FindContentPresenter(_sourceBox);
+                if (_translationContentPresenter == null && _translationBox != null) _translationContentPresenter = FindContentPresenter(_translationBox);
+                _sourceFadeActive = ApplyBottomFade(_sourceBox, _sourceContentPresenter);
+                _translationFadeActive = ApplyBottomFade(_translationBox, _translationContentPresenter);
+            }
+            catch (Exception ex) { Log.Exception("bottom fade", ex); }
+        }
+
+        /// <summary>Dev/test helper: scroll the source or translation text to an offset.</summary>
+        public void DevScrollText(string target, double offset)
+        {
+            try
+            {
+                if (string.Equals(target, "source", StringComparison.Ordinal))
+                {
+                    AttachSourceScrollHooks();
+                    if (_sourceScroll != null) _sourceScroll.ScrollToVerticalOffset(offset);
+                    else if (_sourceBox != null) _sourceBox.ScrollToVerticalOffset(offset);
+                }
+                else
+                {
+                    AttachScrollHooks();
+                    if (_resultScroll != null) _resultScroll.ScrollToVerticalOffset(offset);
+                    else if (_translationBox != null) _translationBox.ScrollToVerticalOffset(offset);
+                }
+            }
+            catch { }
         }
 
         private void UpdateFooter()
@@ -1633,8 +2190,26 @@ namespace DshGlobalSelection
             catch { }
         }
 
+        private void AttachSourceScrollHooks()
+        {
+            if (_sourceScroll != null) return;
+            try
+            {
+                _sourceBox.ApplyTemplate();
+                ScrollViewer sv = _sourceBox.Template.FindName("PART_ContentHost", _sourceBox) as ScrollViewer;
+                if (sv == null) sv = FindVisualChild<ScrollViewer>(_sourceBox);
+                if (sv != null)
+                {
+                    _sourceScroll = sv;
+                    sv.ScrollChanged += delegate { UpdateFadeMasks(); };
+                }
+            }
+            catch { }
+        }
+
         private void OnResultScrollChanged(object sender, ScrollChangedEventArgs e)
         {
+            UpdateFadeMasks();
             if (_suppressScrollTracking) return;
             // Content growth alone must not cancel stickiness; an explicit offset change
             // (user wheel/drag or our own ScrollToEnd) decides whether we follow the end.
@@ -1732,7 +2307,17 @@ namespace DshGlobalSelection
 
             protected override Size ArrangeOverride(Size arrangeSize)
             {
-                if (Child != null) Child.Arrange(new Rect(arrangeSize));
+                FrameworkElement child = Child as FrameworkElement;
+                if (child != null)
+                {
+                    // The sidebar is measured with infinite height so history length
+                    // never inflates the auto-height window (SidebarHost reports zero
+                    // desired height). Give the child the final slot height explicitly
+                    // before arranging it; otherwise WPF would arrange the Border at
+                    // its huge DesiredSize and the ScrollViewer could not scroll.
+                    child.Height = arrangeSize.Height;
+                    child.Arrange(new Rect(0, 0, arrangeSize.Width, arrangeSize.Height));
+                }
                 return arrangeSize;
             }
         }

@@ -6,8 +6,8 @@ using System.Runtime.Versioning;
 [assembly: AssemblyDescription("System-wide selection toolbar and translation card for DeepSeek Harness")]
 [assembly: AssemblyCompany("DSH Global Selection")]
 [assembly: AssemblyProduct("DSH Global Selection")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyFileVersion("1.0.1.0")]
 [assembly: ComVisible(false)]
 // The target framework attribute matters for WPF: it enables Per-Monitor DPI V2
 // layout behaviour in .NET Framework 4.8 (BinaryCompatibility checks it at runtime).

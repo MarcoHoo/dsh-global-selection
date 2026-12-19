@@ -49,6 +49,9 @@ namespace DshGlobalSelection
         private static int _savedTop;
         private static int _savedWidth;
         private static int _savedHeight;
+        // User-chosen source text-box height (DIP) survives between cards in this
+        // helper session, like the position/size above. NaN means automatic.
+        private static double _savedSourceHeight = double.NaN;
 
         // Last target picked from the card dropdown in this helper session. Null
         // means "no explicit choice yet" so the plugin setting (targetLanguage)
@@ -106,15 +109,27 @@ namespace DshGlobalSelection
             _view.ResetLayoutRequested += delegate { ResetLayout(); };
             _view.TargetLanguageChanged += delegate(string code) { OnTargetLanguageChanged(code); };
             _view.HistoryEntrySelected += delegate(HistoryEntry entry) { OpenHistoryEntry(entry); };
-            _view.HistoryCleared += delegate { _historyId = ""; };
+            _view.HistoryEntryDeleted += delegate(string id) { OnHistoryEntryDeleted(id); };
             _view.ResizeGrip.DragStarted += OnResizeStarted;
             _view.ResizeGrip.DragDelta += OnResizeDelta;
             _view.ResizeGrip.DragCompleted += OnResizeCompleted;
+            _view.SourceResizeStarted += delegate { _view.CloseLanguageMenu(); };
+            _view.SourceResizeCompleted += OnSourceResizeCompleted;
+            _view.SourceHeightReset += OnSourceHeightReset;
 
             SourceInitialized += OnSourceInitialized;
             SizeChanged += delegate
             {
-                if (_open && IsVisible && !_resizing && !_moving && !_resetting) Reposition();
+                if (!_open || !IsVisible || _resizing || _moving || _resetting) return;
+                Reposition();
+                // Inside SizeChanged the HWND may not reflect the new auto height
+                // yet (GetWindowRect still returns the previous one). Re-run once
+                // the update has settled so flipped cards that grow upward above a
+                // bottom anchor are placed with their final height.
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    if (_open && IsVisible && !_resizing && !_moving && !_resetting) Reposition();
+                }), DispatcherPriority.Loaded);
             };
             DpiChanged += delegate
             {
@@ -210,6 +225,7 @@ namespace DshGlobalSelection
             _requestId = "";
             _view.SetShowSource(_config.ShowSource);
             _view.SetSource(_sourceText);
+            _view.SetSourceHeight(_savedSourceHeight);
             string initialTarget = _lastTargetChoice ?? _config.TargetLanguage;
             if (!CardView.IsTargetLanguage(initialTarget)) initialTarget = _config.TargetLanguage;
             if (!CardView.IsTargetLanguage(initialTarget)) initialTarget = "auto";
@@ -240,6 +256,7 @@ namespace DshGlobalSelection
                 _sourceText = latest.Source ?? "";
                 _targetLanguage = CardView.IsTargetLanguage(latest.TargetChoice) ? latest.TargetChoice : "auto";
                 _view.SetSource(_sourceText);
+                _view.SetSourceHeight(_savedSourceHeight);
                 _view.SetTargetChoice(_targetLanguage);
                 _view.ShowHistory(latest, _targetLanguage);
                 _view.RefreshHistory(_historyId);
@@ -255,6 +272,7 @@ namespace DshGlobalSelection
                 string initialTarget = _config.TargetLanguage;
                 _targetLanguage = CardView.IsTargetLanguage(initialTarget) ? initialTarget : "auto";
                 _view.SetSource("");
+                _view.SetSourceHeight(_savedSourceHeight);
                 _view.SetTargetChoice(_targetLanguage);
                 _view.ShowHistoryEmpty();
                 _view.RefreshHistory("");
@@ -335,6 +353,9 @@ namespace DshGlobalSelection
 
             Show();
             UpdateLayout();
+            // A remembered source height may not fit a restored manual window
+            // size in this session; clamp it so the translation body stays usable.
+            if (_view.ClampSourceHeight()) UpdateLayout();
             if (_freeLayout) PlaceSavedPosition();
             else Reposition();
             try { Activate(); } catch { }
@@ -344,6 +365,14 @@ namespace DshGlobalSelection
             }
             catch { }
             Reposition();
+            try
+            {
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    if (_open && IsVisible && !_resizing && !_moving && !_resetting) Reposition();
+                }), DispatcherPriority.Loaded);
+            }
+            catch { }
         }
 
         private void StartNewRequest()
@@ -401,6 +430,35 @@ namespace DshGlobalSelection
             Reposition();
             Log.Info("history opened id=" + (entry.Id.Length > 8 ? entry.Id.Substring(0, 8) : entry.Id)
                 + " chars=" + _sourceText.Length + " targetChoice=" + _targetLanguage + (hadActive ? " cancelled=1" : ""));
+        }
+
+        /// <summary>
+        /// A single history row was deleted with its hover trash button. If it was
+        /// not the selected entry the displayed translation stays as is; if it was
+        /// selected, show the next available entry or the empty-history view.
+        /// </summary>
+        private void OnHistoryEntryDeleted(string id)
+        {
+            if (string.IsNullOrEmpty(id) || !_open) return;
+            if (!string.Equals(id, _historyId, StringComparison.Ordinal)) return;
+            List<HistoryEntry> entries = HistoryStore.All();
+            if (entries.Count > 0)
+            {
+                HistoryEntry next = entries[0];
+                _view.RefreshHistory(next.Id);
+                OpenHistoryEntry(next);
+                return;
+            }
+            _historyId = "";
+            _sourceText = "";
+            _requestId = "";
+            _active = false;
+            _timeoutTimer.Stop();
+            _view.SetSource("");
+            _view.ShowHistoryEmpty();
+            _view.RefreshHistory("");
+            Reposition();
+            Log.Info("history deleted: selected entry removed; history empty");
         }
 
         public void Retry()
@@ -722,10 +780,36 @@ namespace DshGlobalSelection
                 _freeLayout = true;
                 Reposition();
                 RememberSize();
+                _savedSourceHeight = _view.SourceHeight;
                 Native.RECT wr = Native.GetWindowRectSafe(_hwnd);
                 Log.Info("card resized to " + wr.Width + "x" + wr.Height);
             }
             catch (Exception ex) { Log.Exception("card resize complete", ex); }
+        }
+
+        private void OnSourceResizeCompleted(object sender, EventArgs e)
+        {
+            if (!_open) return;
+            try
+            {
+                _savedSourceHeight = _view.SourceHeight;
+                Reposition();
+                Log.Info("source height adjusted: box=" + _view.SourceBoxHeight.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)
+                    + "dip body=" + _view.BodyHeight.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "dip");
+            }
+            catch (Exception ex) { Log.Exception("source height complete", ex); }
+        }
+
+        private void OnSourceHeightReset(object sender, EventArgs e)
+        {
+            _savedSourceHeight = double.NaN;
+            if (!_open) return;
+            try
+            {
+                Reposition();
+                Log.Info("source height reset to default");
+            }
+            catch (Exception ex) { Log.Exception("source height reset", ex); }
         }
 
         private void RememberPosition()
@@ -761,6 +845,8 @@ namespace DshGlobalSelection
                 _resetting = true;
                 _savedHasPosition = false;
                 _savedHasSize = false;
+                _savedSourceHeight = double.NaN;
+                _view.SetSourceHeight(double.NaN);
                 MinWidth = 0;
                 MinHeight = 0;
                 MaxWidth = double.PositiveInfinity;
@@ -822,6 +908,20 @@ namespace DshGlobalSelection
             d["historyCount"] = HistoryStore.All().Count;
             d["historySelected"] = _view.SelectedHistoryId;
             d["historyEmptyVisible"] = _view.HistoryEmptyVisible;
+            d["sidebarHeight"] = Math.Round(_view.SidebarActualHeight, 2);
+            d["sidebarHostHeight"] = Math.Round(_view.SidebarHostActualHeight, 2);
+            d["sidebarHostDesired"] = Math.Round(_view.SidebarHostDesiredHeight, 2);
+            d["sidebarDesired"] = Math.Round(_view.SidebarDesiredHeight, 2);
+            d["cardViewHeight"] = Math.Round(_view.CardActualHeight, 2);
+            d["layoutHeight"] = Math.Round(_view.LayoutActualHeight, 2);
+            d["historyScrollHeight"] = Math.Round(_view.HistoryScrollActualHeight, 2);
+            d["historyScrollDesired"] = Math.Round(_view.HistoryScrollDesiredHeight, 2);
+            d["historyScrollBar"] = _view.HistoryScrollBarVisibility;
+            d["historyViewport"] = Math.Round(_view.HistoryScrollViewportHeight, 2);
+            d["historyExtent"] = Math.Round(_view.HistoryScrollExtentHeight, 2);
+            d["historyScrollable"] = Math.Round(_view.HistoryScrollableHeight, 2);
+            d["historyOffset"] = Math.Round(_view.HistoryScrollVerticalOffset, 2);
+            d["historyTrashVisible"] = _view.HistoryTrashVisibleCount;
             d["route"] = _view.RouteText;
             d["result"] = _view.ResultText;
             d["resultLength"] = _view.ResultText.Length;
@@ -830,6 +930,27 @@ namespace DshGlobalSelection
             d["actionLabel"] = _view.ActionLabel;
             d["actionVisible"] = _view.ActionVisible;
             d["sourceVisible"] = _view.SourceVisible;
+            d["sourceHeight"] = double.IsNaN(_view.SourceHeight) ? -1.0 : Math.Round(_view.SourceHeight, 2);
+            d["sourceBoxHeight"] = Math.Round(_view.SourceBoxHeight, 2);
+            d["bodyHeight"] = Math.Round(_view.BodyHeight, 2);
+            d["bodyNaturalHeight"] = Math.Round(_view.BodyNaturalHeight, 2);
+            d["translationExtentHeight"] = Math.Round(_view.TranslationExtentHeight, 2);
+            d["translationViewportHeight"] = Math.Round(_view.TranslationViewportHeight, 2);
+            d["translationOffset"] = Math.Round(_view.TranslationVerticalOffset, 2);
+            d["sourceExtentHeight"] = Math.Round(_view.SourceExtentHeight, 2);
+            d["sourceViewportHeight"] = Math.Round(_view.SourceViewportHeight, 2);
+            d["sourceOffset"] = Math.Round(_view.SourceVerticalOffset, 2);
+            d["sourceFade"] = _view.SourceFadeActive;
+            d["translationFade"] = _view.TranslationFadeActive;
+            try { d["sourceGripRect"] = ElementRectPhysical(_view.SourceResizeGrip); } catch { }
+            try { d["sourceBoxRect"] = ElementRectPhysical(_view.SourceTextBox); } catch { }
+            try { d["sourceBlockRect"] = ElementRectPhysical(_view.SourceBlock); } catch { }
+            try { d["sourceGripCursor"] = _view.SourceResizeGrip.Cursor != null ? _view.SourceResizeGrip.Cursor.ToString() : ""; } catch { }
+            try { d["sourceGripHitTop"] = _view.SourceGripHitAt(0.5, 0.08); } catch { }
+            try { d["sourceGripHitCenter"] = _view.SourceGripHitAt(0.5, 0.5); } catch { }
+            try { d["sourceGripHitBottom"] = _view.SourceGripHitAt(0.5, 0.9); } catch { }
+            try { d["sourceGripHitBottomEdge"] = _view.SourceGripHitAt(0.5, 0.98); } catch { }
+            try { d["resizeGripRect"] = ElementRectPhysical(_view.ResizeGrip); } catch { }
             d["errorVisible"] = _view.ErrorVisible;
             d["loadingVisible"] = _view.LoadingVisible;
             d["errorMessage"] = _view.ErrorMessage;
@@ -837,6 +958,17 @@ namespace DshGlobalSelection
             d["dpi"] = Native.DpiForWindowSafe(_hwnd);
             d["exStyle"] = ExStyle;
             return d;
+        }
+
+        private static int[] ElementRectPhysical(FrameworkElement el)
+        {
+            if (el == null || !el.IsVisible || el.ActualWidth <= 0 || el.ActualHeight <= 0) return new int[0];
+            Point a = el.PointToScreen(new Point(0, 0));
+            Point b = el.PointToScreen(new Point(el.ActualWidth, el.ActualHeight));
+            return new int[] {
+                (int)Math.Round(a.X), (int)Math.Round(a.Y),
+                (int)Math.Round(b.X - a.X), (int)Math.Round(b.Y - a.Y)
+            };
         }
     }
 }

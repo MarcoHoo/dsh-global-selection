@@ -16,6 +16,11 @@ namespace DshGlobalSelection
         public const string SampleSource =
             "The morning light slips through the curtains and lands softly on the desk, as if the whole room is slowly waking up.";
 
+        private const string SampleLongSource =
+            "The morning light slips through the curtains and lands softly on the desk, as if the whole room is slowly waking up. Outside the window the street is still quiet; a cyclist passes, a baker lifts the shutter, and somewhere a kettle begins to sing.\n\n"
+            + "She opens the notebook to the page she left unfinished the night before. The sentence in the middle of the page has been waiting for her: it is too long to read at a glance, too important to skim, and it deserves a little more room than the small source box allows.\n\n"
+            + "So she drags the little handle at the bottom of the source frame downward, and the original text unfolds line by line while the translation settles calmly underneath. Nothing is hidden, nothing needs a scrollbar, and the whole passage can be read in one steady breath.";
+
         private const string SamplePartial =
             "清晨的光线穿过窗帘，轻轻落在书桌上，仿佛整个房间都在慢慢苏醒。\n\n新的一天从这一刻开始：一杯热茶、一页书，还有窗外";
 
@@ -110,6 +115,19 @@ namespace DshGlobalSelection
                 cl.ApplyDone(SampleLong, "deepseek-flash", "简体中文");
                 Render(cl, Path.Combine(outDir, "card-" + theme + "-long-done.png"), CardView.WindowWidth, report, "card-" + theme + "-long-done");
 
+                // ---- card: long source with the resizable 原文 box dragged taller ----
+                CardView csrc = NewCard(p, true);
+                csrc.SetSource(SampleLongSource);
+                csrc.SetSourceHeight(180);
+                csrc.ShowLoading();
+                csrc.ApplyStatus("thinking", "zh", "简体中文", "deepseek-flash");
+                csrc.ApplyDelta(SampleLong);
+                csrc.ApplyDone(SampleLong, "deepseek-flash", "简体中文");
+                csrc.RefreshHistory("preview-1");
+                // Fixed at the real window cap (568 DIP outer) so both the tall source box
+                // and the long translation overflow and show the bottom fade-out.
+                Render(csrc, Path.Combine(outDir, "card-" + theme + "-source-expanded.png"), CardView.WindowWidth, report, "card-" + theme + "-source-expanded", 568);
+
                 // ---- tray menu ----
                 try
                 {
@@ -142,13 +160,13 @@ namespace DshGlobalSelection
             return cv;
         }
 
-        private static void Render(FrameworkElement el, string path, double fixedWidth, StringBuilder report, string label)
+        private static void Render(FrameworkElement el, string path, double fixedWidth, StringBuilder report, string label, double fixedHeight = double.NaN)
         {
             try
             {
                 if (fixedWidth > 0) el.Width = fixedWidth; // fixed-width cards; auto-width views keep their own Width
-                el.Height = double.NaN;
-                Size avail = new Size(fixedWidth > 0 ? fixedWidth : double.PositiveInfinity, double.PositiveInfinity);
+                el.Height = fixedHeight > 0 ? fixedHeight : double.NaN;
+                Size avail = new Size(fixedWidth > 0 ? fixedWidth : double.PositiveInfinity, fixedHeight > 0 ? fixedHeight : double.PositiveInfinity);
                 for (int pass = 0; pass < 3; pass++)
                 {
                     el.Measure(avail);

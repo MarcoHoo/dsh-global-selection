@@ -323,6 +323,65 @@ namespace DshGlobalSelection
                 case "dev-state":
                     SendDevState();
                     break;
+                case "dev-history-hover":
+                    {
+                        string hid = Json.Str(msg, "id") ?? "";
+                        bool hover = Json.Bool(msg, "on") ?? true;
+                        CardWindow hc = _controller.Card;
+                        bool ok = hc != null && hc.View.DevSetHistoryHover(hid, hover);
+                        Log.Info("dev-history-hover id=" + Safe(hid) + " on=" + hover + " ok=" + ok);
+                        SendDevState();
+                        break;
+                    }
+                case "dev-history-delete":
+                    {
+                        string hid = Json.Str(msg, "id") ?? "";
+                        CardWindow dc = _controller.Card;
+                        bool ok = dc != null && dc.View.DevClickHistoryTrash(hid);
+                        Log.Info("dev-history-delete id=" + Safe(hid) + " ok=" + ok);
+                        SendDevState();
+                        break;
+                    }
+                case "dev-history-scroll":
+                    {
+                        CardWindow sc = _controller.Card;
+                        int off = Json.Int(msg, "offset") ?? 100;
+                        if (sc != null && sc.View.HistoryScrollViewer != null)
+                        {
+                            sc.View.HistoryScrollViewer.ScrollToVerticalOffset(off);
+                            sc.View.HistoryScrollViewer.UpdateLayout();
+                        }
+                        Log.Info("dev-history-scroll offset=" + off);
+                        SendDevState();
+                        break;
+                    }
+                case "dev-source-height":
+                    {
+                        CardWindow hc = _controller.Card;
+                        if (hc != null)
+                        {
+                            int? h = Json.Int(msg, "height");
+                            hc.View.SetSourceHeight(h.HasValue && h.Value > 0 ? (double)h.Value : double.NaN);
+                            hc.View.UpdateLayout();
+                        }
+                        Log.Info("dev-source-height value=" + (Json.Int(msg, "height") ?? -1));
+                        SendDevState();
+                        break;
+                    }
+                case "dev-text-scroll":
+                    {
+                        CardWindow hc = _controller.Card;
+                        string tgt = Json.Str(msg, "target") ?? "translation";
+                        int off = Json.Int(msg, "offset") ?? 0;
+                        if (hc != null)
+                        {
+                            hc.View.DevScrollText(tgt, off);
+                            hc.View.UpdateLayout();
+                        }
+                        Log.Info("dev-text-scroll target=" + Safe(tgt) + " offset=" + off);
+                        SendDevState();
+                        break;
+                    }
                 case "dev-mouse":
                     {
                         string kind = Json.Str(msg, "kind") ?? "";

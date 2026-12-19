@@ -34,7 +34,7 @@ namespace DshGlobalSelection
     internal static class HistoryStore
     {
         public const int MaxEntries = 100;
-        public const int TitleChars = 18;
+        public const int TitleChars = 40;
         private static readonly object Sync = new object();
         private static List<HistoryEntry> _entries;
         private static bool _loaded;
@@ -208,6 +208,26 @@ namespace DshGlobalSelection
                 EnsureLoaded();
                 _entries.Clear();
                 SaveLocked();
+            }
+        }
+
+        /// <summary>Delete one history entry. Returns true when an entry was removed.</summary>
+        public static bool Delete(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return false;
+            lock (Sync)
+            {
+                EnsureLoaded();
+                for (int i = 0; i < _entries.Count; i++)
+                {
+                    if (_entries[i].Id == id)
+                    {
+                        _entries.RemoveAt(i);
+                        SaveLocked();
+                        return true;
+                    }
+                }
+                return false;
             }
         }
 

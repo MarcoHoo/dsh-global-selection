@@ -1,6 +1,6 @@
 {
   "name": "dsh-global-selection",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Windows global selection popup for DeepSeek Harness: select text in any app, then translate with DSH's configured model, copy the selection, or reopen the latest translation from local history.",
   "keywords": [
