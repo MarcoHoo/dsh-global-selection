@@ -492,6 +492,7 @@ namespace DshGlobalSelection
             panel.BorderBrush = BlueBrush;
             panel.BorderThickness = new Thickness(1);
             panel.Height = 33;
+            panel.Margin = new Thickness(0, 4, 0, 0);
             panel.HorizontalAlignment = HorizontalAlignment.Left;
             panel.SnapsToDevicePixels = true;
             StackPanel row = new StackPanel();
