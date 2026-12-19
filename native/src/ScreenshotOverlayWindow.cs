@@ -492,7 +492,9 @@ namespace DshGlobalSelection
             bar.BorderBrush = BlueBrush;
             bar.BorderThickness = new Thickness(1);
             bar.Height = 33;
-            bar.Padding = new Thickness(2, 0, 2, 0);
+            // No side padding: Snipaste's blue active shape cell touches the left border and
+            // the rightmost copy cell reaches the right border (no white strip at either end).
+            bar.Padding = new Thickness(0);
             bar.HorizontalAlignment = HorizontalAlignment.Left;
             bar.SnapsToDevicePixels = true;
             StackPanel row = new StackPanel();

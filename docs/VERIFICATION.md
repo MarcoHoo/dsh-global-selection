@@ -444,3 +444,10 @@ User request: stroke size should be **1 to 24 with a step of 1 px** (replacing t
 - User request: make the text outline a bit thinner still (after 0.04 / min 0.8).
 - Change: `ScreenshotAnnotationRenderer.DrawText` outline pen now `Math.Max(0.5, FontSizePx * 0.03)` (previously `max(0.8, size*0.04)`). Examples: 11.46 px font → 0.5 px (was 0.8); 24 → 0.72 (was 0.96); 36.6 → 1.10 (was 1.46); 85.3 → 2.56 (was 3.41). Live editing preview uses the same renderer, so it changes automatically.
 - Build/state: 24 sources; `native/GlobalSelection.exe` **331,776 bytes**, SHA-256 `9356284E7F475DB38AFC783EE9439E0DF5D5A11209C12B1FA6741B22833A4F13`; helper restarted pid 11808. Version 1.0.1; local commit on `feat/screenshot`; not pushed/merged/released.
+
+## M2 main toolbar side padding removed (2026-12-19 15:49)
+
+- User request: remove the blank left of the rectangle/ellipse tool and right of the copy button in the main toolbar (visible white strips when the shape tool is active).
+- Change: `BuildMainToolbar` `bar.Padding = new Thickness(2, 0, 2, 0)` → `new Thickness(0)`. The active blue shape cell now touches the left blue border and the rightmost copy button reaches the right border. Main geometry 428.7 → **424.7×33.3 DIP**; no style-panel change.
+- Verified with stage dev snapshot: no-tool state toolbarWidth=424.7, toolbarLeft=2942; after clicking shape: toolbarWidth/mainToolbarWidth=424.7, toolbarLeft still 2942, right edge still 3366.67 (selection right). Cropped panel image inspected: blue active shape cell flush to left border, copy icon cell flush to right border, no white side strips. Arrow panel still opens; no ERROR log.
+- Build/state: 24 sources; `native/GlobalSelection.exe` **331,776 bytes**, SHA-256 `2014A5036EC21A9E3AF79386D440F308DC9E1A4E199B834B60642DF7759405D9`; helper restarted pid 31444. Version 1.0.1; local commit on `feat/screenshot`; not pushed/merged/released.
