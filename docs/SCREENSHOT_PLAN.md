@@ -437,3 +437,9 @@ index.js (DSH Host) ── NDJSON stdio ──► GlobalSelection.exe (C# 5 / WP
 - 文字编辑时显示四个角缩放手柄（略缩字号/换行宽度）与顶部居中圆形旋转手柄（Shift 15° 吸附）；`Ctrl+B`/`Ctrl+I` 在编辑中切换粗体/斜体。提交时把 FontFamily/Bold/Italic/TextStroke/AngleDeg/CenterX/CenterY 写入标注；渲染器用 FormattedText 构建粗/斜/字体；描边为白色 Geometry 外描边；旋转围绕输入框中心。
 - 编辑框加 ZIndex 10、工具栏 30，避免文字框旋转后遮住样式按钮；输入过程中切换样式不提交。
 - 实测（dev harness）：选区 600×400、文字 tool；点击进入编辑 → B/I/A 全部 true 且仍在编辑；字体 Georgia；字号 32；输入 “Hello 文字”；角部 1.5×缩放 → 字号 48、换行宽 540.3 px，snapshot 中字号框显示 48；旋转手柄 → 89.88°；提交后 1 个标注、样式和角度保留；quick-save 600×400 成功；无 ERROR。已目视检查文字面板、四角+旋转手柄、旋转后白描边提交效果。
+
+### 10.16 文字输入框体验细化（2026-12-19 15:16）
+
+- 用户反馈：空输入框太长；文字工具光标不是 I 字；悬停缩放手柄/关闭手柄没有对应光标；描边没有实时显示且太粗。
+- 实现：空框默认 **40 DIP**，按未换行文本测量宽度 +12 DIP 留白自动增长，到 `_textMaxWrapWidthPx`（默认 240 DIP × DPI，跟字号等比缩放）后换行增高。右上角改为蓝色 X 关闭（取消本次输入），TL/BL/BR 为缩放，顶部圆箭头仍旋转；文字工具下画布 `IBeam`，编辑时悬停 TL/BR→`SizeNWSE`、BL→`SizeNESW`、X/旋转→`Hand`，其余 `IBeam`。描边改为用同一套真实 Geometry renderer 的 `_annotationLayer.Preview` 实时渲染 `MakeTextAnnotation(_textBox)`，TextBox 文字透明但保留 `CaretBrush`；描边宽度由 `max(1.5, size*0.085)` 改为 `max(1.2, size*0.055)`（约细 35%）。
+- 验证：dev 新 harness 全部 PASS：T 后指针移到画布 → IBeam；空框宽 60 px（40 DIP×1.5）；悬停 TL/BL/BR/X/rotate 分别 SizeNWSE/SizeNESW/SizeNWSE/Hand/Hand；点 X 关闭空框且 annotations=0；输入 Hello 文字 → 宽 60→133.3；开描边后实时快照可见白色细描边；1.5× 缩放 font 24→35.8、max wrap 360→537.7；旋转 89.2°；提交后 1 标注、样式/角度保留；长文本宽停在 max 537.7 且高增至 170.7；再次点 X 取消只保留第一条；quick-save 600×400；无 ERROR。

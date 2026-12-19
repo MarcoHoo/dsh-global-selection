@@ -502,6 +502,7 @@ namespace DshGlobalSelection
                     d["currentWidthPx"] = _overlay.CurrentWidthPx;
                     d["shapeFilled"] = _overlay.ShapeFilled;
                     d["thicknessSelected"] = _overlay.ThicknessSelected;
+                    d["cursor"] = _overlay.CursorName;
                     d["textEditing"] = _overlay.TextEditing;
                     d["textBold"] = _overlay.TextBold;
                     d["textItalic"] = _overlay.TextItalic;
@@ -509,6 +510,7 @@ namespace DshGlobalSelection
                     d["textFontFamily"] = _overlay.TextFontFamily;
                     d["textFontSizePx"] = _overlay.TextFontSizePx;
                     d["textWrapWidthPx"] = _overlay.TextWrapWidthPx;
+                    d["textMaxWrapWidthPx"] = _overlay.TextMaxWrapWidthPx;
                     d["textAngleDeg"] = _overlay.TextAngleDeg;
                     d["textBoxHeightPx"] = _overlay.TextBoxHeightPx;
                     d["textCenterX"] = _overlay.TextCenterX;
