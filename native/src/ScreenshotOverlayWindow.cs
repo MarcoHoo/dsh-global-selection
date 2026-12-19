@@ -242,6 +242,20 @@ namespace DshGlobalSelection
             _root.MouseMove += OnRootMouseMove;
             _root.MouseLeftButtonUp += OnRootMouseLeftUp;
             _root.MouseRightButtonDown += OnRootMouseRightDown;
+            _root.LostMouseCapture += delegate
+            {
+                if (_closing || !_dragging) return;
+                // Capture lost mid-drag (alt-tab, a modal window, etc.): reset the drag
+                // cleanly instead of leaving the chip at 0 × 0 or committing a partial rect.
+                _dragging = false;
+                _hasSelection = false;
+                _selection = new Int32Rect(0, 0, 0, 0);
+                if (_infoChip != null) _infoChip.Visibility = Visibility.Collapsed;
+                if (_toolbar != null) _toolbar.Visibility = Visibility.Collapsed;
+                Cursor = Cursors.Cross;
+                UpdateSelectionVisual();
+                if (_hint != null) { _hint.Visibility = Visibility.Visible; PositionHint(); }
+            };
         }
 
         private void OnSourceInitialized(object sender, EventArgs e)
@@ -400,7 +414,10 @@ namespace DshGlobalSelection
             int px, py;
             DipToPixel(pos, out px, out py);
             BeginDrag(px, py);
-            try { CaptureMouse(); } catch { }
+            // Capture on the root Grid, not on the Window: with Window-level capture
+            // WPF routes the subsequent MouseMove/MouseUp to the Window and these
+            // root handlers never ran, leaving the live chip stuck at 0 × 0.
+            try { _root.CaptureMouse(); } catch { }
             e.Handled = true;
         }
 
@@ -420,7 +437,7 @@ namespace DshGlobalSelection
             int px, py;
             DipToPixel(pos, out px, out py);
             EndDrag(px, py);
-            try { ReleaseMouseCapture(); } catch { }
+            try { _root.ReleaseMouseCapture(); } catch { }
             e.Handled = true;
         }
 
