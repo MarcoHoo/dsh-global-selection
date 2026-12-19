@@ -204,12 +204,9 @@ See [docs/VERIFICATION.md](docs/VERIFICATION.md) for real desktop (Notepad, Chro
 
 If this plugin has been helpful, you are welcome to scan either code below to buy the author a coffee. Tips are purely optional and do not affect any feature.
 
-<table>
-<tr>
-<td align="center"><img src="docs/support/wechat-pay.png" alt="WeChat Pay QR code" width="260"><br><sub>WeChat Pay</sub></td>
-<td align="center"><img src="docs/support/alipay.jpg" alt="Alipay QR code" width="260"><br><sub>Alipay</sub></td>
-</tr>
-</table>
+| WeChat Pay | Alipay |
+| :---: | :---: |
+| [![WeChat Pay QR code](docs/support/wechat-pay-thumb.png)](docs/support/wechat-pay.png) | [![Alipay QR code](docs/support/alipay-thumb.png)](docs/support/alipay.jpg) |
 
 ## License
 

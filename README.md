@@ -210,12 +210,9 @@ node --test .\test\logic.test.mjs
 
 如果这个插件对你有所帮助，欢迎扫码请作者喝杯咖啡。收款码仅用于自愿赞赏，不影响插件的任何功能。
 
-<table>
-<tr>
-<td align="center"><img src="docs/support/wechat-pay.png" alt="微信支付收款码" width="260"><br><sub>微信支付</sub></td>
-<td align="center"><img src="docs/support/alipay.jpg" alt="支付宝收款码" width="260"><br><sub>支付宝</sub></td>
-</tr>
-</table>
+| 微信支付 | 支付宝 |
+| :---: | :---: |
+| [![微信支付收款码](docs/support/wechat-pay-thumb.png)](docs/support/wechat-pay.png) | [![支付宝收款码](docs/support/alipay-thumb.png)](docs/support/alipay.jpg) |
 
 ## License
 

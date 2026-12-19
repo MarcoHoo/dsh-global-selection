@@ -18,7 +18,7 @@
 
 ### 文档与其他
 
-- 中英文 README 更新插件名称、简介与截图功能说明；新增微信支付、支付宝收款码（自愿赞赏）。
+- 中英文 README 更新插件名称、简介与截图功能说明；新增微信支付、支付宝收款码（自愿赞赏，标准 Markdown 缩略图并链接原图）。
 - 版本号升级至 `1.1.0`（`package.json`、`package-lock.json`、Host 与原生助手的版本一致）。
 - 详细实现与验证记录见 `docs/SCREENSHOT_PLAN.md`、`docs/VERIFICATION.md`。
 
