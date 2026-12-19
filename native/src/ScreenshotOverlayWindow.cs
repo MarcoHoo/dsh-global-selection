@@ -548,6 +548,7 @@ namespace DshGlobalSelection
             }
             else if (_tool == ScreenshotTool.Arrow || _tool == ScreenshotTool.Line)
             {
+                row.Children.Add(MakeSep());
                 row.Children.Add(MakeStyleChoice("arrow", _tool == ScreenshotTool.Arrow, "箭头（Tab 切换）", delegate { SetTool(ScreenshotTool.Arrow); }));
                 row.Children.Add(MakeStyleChoice("line", _tool == ScreenshotTool.Line, "直线（Tab 切换）", delegate { SetTool(ScreenshotTool.Line); }));
                 row.Children.Add(MakeSep());
