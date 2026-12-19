@@ -422,6 +422,8 @@ namespace DshGlobalSelection
                 case "text-bold": _overlay.DevToggleTextBold(); return "ok";
                 case "text-italic": _overlay.DevToggleTextItalic(); return "ok";
                 case "text-stroke": _overlay.DevToggleTextStroke(); return "ok";
+                case "delete": return _overlay.DevDeleteActive() ? "ok" : "none";
+                case "text-cancel": return _overlay.DevCancelText() ? "ok" : "none";
                 default: return "unknown";
             }
         }
@@ -503,6 +505,10 @@ namespace DshGlobalSelection
                     d["shapeFilled"] = _overlay.ShapeFilled;
                     d["thicknessSelected"] = _overlay.ThicknessSelected;
                     d["cursor"] = _overlay.CursorName;
+                    d["annotationHandleCount"] = _overlay.AnnotationHandleCount;
+                    d["activeAnnotationKind"] = _overlay.ActiveAnnotationKind;
+                    d["annotationSummary"] = _overlay.AnnotationSummary;
+                    d["editingText"] = _overlay.EditingText;
                     d["textEditing"] = _overlay.TextEditing;
                     d["textBold"] = _overlay.TextBold;
                     d["textItalic"] = _overlay.TextItalic;

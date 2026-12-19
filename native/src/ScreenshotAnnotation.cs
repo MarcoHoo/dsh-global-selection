@@ -33,6 +33,7 @@ namespace DshGlobalSelection
         public double X, Y;
         public double FontSizePx = 24;
         public double WrapWidthPx = 360;
+        public double MaxWrapWidthPx;
         public string FontFamily = "";
         public bool Bold;
         public bool Italic;
@@ -81,7 +82,7 @@ namespace DshGlobalSelection
                 ScreenshotAnnotation dark = new ScreenshotAnnotation();
                 dark.Kind = a.Kind; dark.X1 = a.X1; dark.Y1 = a.Y1; dark.X2 = a.X2; dark.Y2 = a.Y2;
                 dark.Points = a.Points; dark.Text = a.Text; dark.X = a.X; dark.Y = a.Y;
-                dark.FontSizePx = a.FontSizePx; dark.WrapWidthPx = a.WrapWidthPx;
+                dark.FontSizePx = a.FontSizePx; dark.WrapWidthPx = a.WrapWidthPx; dark.MaxWrapWidthPx = a.MaxWrapWidthPx;
                 dark.FontFamily = a.FontFamily; dark.Bold = a.Bold; dark.Italic = a.Italic; dark.TextStroke = a.TextStroke;
                 dark.AngleDeg = a.AngleDeg; dark.CenterX = a.CenterX; dark.CenterY = a.CenterY;
                 dark.RenderDimFactor = dimFactor;

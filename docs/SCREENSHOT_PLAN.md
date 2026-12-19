@@ -475,3 +475,10 @@ index.js (DSH Host) ── NDJSON stdio ──► GlobalSelection.exe (C# 5 / WP
 - 设置页按用户要求只保留两组：**「划词翻译」**（原常规+翻译合并；启用划词、选中后自动弹出、唤起快捷键、DSH 内不弹出、翻译目标语言、显示原文、弹窗外观）和 **「截图」**；高级设置 `<details>` 移入划词翻译组底部（组内边距 12px）。
 - 截图默认快捷键由 `Alt+A` 改为 **`Alt+Q`**（client/logic/index schema/Core 默认值、文案、测试、README/locale/CHANGELOG）。本机 profile 里旧的显式 `screenshotHotkey: alt+A` 已改为 `Alt+Q`，helper 日志确认 `hotkey registered: Alt+Q`。
 - 验证：client/logic/index node --check 通过；logic 测试 8/8；v1.1.0 重新构建 exe（331,776 字节，SHA BC4FD726…），helper pid 7444。
+
+### 10.23 最后标注独立控制与文字重编辑（2026-12-19 17:37）
+
+- 用户要求参考 Snipaste：最后绘制的非文字标注显示控制柄，可拉伸变形/拖动移动，Del 删除；箭头同样；文字除外，任意旧文字标注都可点击重新编辑内容。
+- 实现：`ActiveAnnotation` = 最后一条非文字标注（文字编辑中/绘制预览时隐藏）。新增 `_annotationHandleEls` 8 个白底蓝框方形手柄；矩形/椭圆/铅笔/马克笔 8 手柄（四角+四边中点），箭头/直线 2 个端点手柄。`HitAnnotationHandle`/`HitAnnotationBody`/`TryBeginAnnotationHandleGesture`/`TryBeginAnnotationMoveGesture`；新增 Gesture `AnnotateResize/Move`，拖动更新 X1/Y1/X2/Y2 或缩放/平移点集（铅笔/马克笔通过包围盒映射），指针 Up 完成、LostMouseCapture 恢复起始几何。画布内拖动标注本体优先于选区移动/新建同工具标注；选区 8 手柄优先级高于标注本体移动。`Delete` 删除最后标注（`_undoShouldRestoreDeletion` 让 Ctrl+Z 恢复）；Undo/Redo/Clear/添加/文字提交后同步控制柄显示。
+- 文字：`HitTextAnnotation` 通过输入框宽高、中心与旋转角做命中测试（Text 工具或未选工具）。点击已有文字调用 `BeginEditExistingText`：暂从列表移除（保持索引），载入原文、字体、字号、粗斜体、描边、颜色、旋转、最大换行宽；`CommitActiveText` 原地插回新内容/样式，空文本则移除；`CancelActiveText` 原样插回。新增 `MaxWrapWidthPx` 持久到文字标注；实时预览/缩放/旋转/颜色/样式沿用原编辑器。
+- 验证：stage dev harness 全部 PASS（见 VERIFICATION）：矩形画完后 8 手柄、拖 SE 拉伸 4560..4660,520..590→4560..4760,520..640、拖本体 +30,−20、再画第二矩形后只有最后 B 有手柄；B 拉伸/移动；箭头 2 端点、拖端点改 X1/Y1、拖本体双端点同步移动；Delete 删除后前一个矩形重新获得 8 手柄，Undo 恢复箭头 2 手柄；铅笔 8 手柄缩放/移动；两个文字提交后（6 标注、无形状手柄），点击旧 T1 重新打开原文 old-one（列表暂 5 条）、加粗并改为 edited-one 后原地插回索引 4（T2 old-two 仍在 5）、点击 T2 改 changed-two 后取消恢复 old-two，未选工具点击 T1 也能重编辑并取消；quick-save 600×400，无 ERROR。快照检查红色矩形 8 个白底蓝框方块、箭头 2 端点、edited-one 加粗保留。

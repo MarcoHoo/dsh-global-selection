@@ -25,7 +25,7 @@ namespace DshGlobalSelection
         public event Action QuickSaveRequested;
         public event Action CancelRequested;
 
-        private enum Gesture { None, Select, Move, Resize, Annotate, TextScale, TextRotate, TextMove }
+        private enum Gesture { None, Select, Move, Resize, Annotate, TextScale, TextRotate, TextMove, AnnotateResize, AnnotateMove }
 
         private static readonly Color SnipBlue = Color.FromRgb(0x20, 0x80, 0xF0);
         private static readonly Color SnipBg = Color.FromRgb(0xF2, 0xF2, 0xF2);
@@ -66,6 +66,12 @@ namespace DshGlobalSelection
         private readonly List<ScreenshotAnnotation> _annotations = new List<ScreenshotAnnotation>();
         private readonly Stack<ScreenshotAnnotation> _redo = new Stack<ScreenshotAnnotation>();
         private ScreenshotAnnotation _preview;
+        private readonly Border[] _annotationHandleEls = new Border[8];
+        private ScreenshotAnnotation _annotationTransformStart;
+        private int _annotationHandleIndex = -1;
+        private ScreenshotAnnotation _editingExistingText;
+        private int _editingExistingTextIndex = -1;
+        private bool _undoShouldRestoreDeletion;
         private TextBox _textBox;
         private Canvas _textEditRoot;
         private Border _textEditBorder;
@@ -294,6 +300,22 @@ namespace DshGlobalSelection
                 _layer.Children.Add(e);
             }
 
+            // Snipaste-style handles for the last drawn (non-text) annotation: small white squares
+            // with a blue border and slightly rounded corners.
+            for (int i = 0; i < 8; i++)
+            {
+                Border b = new Border();
+                b.Width = 10; b.Height = 10;
+                b.Background = Brushes.White;
+                b.BorderBrush = BlueBrush;
+                b.BorderThickness = new Thickness(1.4);
+                b.CornerRadius = new CornerRadius(1.5);
+                b.IsHitTestVisible = false;
+                b.Visibility = Visibility.Collapsed;
+                _annotationHandleEls[i] = b;
+                _layer.Children.Add(b);
+            }
+
             _infoChip = new Border();
             _infoChip.Background = ChipBg;
             _infoChip.BorderBrush = ChipBorder;
@@ -399,6 +421,7 @@ namespace DshGlobalSelection
             PositionHint();
             PositionToast();
             UpdateSelectionVisual();
+            UpdateAnnotationSelectionVisual();
             if (ToolbarVisible) PositionToolbar();
         }
 
@@ -972,14 +995,46 @@ namespace DshGlobalSelection
             RebuildToolbar();
         }
 
+        private void DeleteActiveAnnotation()
+        {
+            if (_gesture != Gesture.None) return;
+            ScreenshotAnnotation a = ActiveAnnotation;
+            if (a == null) return;
+            _annotations.RemoveAt(_annotations.Count - 1);
+            _redo.Push(a);
+            _undoShouldRestoreDeletion = true;
+            _annotationTransformStart = null; _annotationHandleIndex = -1;
+            Log.Info("screenshot: annotation deleted kind=" + a.Kind + " remaining=" + _annotations.Count);
+            _annotationLayer.InvalidateVisual();
+            UpdateAnnotationSelectionVisual();
+            ResetStatus();
+            RebuildToolbar();
+        }
+
         private void Undo()
         {
+            if (_undoShouldRestoreDeletion)
+            {
+                _undoShouldRestoreDeletion = false;
+                if (_redo.Count > 0)
+                {
+                    ScreenshotAnnotation restored = _redo.Pop();
+                    _annotations.Add(restored);
+                    Log.Info("screenshot: undo delete kind=" + restored.Kind + " total=" + _annotations.Count);
+                    _annotationLayer.InvalidateVisual();
+                    UpdateAnnotationSelectionVisual();
+                    ResetStatus(); RebuildToolbar();
+                    return;
+                }
+            }
             if (_annotations.Count == 0) return;
+            _undoShouldRestoreDeletion = false;
             ScreenshotAnnotation last = _annotations[_annotations.Count - 1];
             _annotations.RemoveAt(_annotations.Count - 1);
             _redo.Push(last);
             Log.Info("screenshot: undo total=" + _annotations.Count + " redo=" + _redo.Count);
             _annotationLayer.InvalidateVisual();
+            UpdateAnnotationSelectionVisual();
             ResetStatus();
             RebuildToolbar();
         }
@@ -987,10 +1042,12 @@ namespace DshGlobalSelection
         private void Redo()
         {
             if (_redo.Count == 0) return;
+            _undoShouldRestoreDeletion = false;
             ScreenshotAnnotation a = _redo.Pop();
             _annotations.Add(a);
             Log.Info("screenshot: redo total=" + _annotations.Count + " redo=" + _redo.Count);
             _annotationLayer.InvalidateVisual();
+            UpdateAnnotationSelectionVisual();
             ResetStatus();
             RebuildToolbar();
         }
@@ -1001,8 +1058,11 @@ namespace DshGlobalSelection
             _annotations.Clear();
             _redo.Clear();
             _preview = null;
+            _undoShouldRestoreDeletion = false;
+            _annotationTransformStart = null; _annotationHandleIndex = -1;
             _annotationLayer.Preview = null;
             _annotationLayer.InvalidateVisual();
+            UpdateAnnotationSelectionVisual();
             Log.Info("screenshot: annotations cleared");
             ResetStatus();
             RebuildToolbar();
@@ -1127,6 +1187,263 @@ namespace DshGlobalSelection
         }
 
         // ------------------------------------------------------------------
+        // last drawn annotation: geometry, handles and hit-testing
+        // ------------------------------------------------------------------
+        private ScreenshotAnnotation ActiveAnnotation
+        {
+            get
+            {
+                if (_textEditing || _preview != null || _annotations.Count == 0) return null;
+                ScreenshotAnnotation last = _annotations[_annotations.Count - 1];
+                return last.Kind == ScreenshotTool.Text ? null : last;
+            }
+        }
+
+        private static Rect GetAnnotationBounds(ScreenshotAnnotation a)
+        {
+            if (a == null) return Rect.Empty;
+            if (a.Kind == ScreenshotTool.Pencil || a.Kind == ScreenshotTool.Marker)
+            {
+                if (a.Points == null || a.Points.Count == 0) return new Rect(a.X1, a.Y1, 0, 0);
+                double pl = a.Points[0].X, pr = pl, pt = a.Points[0].Y, pb = pt;
+                for (int i = 1; i < a.Points.Count; i++)
+                {
+                    pl = Math.Min(pl, a.Points[i].X); pr = Math.Max(pr, a.Points[i].X);
+                    pt = Math.Min(pt, a.Points[i].Y); pb = Math.Max(pb, a.Points[i].Y);
+                }
+                return new Rect(pl, pt, Math.Max(0, pr - pl), Math.Max(0, pb - pt));
+            }
+            double l = Math.Min(a.X1, a.X2), t = Math.Min(a.Y1, a.Y2);
+            return new Rect(l, t, Math.Abs(a.X2 - a.X1), Math.Abs(a.Y2 - a.Y1));
+        }
+
+        private static Point[] GetAnnotationHandlePointsPx(ScreenshotAnnotation a)
+        {
+            if (a == null) return new Point[0];
+            if (a.Kind == ScreenshotTool.Arrow || a.Kind == ScreenshotTool.Line)
+                return new Point[] { new Point(a.X1, a.Y1), new Point(a.X2, a.Y2) };
+            Rect b = GetAnnotationBounds(a);
+            double mx = b.Left + b.Width / 2.0, my = b.Top + b.Height / 2.0;
+            return new Point[] {
+                new Point(b.Left, b.Top), new Point(mx, b.Top), new Point(b.Right, b.Top),
+                new Point(b.Right, my), new Point(b.Right, b.Bottom), new Point(mx, b.Bottom),
+                new Point(b.Left, b.Bottom), new Point(b.Left, my) };
+        }
+
+        private static ScreenshotAnnotation CloneAnnotation(ScreenshotAnnotation a)
+        {
+            if (a == null) return null;
+            ScreenshotAnnotation c = new ScreenshotAnnotation();
+            c.Kind = a.Kind; c.X1 = a.X1; c.Y1 = a.Y1; c.X2 = a.X2; c.Y2 = a.Y2;
+            c.Points = a.Points != null ? new List<Point>(a.Points) : new List<Point>();
+            c.Text = a.Text; c.X = a.X; c.Y = a.Y; c.FontSizePx = a.FontSizePx; c.WrapWidthPx = a.WrapWidthPx;
+            c.MaxWrapWidthPx = a.MaxWrapWidthPx; c.FontFamily = a.FontFamily; c.Bold = a.Bold; c.Italic = a.Italic;
+            c.TextStroke = a.TextStroke; c.AngleDeg = a.AngleDeg; c.CenterX = a.CenterX; c.CenterY = a.CenterY;
+            c.Color = a.Color; c.WidthPx = a.WidthPx; c.Filled = a.Filled;
+            return c;
+        }
+
+        private static void CopyAnnotationGeometry(ScreenshotAnnotation from, ScreenshotAnnotation to)
+        {
+            if (from == null || to == null) return;
+            to.X1 = from.X1; to.Y1 = from.Y1; to.X2 = from.X2; to.Y2 = from.Y2;
+            to.Points = from.Points != null ? new List<Point>(from.Points) : new List<Point>();
+        }
+
+        private void UpdateAnnotationSelectionVisual()
+        {
+            for (int i = 0; i < 8; i++) if (_annotationHandleEls[i] != null) _annotationHandleEls[i].Visibility = Visibility.Collapsed;
+            ScreenshotAnnotation a = ActiveAnnotation;
+            if (a == null) return;
+            Point[] pts = GetAnnotationHandlePointsPx(a);
+            double kx = RootW / _snapshot.PixelWidth, ky = RootH / _snapshot.PixelHeight;
+            int n = Math.Min(pts.Length, 8);
+            for (int i = 0; i < n; i++)
+            {
+                Border h = _annotationHandleEls[i];
+                Canvas.SetLeft(h, pts[i].X * kx - 5.0);
+                Canvas.SetTop(h, pts[i].Y * ky - 5.0);
+                h.Visibility = Visibility.Visible;
+            }
+        }
+
+        private int HitAnnotationHandle(int px, int py)
+        {
+            ScreenshotAnnotation a = ActiveAnnotation;
+            if (a == null) return -1;
+            Point[] pts = GetAnnotationHandlePointsPx(a);
+            double radius = 10.0 * PxPerDip;
+            double best = radius * radius; int hit = -1;
+            for (int i = 0; i < pts.Length && i < 8; i++)
+            {
+                double dx = px - pts[i].X, dy = py - pts[i].Y; double d = dx * dx + dy * dy;
+                if (d <= best) { best = d; hit = i; }
+            }
+            return hit;
+        }
+
+        private static double PointSegmentDistanceSq(double px, double py, double ax, double ay, double bx, double by)
+        {
+            double vx = bx - ax, vy = by - ay;
+            double wx = px - ax, wy = py - ay;
+            double len2 = vx * vx + vy * vy;
+            double t = len2 <= 0.0001 ? 0 : Math.Max(0, Math.Min(1, (wx * vx + wy * vy) / len2));
+            double dx = px - (ax + vx * t), dy = py - (ay + vy * t);
+            return dx * dx + dy * dy;
+        }
+
+        private bool HitAnnotationBody(ScreenshotAnnotation a, int px, int py)
+        {
+            if (a == null) return false;
+            double tol = 4.0 * PxPerDip;
+            if (a.Kind == ScreenshotTool.Arrow || a.Kind == ScreenshotTool.Line)
+            {
+                double r = Math.Max(8.0 * PxPerDip, a.WidthPx / 2.0 + tol);
+                return PointSegmentDistanceSq(px, py, a.X1, a.Y1, a.X2, a.Y2) <= r * r;
+            }
+            Rect b = GetAnnotationBounds(a);
+            return px >= b.Left - tol && px <= b.Right + tol && py >= b.Top - tol && py <= b.Bottom + tol;
+        }
+
+        private bool PointInTextAnnotation(ScreenshotAnnotation a, int px, int py)
+        {
+            if (a == null || a.Kind != ScreenshotTool.Text) return false;
+            double W = Math.Max(1.0, a.WrapWidthPx);
+            double H = 2.0 * (a.CenterY - a.Y);
+            if (H < 1.0) H = Math.Max(a.FontSizePx * 1.3, 20.0 * PxPerDip);
+            double cx = a.CenterX, cy = a.CenterY;
+            if (Math.Abs(cx) < 0.001 && Math.Abs(cy) < 0.001) { cx = a.X + W / 2.0; cy = a.Y + H / 2.0; }
+            double rad = a.AngleDeg * Math.PI / 180.0, cos = Math.Cos(rad), sin = Math.Sin(rad);
+            double dx = px - cx, dy = py - cy;
+            double ux = cos * dx + sin * dy, uy = -sin * dx + cos * dy;
+            double pad = 4.0 * PxPerDip;
+            return Math.Abs(ux) <= W / 2.0 + pad && Math.Abs(uy) <= H / 2.0 + pad;
+        }
+
+        private ScreenshotAnnotation HitTextAnnotation(int px, int py)
+        {
+            for (int i = _annotations.Count - 1; i >= 0; i--)
+            {
+                ScreenshotAnnotation a = _annotations[i];
+                if (PointInTextAnnotation(a, px, py)) return a;
+            }
+            return null;
+        }
+
+        private bool TryBeginAnnotationHandleGesture(int px, int py)
+        {
+            ScreenshotAnnotation a = ActiveAnnotation;
+            int hit = HitAnnotationHandle(px, py);
+            if (a == null || hit < 0) return false;
+            _annotationTransformStart = CloneAnnotation(a);
+            _annotationHandleIndex = hit;
+            _gestureStartX = px; _gestureStartY = py;
+            _gesture = Gesture.AnnotateResize;
+            return true;
+        }
+
+        private bool TryBeginAnnotationMoveGesture(int px, int py)
+        {
+            ScreenshotAnnotation a = ActiveAnnotation;
+            if (a == null || !HitAnnotationBody(a, px, py)) return false;
+            _annotationTransformStart = CloneAnnotation(a);
+            _gestureStartX = px; _gestureStartY = py;
+            _gesture = Gesture.AnnotateMove;
+            return true;
+        }
+
+        private void UpdateAnnotationResize(int px, int py)
+        {
+            ScreenshotAnnotation a = ActiveAnnotation;
+            ScreenshotAnnotation st = _annotationTransformStart;
+            if (a == null || st == null) return;
+            double dx = px - _gestureStartX, dy = py - _gestureStartY;
+            double sw = _snapshot.PixelWidth, sh = _snapshot.PixelHeight;
+            if (a.Kind == ScreenshotTool.Arrow || a.Kind == ScreenshotTool.Line)
+            {
+                if (_annotationHandleIndex == 0)
+                {
+                    a.X1 = Math.Max(0, Math.Min(sw, st.X1 + dx));
+                    a.Y1 = Math.Max(0, Math.Min(sh, st.Y1 + dy));
+                }
+                else
+                {
+                    a.X2 = Math.Max(0, Math.Min(sw, st.X2 + dx));
+                    a.Y2 = Math.Max(0, Math.Min(sh, st.Y2 + dy));
+                }
+            }
+            else
+            {
+                Rect b = GetAnnotationBounds(st);
+                double l = b.Left, t = b.Top, r = b.Right, bm = b.Bottom;
+                double minSpan = 2.0;
+                switch (_annotationHandleIndex)
+                {
+                    case 0: l = Math.Max(0, Math.Min(l + dx, r - minSpan)); t = Math.Max(0, Math.Min(t + dy, bm - minSpan)); break;
+                    case 1: t = Math.Max(0, Math.Min(t + dy, bm - minSpan)); break;
+                    case 2: r = Math.Max(l + minSpan, Math.Min(sw, r + dx)); t = Math.Max(0, Math.Min(t + dy, bm - minSpan)); break;
+                    case 3: r = Math.Max(l + minSpan, Math.Min(sw, r + dx)); break;
+                    case 4: r = Math.Max(l + minSpan, Math.Min(sw, r + dx)); bm = Math.Max(t + minSpan, Math.Min(sh, bm + dy)); break;
+                    case 5: bm = Math.Max(t + minSpan, Math.Min(sh, bm + dy)); break;
+                    case 6: l = Math.Max(0, Math.Min(l + dx, r - minSpan)); bm = Math.Max(t + minSpan, Math.Min(sh, bm + dy)); break;
+                    case 7: l = Math.Max(0, Math.Min(l + dx, r - minSpan)); break;
+                }
+                if (a.Kind == ScreenshotTool.Rectangle || a.Kind == ScreenshotTool.Ellipse)
+                {
+                    a.X1 = l; a.Y1 = t; a.X2 = r; a.Y2 = bm;
+                }
+                else if (a.Kind == ScreenshotTool.Pencil || a.Kind == ScreenshotTool.Marker)
+                {
+                    List<Point> pts = new List<Point>(st.Points.Count);
+                    for (int i = 0; i < st.Points.Count; i++)
+                    {
+                        double nx = b.Width > 0.01 ? l + (st.Points[i].X - b.Left) * (r - l) / b.Width : (l + r) / 2.0;
+                        double ny = b.Height > 0.01 ? t + (st.Points[i].Y - b.Top) * (bm - t) / b.Height : (t + bm) / 2.0;
+                        pts.Add(new Point(nx, ny));
+                    }
+                    a.Points = pts;
+                }
+            }
+            _annotationLayer.InvalidateVisual();
+            UpdateAnnotationSelectionVisual();
+        }
+
+        private void UpdateAnnotationMove(int px, int py)
+        {
+            ScreenshotAnnotation a = ActiveAnnotation;
+            ScreenshotAnnotation st = _annotationTransformStart;
+            if (a == null || st == null) return;
+            double dx = px - _gestureStartX, dy = py - _gestureStartY;
+            Rect b = GetAnnotationBounds(st);
+            double sw = _snapshot.PixelWidth, sh = _snapshot.PixelHeight;
+            double minDx = -b.Left, maxDx = sw - b.Right; if (minDx > maxDx) { minDx = 0; maxDx = 0; }
+            double minDy = -b.Top, maxDy = sh - b.Bottom; if (minDy > maxDy) { minDy = 0; maxDy = 0; }
+            double tx = Math.Max(minDx, Math.Min(dx, maxDx));
+            double ty = Math.Max(minDy, Math.Min(dy, maxDy));
+            if (a.Kind == ScreenshotTool.Pencil || a.Kind == ScreenshotTool.Marker)
+            {
+                List<Point> pts = new List<Point>(st.Points.Count);
+                for (int i = 0; i < st.Points.Count; i++) pts.Add(new Point(st.Points[i].X + tx, st.Points[i].Y + ty));
+                a.Points = pts;
+            }
+            else
+            {
+                a.X1 = st.X1 + tx; a.Y1 = st.Y1 + ty; a.X2 = st.X2 + tx; a.Y2 = st.Y2 + ty;
+            }
+            _annotationLayer.InvalidateVisual();
+            UpdateAnnotationSelectionVisual();
+        }
+
+        private void RestoreAnnotationTransform()
+        {
+            ScreenshotAnnotation a = ActiveAnnotation;
+            if (a != null && _annotationTransformStart != null) CopyAnnotationGeometry(_annotationTransformStart, a);
+            _annotationTransformStart = null; _annotationHandleIndex = -1;
+            _annotationLayer.InvalidateVisual();
+            UpdateAnnotationSelectionVisual();
+        }
+
+        // ------------------------------------------------------------------
         // hit-testing helpers
         // ------------------------------------------------------------------
         private ScreenshotHandle HitHandle(int px, int py)
@@ -1176,8 +1493,18 @@ namespace DshGlobalSelection
                 else Cursor = Cursors.IBeam;
                 return;
             }
+            int ah = HitAnnotationHandle(px, py);
+            if (ah >= 0)
+            {
+                ScreenshotAnnotation active = ActiveAnnotation;
+                if (active != null && (active.Kind == ScreenshotTool.Arrow || active.Kind == ScreenshotTool.Line)) Cursor = Cursors.SizeAll;
+                else Cursor = HandleCursor((ScreenshotHandle)(ah + 1));
+                return;
+            }
             ScreenshotHandle h = HitHandle(px, py);
             if (h != ScreenshotHandle.None) { Cursor = HandleCursor(h); return; }
+            if ((_tool == ScreenshotTool.Text || _tool == ScreenshotTool.None) && HitTextAnnotation(px, py) != null) { Cursor = Cursors.IBeam; return; }
+            if (ActiveAnnotation != null && _tool != ScreenshotTool.Text && HitAnnotationBody(ActiveAnnotation, px, py)) { Cursor = Cursors.SizeAll; return; }
             if (_hasSelection && _tool == ScreenshotTool.None && PointInSelection(px, py)) { Cursor = Cursors.SizeAll; return; }
             if (_tool == ScreenshotTool.Text) { Cursor = Cursors.IBeam; return; }
             if (_tool != ScreenshotTool.None) { Cursor = Cursors.Cross; return; }
@@ -1290,10 +1617,12 @@ namespace DshGlobalSelection
         {
             if (_closing || _gesture == Gesture.None) return;
             if (_gesture == Gesture.TextScale || _gesture == Gesture.TextRotate || _gesture == Gesture.TextMove) { _gesture = Gesture.None; return; }
+            if (_gesture == Gesture.AnnotateResize || _gesture == Gesture.AnnotateMove) { RestoreAnnotationTransform(); _gesture = Gesture.None; return; }
             if (_gesture == Gesture.Move || _gesture == Gesture.Resize) _selection = _gestureStartRect;
             else if (_gesture == Gesture.Annotate) { _preview = null; _annotationLayer.Preview = null; _annotationLayer.InvalidateVisual(); }
             _gesture = Gesture.None;
             UpdateSelectionVisual();
+            UpdateAnnotationSelectionVisual();
             if (_hasSelection) RebuildToolbar();
         }
 
@@ -1308,6 +1637,16 @@ namespace DshGlobalSelection
                 if (TryBeginTextHandleGesture(cx, cy)) return true;
                 CommitActiveText();
             }
+            // Text annotations are editable at any time (not just the last one): clicking an old
+            // text with the Text tool or no active tool re-opens that annotation's editor.
+            if (_tool == ScreenshotTool.Text || _tool == ScreenshotTool.None)
+            {
+                ScreenshotAnnotation hitText = HitTextAnnotation(cx, cy);
+                if (hitText != null) { BeginEditExistingText(hitText); return true; }
+            }
+            // The last non-text annotation has Snipaste-style handles; handles and selection-box
+            // handles take priority over moving the annotation body or starting a new stroke.
+            if (TryBeginAnnotationHandleGesture(cx, cy)) return true;
             if (_hasSelection)
             {
                 ScreenshotHandle h = HitHandle(cx, cy);
@@ -1317,6 +1656,10 @@ namespace DshGlobalSelection
                     _gestureStartX = cx; _gestureStartY = cy; _gestureStartRect = _selection;
                     return true;
                 }
+            }
+            if (_tool != ScreenshotTool.Text && TryBeginAnnotationMoveGesture(cx, cy)) return true;
+            if (_hasSelection)
+            {
                 if (_tool != ScreenshotTool.None && _tool != ScreenshotTool.Mosaic && _tool != ScreenshotTool.Eraser)
                 {
                     if (_tool == ScreenshotTool.Text) { BeginTextEdit(cx, cy); return true; }
@@ -1347,6 +1690,8 @@ namespace DshGlobalSelection
             if (_gesture == Gesture.TextScale) { UpdateTextScale(cx, cy); return; }
             if (_gesture == Gesture.TextRotate) { UpdateTextRotate(cx, cy); return; }
             if (_gesture == Gesture.TextMove) { UpdateTextMove(cx, cy); return; }
+            if (_gesture == Gesture.AnnotateResize) { UpdateAnnotationResize(cx, cy); return; }
+            if (_gesture == Gesture.AnnotateMove) { UpdateAnnotationMove(cx, cy); return; }
             if (_gesture == Gesture.Select) { UpdateSelectionVisual(); return; }
             if (_gesture == Gesture.Resize) { UpdateResize(cx, cy); return; }
             if (_gesture == Gesture.Move) { UpdateMove(cx, cy); return; }
@@ -1379,6 +1724,16 @@ namespace DshGlobalSelection
                 _gesture = Gesture.None;
                 Log.Info("screenshot: text moved to " + Math.Round(_textAtPx.X, 1) + "," + Math.Round(_textAtPx.Y, 1));
                 RefocusTextEditorSoft();
+                return;
+            }
+            if (_gesture == Gesture.AnnotateResize || _gesture == Gesture.AnnotateMove)
+            {
+                bool wasResize = _gesture == Gesture.AnnotateResize;
+                _gesture = Gesture.None; _annotationTransformStart = null; _annotationHandleIndex = -1;
+                ScreenshotAnnotation ta = _annotations.Count > 0 ? _annotations[_annotations.Count - 1] : null;
+                Log.Info("screenshot: annotation " + (wasResize ? "resized" : "moved") + " kind=" + (ta != null ? ta.Kind.ToString() : "?") + " total=" + _annotations.Count);
+                UpdateAnnotationSelectionVisual();
+                UpdateHoverCursor(cx, cy);
                 return;
             }
             if (_gesture == Gesture.Select)
@@ -1459,6 +1814,7 @@ namespace DshGlobalSelection
             _preview = a;
             _annotationLayer.Preview = a;
             _annotationLayer.InvalidateVisual();
+            UpdateAnnotationSelectionVisual();
             _gesture = Gesture.Annotate;
         }
 
@@ -1523,6 +1879,7 @@ namespace DshGlobalSelection
             _preview = null; _annotationLayer.Preview = null;
             if (keep)
             {
+                _undoShouldRestoreDeletion = false;
                 _annotations.Add(a);
                 Log.Info("screenshot: annotation added kind=" + a.Kind + " total=" + _annotations.Count);
                 _redo.Clear();
@@ -1531,6 +1888,7 @@ namespace DshGlobalSelection
                 RebuildToolbar();
             }
             else _annotationLayer.InvalidateVisual();
+            UpdateAnnotationSelectionVisual();
         }
 
         // ------------------------------------------------------------------
@@ -1538,21 +1896,58 @@ namespace DshGlobalSelection
         // ------------------------------------------------------------------
         private void BeginTextEdit(int px, int py)
         {
+            BeginTextEditorAt(px, py, null, -1);
+        }
+
+        private void BeginEditExistingText(ScreenshotAnnotation a)
+        {
+            if (a == null || a.Kind != ScreenshotTool.Text) return;
+            int idx = _annotations.IndexOf(a);
+            if (idx < 0) return;
+            if (_textEditing) CommitActiveText();
+            _annotations.RemoveAt(idx);
+            _annotationLayer.InvalidateVisual();
+            _undoShouldRestoreDeletion = false;
+            _tool = ScreenshotTool.Text;
+            Log.Info("screenshot: edit existing text at index=" + idx + " total=" + _annotations.Count);
+            BeginTextEditorAt((int)Math.Round(a.X), (int)Math.Round(a.Y), a, idx);
+            if (_hasSelection) RebuildToolbar();
+        }
+
+        private void BeginTextEditorAt(int px, int py, ScreenshotAnnotation existing, int existingIndex)
+        {
             if (_textEditing) CommitActiveText();
             EnsureTextDefaults();
             _gesture = Gesture.None;
             _textEditing = true;
-            _textAngleDeg = 0;
-            _textAtPx = new Point(px, py);
-            _textWrapWidthPx = TextMinWidthDip * PxPerDip;
-            double wrapDip = TextMinWidthDip;
-            double maxBoxDip = Math.Max(TextMinWidthDip, _textMaxWrapWidthPx / PxPerDip);
-            double dipX = px / PxPerDip;
-            double dipY = py / PxPerDip;
-            double minX = 7.0, maxX = Math.Max(minX, RootW - maxBoxDip - 7.0);
-            dipX = Math.Max(minX, Math.Min(dipX, maxX));
-            dipY = Math.Max(30.0, Math.Min(dipY, Math.Max(30.0, RootH - 40.0)));
-            _textAtPx = new Point(dipX * PxPerDip, dipY * PxPerDip);
+            _editingExistingText = existing;
+            _editingExistingTextIndex = existingIndex;
+            double dipX, dipY, wrapDip;
+            if (existing == null)
+            {
+                _textAngleDeg = 0;
+                _textWrapWidthPx = TextMinWidthDip * PxPerDip;
+                _textAtPx = new Point(px, py);
+                double maxBoxDip = Math.Max(TextMinWidthDip, _textMaxWrapWidthPx / PxPerDip);
+                dipX = px / PxPerDip; dipY = py / PxPerDip;
+                double minX = 7.0, maxX = Math.Max(minX, RootW - maxBoxDip - 7.0);
+                dipX = Math.Max(minX, Math.Min(dipX, maxX));
+                dipY = Math.Max(30.0, Math.Min(dipY, Math.Max(30.0, RootH - 40.0)));
+                _textAtPx = new Point(dipX * PxPerDip, dipY * PxPerDip);
+            }
+            else
+            {
+                _textBold = existing.Bold; _textItalic = existing.Italic; _textStroke = existing.TextStroke;
+                _textFontFamily = string.IsNullOrEmpty(existing.FontFamily) ? PickDefaultFontFamily() : existing.FontFamily;
+                _textFontSizePx = Math.Max(6.0, Math.Min(300.0, existing.FontSizePx));
+                _textWrapWidthPx = Math.Max(TextMinWidthDip * PxPerDip, existing.WrapWidthPx);
+                _textMaxWrapWidthPx = existing.MaxWrapWidthPx > 1 ? existing.MaxWrapWidthPx : Math.Max(_textWrapWidthPx, TextWrapDip * PxPerDip);
+                _textAngleDeg = existing.AngleDeg;
+                _textAtPx = new Point(existing.X, existing.Y);
+                _currentColor = existing.Color;
+                dipX = existing.X / PxPerDip; dipY = existing.Y / PxPerDip;
+            }
+            wrapDip = Math.Max(20.0, _textWrapWidthPx / PxPerDip);
 
             TextBox tb = new TextBox();
             tb.FontFamily = Ui.Font;
@@ -1583,8 +1978,9 @@ namespace DshGlobalSelection
             BuildTextEditChrome();
             Canvas.SetLeft(root, dipX - 7.0); Canvas.SetTop(root, dipY - 30.0);
             _layer.Children.Add(root);
-            tb.Text = "";
+            tb.Text = existing != null ? (existing.Text ?? "") : "";
             ApplyTextStyleToEditor();
+            UpdateAnnotationSelectionVisual();
             try { tb.Focus(); Keyboard.Focus(tb); } catch { }
             Dispatcher.BeginInvoke(new Action(delegate { if (_textEditing && ReferenceEquals(_textBox, tb)) { try { tb.Focus(); Keyboard.Focus(tb); } catch { } } }), DispatcherPriority.Input);
         }
@@ -1818,7 +2214,7 @@ namespace DshGlobalSelection
         {
             ScreenshotAnnotation a = new ScreenshotAnnotation();
             a.Kind = ScreenshotTool.Text; a.Text = tb.Text ?? ""; a.X = _textAtPx.X; a.Y = _textAtPx.Y;
-            a.FontSizePx = _textFontSizePx; a.WrapWidthPx = _textWrapWidthPx;
+            a.FontSizePx = _textFontSizePx; a.WrapWidthPx = _textWrapWidthPx; a.MaxWrapWidthPx = _textMaxWrapWidthPx;
             a.FontFamily = _textFontFamily; a.Bold = _textBold; a.Italic = _textItalic; a.TextStroke = _textStroke;
             a.AngleDeg = _textAngleDeg;
             a.CenterX = _textAtPx.X + _textWrapWidthPx / 2.0;
@@ -1883,6 +2279,9 @@ namespace DshGlobalSelection
             if (!_textEditing) return;
             TextBox tb = _textBox;
             Canvas root = _textEditRoot;
+            ScreenshotAnnotation editingExisting = _editingExistingText;
+            int editingIndex = _editingExistingTextIndex;
+            _editingExistingText = null; _editingExistingTextIndex = -1;
             _textBox = null; _textEditing = false;
             if (_gesture == Gesture.TextScale || _gesture == Gesture.TextRotate) _gesture = Gesture.None;
             if (tb != null)
@@ -1891,16 +2290,32 @@ namespace DshGlobalSelection
                 if (text.Trim().Length > 0)
                 {
                     ScreenshotAnnotation a = MakeTextAnnotation(tb);
-                    _annotations.Add(a); _redo.Clear();
-                    Log.Info("screenshot: annotation added kind=" + a.Kind + " total=" + _annotations.Count);
+                    if (editingExisting != null)
+                    {
+                        int idx = Math.Max(0, Math.Min(editingIndex, _annotations.Count));
+                        _annotations.Insert(idx, a);
+                        Log.Info("screenshot: text annotation updated index=" + idx + " total=" + _annotations.Count);
+                    }
+                    else
+                    {
+                        _annotations.Add(a);
+                        Log.Info("screenshot: annotation added kind=" + a.Kind + " total=" + _annotations.Count);
+                    }
                     Log.Info("screenshot: text style font=" + _textFontFamily + " size=" + FormatFontSize(_textFontSizePx) + "px bold=" + _textBold + " italic=" + _textItalic + " stroke=" + _textStroke + " angle=" + Math.Round(_textAngleDeg, 1) + " wrap=" + Math.Round(_textWrapWidthPx, 1));
+                    _redo.Clear();
+                    _undoShouldRestoreDeletion = false;
                     if (_annotations.Count > 100) _annotations.RemoveAt(0);
+                }
+                else if (editingExisting != null)
+                {
+                    Log.Info("screenshot: existing text annotation removed (empty) total=" + _annotations.Count);
                 }
             }
             if (root != null) { try { _layer.Children.Remove(root); } catch { } }
             _textEditRoot = null; _textEditBorder = null; _textScaleHandles = null; _textRotateHandle = null;
             _annotationLayer.Preview = null;
             _annotationLayer.InvalidateVisual();
+            UpdateAnnotationSelectionVisual();
             if (_hasSelection) RebuildToolbar();
             ActivateAndFocus();
             UpdateHoverCursor(_cursorX, _cursorY);
@@ -1911,12 +2326,22 @@ namespace DshGlobalSelection
             if (!_textEditing) return;
             TextBox tb = _textBox;
             Canvas root = _textEditRoot;
+            ScreenshotAnnotation editingExisting = _editingExistingText;
+            int editingIndex = _editingExistingTextIndex;
+            _editingExistingText = null; _editingExistingTextIndex = -1;
             _textBox = null; _textEditing = false;
             if (_gesture == Gesture.TextScale || _gesture == Gesture.TextRotate) _gesture = Gesture.None;
             _textEditRoot = null; _textEditBorder = null; _textScaleHandles = null; _textRotateHandle = null;
             if (root != null) { try { _layer.Children.Remove(root); } catch { } }
             else if (tb != null) { try { _layer.Children.Remove(tb); } catch { } }
+            if (editingExisting != null)
+            {
+                int idx = Math.Max(0, Math.Min(editingIndex, _annotations.Count));
+                _annotations.Insert(idx, editingExisting);
+                Log.Info("screenshot: text edit cancelled, restored original text at index=" + idx);
+            }
             _annotationLayer.Preview = null; _annotationLayer.InvalidateVisual();
+            UpdateAnnotationSelectionVisual();
             ActivateAndFocus();
             UpdateHoverCursor(_cursorX, _cursorY);
         }
@@ -1934,6 +2359,7 @@ namespace DshGlobalSelection
                 else if (e.Key == Key.Enter && ctrl) { e.Handled = true; CommitActiveText(); }
                 return;
             }
+            if (e.Key == Key.Delete && ActiveAnnotation != null) { e.Handled = true; DeleteActiveAnnotation(); return; }
             if (e.Key == Key.Escape) { e.Handled = true; RaiseCancel(); return; }
             if (e.Key == Key.Enter) { if (_hasSelection) { e.Handled = true; RaiseCopy(); } return; }
             if (e.Key == Key.C && ctrl) { if (_hasSelection) { e.Handled = true; RaiseCopy(); } return; }
@@ -2107,6 +2533,46 @@ namespace DshGlobalSelection
         public void DevToggleTextStroke() { ToggleTextStroke(); }
         public void DevSetTextFontFamily(string family) { SetTextFontFamily(family); if (_hasSelection) RebuildToolbar(); }
         public void DevSetTextFontSize(double px) { SetTextFontSize(px); }
+        public int AnnotationHandleCount
+        {
+            get
+            {
+                int n = 0;
+                for (int i = 0; i < 8; i++) if (_annotationHandleEls[i] != null && _annotationHandleEls[i].Visibility == Visibility.Visible) n++;
+                return n;
+            }
+        }
+        public string ActiveAnnotationKind { get { ScreenshotAnnotation a = ActiveAnnotation; return a == null ? "none" : a.Kind.ToString(); } }
+        public string EditingText { get { return _textEditing && _textBox != null ? (_textBox.Text ?? "") : ""; } }
+        private static string FmtNum(double v) { return v.ToString("0.###", CultureInfo.InvariantCulture); }
+        public string AnnotationSummary
+        {
+            get
+            {
+                List<string> parts = new List<string>();
+                for (int i = 0; i < _annotations.Count; i++)
+                {
+                    ScreenshotAnnotation a = _annotations[i];
+                    if (a.Kind == ScreenshotTool.Text)
+                    {
+                        double th = Math.Max(1.0, 2.0 * (a.CenterY - a.Y));
+                        parts.Add("Text[" + (a.Text ?? "").Replace("\n", "\\n") + "]{x=" + FmtNum(a.X) + ",y=" + FmtNum(a.Y) + ",w=" + FmtNum(a.WrapWidthPx) + ",h=" + FmtNum(th) + ",cx=" + FmtNum(a.CenterX) + ",cy=" + FmtNum(a.CenterY) + ",ang=" + FmtNum(a.AngleDeg) + ",font=" + a.FontFamily + ",size=" + FmtNum(a.FontSizePx) + ",bold=" + a.Bold + ",italic=" + a.Italic + ",stroke=" + a.TextStroke + "}");
+                    }
+                    else if (a.Kind == ScreenshotTool.Pencil || a.Kind == ScreenshotTool.Marker)
+                    {
+                        Rect b = GetAnnotationBounds(a);
+                        parts.Add(a.Kind + "{x1=" + FmtNum(b.Left) + ",y1=" + FmtNum(b.Top) + ",x2=" + FmtNum(b.Right) + ",y2=" + FmtNum(b.Bottom) + ",n=" + a.Points.Count + "}");
+                    }
+                    else
+                    {
+                        parts.Add(a.Kind + "{x1=" + FmtNum(a.X1) + ",y1=" + FmtNum(a.Y1) + ",x2=" + FmtNum(a.X2) + ",y2=" + FmtNum(a.Y2) + ",filled=" + a.Filled + "}");
+                    }
+                }
+                return string.Join("|", parts.ToArray());
+            }
+        }
+        public bool DevDeleteActive() { if (ActiveAnnotation == null) return false; DeleteActiveAnnotation(); return true; }
+        public bool DevCancelText() { if (!_textEditing) return false; CancelActiveText(); return true; }
         public double CurrentWidthPx { get { return _strokeWidth; } }
         public string CurrentColorHex { get { return HexOf(_currentColor); } }
     }
