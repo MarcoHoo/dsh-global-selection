@@ -60,9 +60,26 @@ namespace DshGlobalSelection
             return rtb;
         }
 
-        public static void DrawOne(DrawingContext dc, ScreenshotAnnotation a)
+        public static void DrawOne(DrawingContext dc, ScreenshotAnnotation a, double dimFactor = 1.0)
         {
             if (a == null) return;
+            if (dimFactor < 0) dimFactor = 0;
+            if (dimFactor > 1) dimFactor = 1;
+            if (dimFactor < 0.9999)
+            {
+                // Outside the selection we darken the colour itself (opaque), NOT the opacity.
+                // This matches Snipaste and the black dim layer over the frozen screen: rgb * factor.
+                ScreenshotAnnotation dark = new ScreenshotAnnotation();
+                dark.Kind = a.Kind; dark.X1 = a.X1; dark.Y1 = a.Y1; dark.X2 = a.X2; dark.Y2 = a.Y2;
+                dark.Points = a.Points; dark.Text = a.Text; dark.X = a.X; dark.Y = a.Y;
+                dark.FontSizePx = a.FontSizePx; dark.WrapWidthPx = a.WrapWidthPx;
+                dark.WidthPx = a.WidthPx; dark.Filled = a.Filled;
+                dark.Color = Color.FromArgb(a.Color.A,
+                    (byte)Math.Max(0, Math.Min(255, (int)Math.Round(a.Color.R * dimFactor))),
+                    (byte)Math.Max(0, Math.Min(255, (int)Math.Round(a.Color.G * dimFactor))),
+                    (byte)Math.Max(0, Math.Min(255, (int)Math.Round(a.Color.B * dimFactor))));
+                a = dark;
+            }
             switch (a.Kind)
             {
                 case ScreenshotTool.Rectangle:
@@ -203,8 +220,8 @@ namespace DshGlobalSelection
         public int PixelHeight = 1;
         public bool HasSelection;
         public Int32Rect SelectionPx;
-        /// <summary>Annotations outside the selection are dimmed like the frozen screen around them (matches Snipaste).</summary>
-        public double OutsideOpacity = 0.54;
+        /// <summary>Outside the selection, multiply the annotation colour's RGB by this factor (opaque darkening, not opacity).</summary>
+        public double OutsideDimFactor = 0.54;
 
         public ScreenshotAnnotationLayer()
         {
@@ -219,7 +236,7 @@ namespace DshGlobalSelection
             {
                 // Inside the selection: full brightness annotations on top of the bright cut-out.
                 dc.PushClip(new RectangleGeometry(new Rect(SelectionPx.X, SelectionPx.Y, SelectionPx.Width, SelectionPx.Height)));
-                DrawAll(dc);
+                DrawAll(dc, 1.0);
                 dc.Pop();
                 // Outside the selection: annotations use the same dim factor as the surrounding frozen screen.
                 GeometryGroup outside = new GeometryGroup();
@@ -227,25 +244,23 @@ namespace DshGlobalSelection
                 outside.Children.Add(new RectangleGeometry(new Rect(0, 0, PixelWidth, PixelHeight)));
                 outside.Children.Add(new RectangleGeometry(new Rect(SelectionPx.X, SelectionPx.Y, SelectionPx.Width, SelectionPx.Height)));
                 dc.PushClip(outside);
-                dc.PushOpacity(OutsideOpacity);
-                DrawAll(dc);
-                dc.Pop();
+                DrawAll(dc, OutsideDimFactor);
                 dc.Pop();
             }
             else
             {
-                DrawAll(dc);
+                DrawAll(dc, 1.0);
             }
             dc.Pop();
         }
 
-        private void DrawAll(DrawingContext dc)
+        private void DrawAll(DrawingContext dc, double dimFactor)
         {
             if (Annotations != null)
             {
-                for (int i = 0; i < Annotations.Count; i++) ScreenshotAnnotationRenderer.DrawOne(dc, Annotations[i]);
+                for (int i = 0; i < Annotations.Count; i++) ScreenshotAnnotationRenderer.DrawOne(dc, Annotations[i], dimFactor);
             }
-            if (Preview != null) ScreenshotAnnotationRenderer.DrawOne(dc, Preview);
+            if (Preview != null) ScreenshotAnnotationRenderer.DrawOne(dc, Preview, dimFactor);
         }
     }
 }

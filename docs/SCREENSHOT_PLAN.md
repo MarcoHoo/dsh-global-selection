@@ -419,4 +419,5 @@ index.js (DSH Host) ── NDJSON stdio ──► GlobalSelection.exe (C# 5 / WP
 
 ### 10.12 选区外标注变暗（2026-12-19）
 
-- 用户指出 Snipaste 在截图矩形外的标注会暗一点，要求一致。`ScreenshotAnnotationLayer` 现在按选区分两遍绘制：选区内用选区 clip 全亮绘制；选区外用 EvenOdd（整幅 − 选区）clip + `Opacity 0.54` 绘制，与背景 46% 压暗一致。`UpdateSelectionVisual` 每次更新把当前 `HasSelection`/`SelectionPx` 同步给 layer 并 InvalidateVisual，因此拖手柄/移动选区时内外亮度实时切换。导出不受影响（只导出选区内全亮标注）。验证：跨选区右边界画实心红矩形，快照取色选区内 `#FF0000`、选区外 `#8F0506`（暗红）；导出 600×400 图内仍为 `#FF0000`。
+- 用户指出 Snipaste 在截图矩形外的标注会暗一点，要求一致。`ScreenshotAnnotationLayer` 现在按选区分两遍绘制：选区内用选区 clip 全亮绘制；选区外用 EvenOdd（整幅 − 选区）clip，**只把标注颜色的 RGB 乘以 0.54 压暗（保持不透明，不需要也不使用 `PushOpacity`）**，与背景 46% 黑色压暗一致。`UpdateSelectionVisual` 每次更新把当前 `HasSelection`/`SelectionPx` 同步给 layer 并 InvalidateVisual，因此拖手柄/移动选区时内外亮度实时切换。导出不受影响（只导出选区内全亮标注）。验证：跨选区右边界画实心红矩形，快照取色选区内 `#FF0000`、选区外 `#8A0000`（纯暗红、无背景透出）；导出 600×400 图内仍为 `#FF0000`。
+- **更正（同日）**：最初用 `PushOpacity(0.54)` 会使标注变半透明透出背景，用户明确要求“不要不透明度，压暗就行”；现改为上述 RGB 压暗，alpha 不变。
