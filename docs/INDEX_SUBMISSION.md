@@ -106,9 +106,11 @@ Install source: pinned GitHub commit (no npm release)
 - 生成后的索引在 https://dshopen.org/index.json；DSH 默认缓存约 10 分钟，市场状态可看线上 `status.json`。
 - 如需让普通版本自动同步：把包发布到 npm（需要 `private` 去掉、npm 登录并 `npm publish`），请维护者把来源切换为 npm 并跟踪 `latest`；之后普通版本升级不再逐个等固定 SHA 复核，但仍受维护规则约束。当前 `private: true` 且无 npm 登录，**此次按既有固定 Git 提交路径发布**，不擅自切 npm。
 
-### 用户确认 README 后要执行的步骤（尚未执行）
+### v1.1.0 发布与市场申请记录（2026-12-19 已执行）
 
-1. 确认当前 README 收款码与名称 → 在 `main` 上合入 `feat/screenshot` 并提交 v1.1.0 发布提交（本地已准备，**未 push / 未 tag / 未 Release / 未评论 Issue**）。
-2. `git push origin main`；创建并推送 tag `v1.1.0`；用 `gh release create v1.1.0` 发布 GitHub Release，上传 `native/GlobalSelection.exe` 附件，Release Notes 见 `CHANGELOG.md` 的 v1.1.0。
-3. 在 [#1153](https://github.com/polang233/dsh-plugin-index/issues/1153) 回复 v1.1.0 + 新完整 40 位提交 SHA，请求升级；用插件收录申请表单提交改名（`title.zh: 划词翻译与截图`、`title.en: Translate & Screenshot`）并指向原 Issue；等维护者审核后 CI 每 6 小时重建索引。
-4. 验证 `https://dshopen.org/index.json` 中条目的 `title` 与 `versions[0].version/source.commit`；DSH 刷新索引（或等 10 分钟缓存过期）。
+- 用户确认 README 后发布：`main` 已 push 到 `e444086c418b57462031517a81e2eaed5a30e1c3`；tag `v1.1.0` 已推送并指向该提交。未发布到 npm，`private` 仍为 true。
+- GitHub Release：https://github.com/MarcoHoo/dsh-global-selection/releases/tag/v1.1.0 （2026-12-19，非草稿/非预发布）；附件 `GlobalSelection.exe` 342,528 bytes，SHA-256 `F5BC4C791AEAAB0F7496B85D13DD8E14BC6B6EB344AC237E624582E285C56D40`，与仓库内 exe 相同（已下载复算）。
+- 市场升级：在 #1153 回复 v1.1.0 + 新完整提交 SHA：https://github.com/polang233/dsh-plugin-index/issues/1153#issuecomment-7864842777
+- 市场更名/简介申请：https://github.com/polang233/dsh-plugin-index/issues/1205 （OPEN，2026-12-19 创建；请求 `title.zh: 划词翻译与截图`、`title.en: Translate & Screenshot`、简介更新及升级到 v1.1.0）。
+- 截至本记录时，dshopen.org/index.json 仍是旧标题与 v1.0.0（固定 Git 来源需维护者复核）；待维护者更新 `data/sources.json` 后由每 6 小时 CI 重新构建，DSH 刷新/等 10 分钟缓存可看到。
+- 后续文档记录提交不改变发布提交与 tag；市场提交的固定 SHA 仍为 `e444086…`。
