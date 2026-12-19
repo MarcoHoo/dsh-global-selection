@@ -461,3 +461,7 @@ index.js (DSH Host) ── NDJSON stdio ──► GlobalSelection.exe (C# 5 / WP
 - 用户要求：鼠标悬浮输入框边缘时显示十字箭头（WPF `Cursors.SizeAll`），按住可拖动输入框；文字描边再细一点。
 - 实现：`HitTextHandle` 在角/旋转命中后新增 `TextHitEdge`（旋转后的本地坐标中，输入框外 0–6 DIP 的抓取带）；悬停时 `UpdateHoverCursor` 设为 `SizeAll`（角仍优先为缩放双箭头、X/旋转仍手形）；`TryBeginTextHandleGesture` 启动 `Gesture.TextMove` 并记录起点，`UpdateTextMove` 把 `_textAtPx` 平移指针 delta 后 `LayoutTextEditChrome`；指针 Move/Up 与丢失捕获都纳入 TextMove，不提交、不新增标注。描边线宽由 `max(1.2, size*0.055)` 改为 `max(0.8, size*0.04)`。
 - 验证：输入 asfd 开描边后，悬停左边框外 3 DIP → `SizeAll`；移入文字内部 → `IBeam`；角上 → `SizeNWSE` 优先；从边缘拖动 (+80,−50)，中心 (4633.02,618.24)→(4713.02,568.24)，编辑中且 annotations=0；移动后中心缩放回归仍成立；提交/quick-save/无 ERROR。已看快照：更细的白描边与移动后的输入框。
+
+### 10.20 文字描边再细化（2026-12-19 15:42）
+
+- 用户要求继续细一点：描边线宽从 `max(0.8, size*0.04)` 改为 **`max(0.5, size*0.03)`**。例如 11.46 px 字号：0.8→0.5 px；24 px：0.96→0.72；36.6 px：1.46→1.10；85.3 px：3.41→2.56。实时预览与提交后渲染共用同一渲染器，自动一致。
