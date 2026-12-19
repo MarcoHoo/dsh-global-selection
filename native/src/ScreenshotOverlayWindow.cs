@@ -34,7 +34,10 @@ namespace DshGlobalSelection
             C(0x000000), C(0x808080), C(0x7F0000), C(0xFF0000), C(0xFF8000), C(0xFFFF00), C(0x00C000), C(0x00B0F0), C(0x0060C0), C(0x8000C0),
             C(0xFFFFFF), C(0xC0C0C0), C(0xC09060), C(0xFFC0CB), C(0xFFD966), C(0xFFCC99), C(0xC6E0B4), C(0xB4D6E8), C(0xBDD7EE), C(0xD9C3E6)
         };
-        private static readonly double[] WidthsPx = new double[] { 2.0, 3.5, 6.0, 10.0 };
+        private const int MinWidthPx = 1;
+        private const int MaxWidthPx = 24;
+        private const int WidthStepPx = 1;
+        private const int DefaultWidthPx = 4;
 
         private readonly BitmapSource _snapshot;
         private readonly Native.RECT _bounds;
@@ -79,7 +82,7 @@ namespace DshGlobalSelection
         private ScreenshotTool _lastShapeTool = ScreenshotTool.Rectangle;
         private ScreenshotTool _lastLineTool = ScreenshotTool.Arrow;
         private Color _currentColor = Swatches[3];
-        private int _widthIndex = 1;
+        private int _strokeWidth = DefaultWidthPx;
         private bool _shapeFilled;
         private string _statusMessage = "";
         private bool _statusIsError;
@@ -499,9 +502,9 @@ namespace DshGlobalSelection
             thick.Width = 33; thick.Height = 31;
             thick.Background = BlueBrush;
             thick.Cursor = Cursors.Hand;
-            thick.ToolTip = "笔画粗细：" + WidthsPx[_widthIndex].ToString("0.#") + " px（滚轮或点击切换）";
+            thick.ToolTip = "笔画粗细：" + _strokeWidth + " px（1–" + MaxWidthPx + " px，步进 1 px；滚轮 / 点击 / 1·2 / [·] 调整）";
             Canvas dotCanvas = new Canvas();
-            double dot = 3.0 + _widthIndex * 1.3;
+            double dot = 3.0 + (_strokeWidth - MinWidthPx) * (8.0 / (MaxWidthPx - MinWidthPx));
             Ellipse dotEl = new Ellipse();
             dotEl.Width = dot; dotEl.Height = dot; dotEl.Fill = WhiteBrush;
             Canvas.SetLeft(dotEl, (33 - dot) / 2.0);
@@ -509,6 +512,7 @@ namespace DshGlobalSelection
             dotCanvas.Children.Add(dotEl);
             thick.Child = dotCanvas;
             thick.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; CommitActiveText(); CycleWidth(1); };
+            thick.MouseWheel += delegate(object s, MouseWheelEventArgs e) { e.Handled = true; CommitActiveText(); CycleWidth(e.Delta > 0 ? 1 : -1); };
             row.Children.Add(thick);
 
             if (_tool == ScreenshotTool.Rectangle || _tool == ScreenshotTool.Ellipse)
@@ -604,10 +608,17 @@ namespace DshGlobalSelection
 
         private void CycleWidth(int delta)
         {
-            int n = WidthsPx.Length;
-            _widthIndex = ((_widthIndex + delta) % n + n) % n;
-            Log.Info("screenshot: width " + WidthsPx[_widthIndex].ToString("0.#") + "px");
-            SetStatus("笔画粗细：" + WidthsPx[_widthIndex].ToString("0.#") + " px", false);
+            int next = _strokeWidth + delta * WidthStepPx;
+            if (next > MaxWidthPx) next = MaxWidthPx;
+            if (next < MinWidthPx) next = MinWidthPx;
+            if (next == _strokeWidth)
+            {
+                SetStatus("笔画粗细：" + _strokeWidth + " px（范围 " + MinWidthPx + "–" + MaxWidthPx + " px）", false);
+                return;
+            }
+            _strokeWidth = next;
+            Log.Info("screenshot: width " + _strokeWidth + "px");
+            SetStatus("笔画粗细：" + _strokeWidth + " px", false);
             RebuildToolbar();
         }
 
@@ -1038,7 +1049,7 @@ namespace DshGlobalSelection
         private void BeginAnnotation(int px, int py)
         {
             ScreenshotAnnotation a = new ScreenshotAnnotation();
-            a.Kind = _tool; a.Color = _currentColor; a.WidthPx = WidthsPx[_widthIndex];
+            a.Kind = _tool; a.Color = _currentColor; a.WidthPx = _strokeWidth;
             a.X1 = a.X2 = px; a.Y1 = a.Y2 = py;
             if (_tool == ScreenshotTool.Rectangle || _tool == ScreenshotTool.Ellipse) a.Filled = _shapeFilled;
             a.Points.Add(new Point(px, py));
@@ -1177,7 +1188,7 @@ namespace DshGlobalSelection
                     ScreenshotAnnotation a = new ScreenshotAnnotation();
                     a.Kind = ScreenshotTool.Text; a.Text = text; a.X = _textAtPx.X; a.Y = _textAtPx.Y;
                     a.FontSizePx = TextFontDip * PxPerDip; a.WrapWidthPx = TextWrapDip * PxPerDip;
-                    a.Color = _currentColor; a.WidthPx = WidthsPx[_widthIndex];
+                    a.Color = _currentColor; a.WidthPx = _strokeWidth;
                     _annotations.Add(a); _redo.Clear();
                     Log.Info("screenshot: annotation added kind=" + a.Kind + " total=" + _annotations.Count);
                     if (_annotations.Count > 100) _annotations.RemoveAt(0);
@@ -1336,7 +1347,7 @@ namespace DshGlobalSelection
             CommitActiveText();
             return true;
         }
-        public double CurrentWidthPx { get { return WidthsPx[_widthIndex]; } }
+        public double CurrentWidthPx { get { return _strokeWidth; } }
         public string CurrentColorHex { get { return HexOf(_currentColor); } }
     }
 }

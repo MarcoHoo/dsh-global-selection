@@ -147,7 +147,6 @@ namespace DshGlobalSelection
             if (a.Kind == ScreenshotTool.Marker)
             {
                 c = Color.FromArgb((byte)Math.Round(255.0 * 0.34), c.R, c.G, c.B);
-                width = width * 3.2;
             }
             Pen pen = MakePen(c, width);
             dc.DrawGeometry(null, pen, BuildSmoothedGeometry(a.Points));
