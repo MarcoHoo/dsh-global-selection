@@ -1643,6 +1643,8 @@ namespace DshGlobalSelection
                 Canvas.SetLeft(_textRotateHandle, padL + wrapDip / 2.0 - 10.0);
                 Canvas.SetTop(_textRotateHandle, 1.0);
             }
+            Canvas.SetLeft(_textEditRoot, _textAtPx.X / PxPerDip - padL);
+            Canvas.SetTop(_textEditRoot, _textAtPx.Y / PxPerDip - padT);
             _textEditRoot.RenderTransform = new RotateTransform(_textAngleDeg, padL + wrapDip / 2.0, padT + boxH / 2.0);
             UpdateEditingTextPreview();
         }
@@ -1728,6 +1730,11 @@ namespace DshGlobalSelection
                 {
                     _textBox.FontSize = Math.Max(1.0, newFont / PxPerDip);
                     ApplyTextStyleToEditor(); // auto width + height + live preview
+                    // Scaling is centred on the input box's geometric centre: keep the centre fixed,
+                    // expanding/shrinking equally on both sides instead of anchoring at the top-left.
+                    _textAtPx = new Point(_textGestureCenterX - _textWrapWidthPx / 2.0,
+                        _textGestureCenterY - (_textBox.Height * PxPerDip) / 2.0);
+                    LayoutTextEditChrome();
                 }
                 SetTextSizeComboText();
                 LayoutTextEditChrome();

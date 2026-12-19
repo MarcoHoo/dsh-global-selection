@@ -443,3 +443,8 @@ index.js (DSH Host) ── NDJSON stdio ──► GlobalSelection.exe (C# 5 / WP
 - 用户反馈：空输入框太长；文字工具光标不是 I 字；悬停缩放手柄/关闭手柄没有对应光标；描边没有实时显示且太粗。
 - 实现：空框默认 **40 DIP**，按未换行文本测量宽度 +12 DIP 留白自动增长，到 `_textMaxWrapWidthPx`（默认 240 DIP × DPI，跟字号等比缩放）后换行增高。右上角改为蓝色 X 关闭（取消本次输入），TL/BL/BR 为缩放，顶部圆箭头仍旋转；文字工具下画布 `IBeam`，编辑时悬停 TL/BR→`SizeNWSE`、BL→`SizeNESW`、X/旋转→`Hand`，其余 `IBeam`。描边改为用同一套真实 Geometry renderer 的 `_annotationLayer.Preview` 实时渲染 `MakeTextAnnotation(_textBox)`，TextBox 文字透明但保留 `CaretBrush`；描边宽度由 `max(1.5, size*0.085)` 改为 `max(1.2, size*0.055)`（约细 35%）。
 - 验证：dev 新 harness 全部 PASS：T 后指针移到画布 → IBeam；空框宽 60 px（40 DIP×1.5）；悬停 TL/BL/BR/X/rotate 分别 SizeNWSE/SizeNESW/SizeNWSE/Hand/Hand；点 X 关闭空框且 annotations=0；输入 Hello 文字 → 宽 60→133.3；开描边后实时快照可见白色细描边；1.5× 缩放 font 24→35.8、max wrap 360→537.7；旋转 89.2°；提交后 1 标注、样式/角度保留；长文本宽停在 max 537.7 且高增至 170.7；再次点 X 取消只保留第一条；quick-save 600×400；无 ERROR。
+
+### 10.17 文字缩放中心改为输入框几何中心（2026-12-19 15:23）
+
+- 用户要求：缩放文字时以输入框的几何中心为中心。此前 `UpdateTextScale` 保留 `_textAtPx` 左上角固定；现在缩放开始记录几何中心（同旋转中心），每次更新字号/最大换行宽并让自动宽度/高度重算后，反推 `_textAtPx = 中心 − 新宽/2、中心 − 新高/2`；`LayoutTextEditChrome` 每次按 `_textAtPx` 设置 root 的 Canvas.Left/Top，因此左右上下对称伸缩，旋转中心也保持一致。
+- 验证（dev）：「Hello 文字」粗斜体，缩放前中心 (4668.4, 624.9)、136.8×49.8；1.5× 后中心仍 (4668.4, 624.9)、195.22×66.91、字号 24→35.8；左边界 4600→4570.79、上边界 600→591.44（两侧/上下对称）；旋转 45.17° 后中心不变；提交、quick-save、无 ERROR。
