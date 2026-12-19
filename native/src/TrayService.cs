@@ -17,6 +17,7 @@ namespace DshGlobalSelection
         private readonly Func<bool> _isPaused;
         private readonly Action _togglePause;
         private readonly Func<bool> _openDsh;
+        private readonly Action _startScreenshot;
         private readonly Icon _icon;
         private readonly bool _ownsIcon;
         private readonly ContextMenuStrip _nativeMenu;
@@ -24,13 +25,14 @@ namespace DshGlobalSelection
         private bool _disposed;
 
         public TrayService(Func<Palette> getPalette, Func<HelperConfig> getConfig, Func<bool> isPaused,
-            Action togglePause, Func<bool> openDsh, string iconPath)
+            Action togglePause, Func<bool> openDsh, string iconPath, Action startScreenshot)
         {
             _getPalette = getPalette;
             _getConfig = getConfig;
             _isPaused = isPaused;
             _togglePause = togglePause;
             _openDsh = openDsh;
+            _startScreenshot = startScreenshot;
 
             _notify = new NotifyIcon();
             _nativeMenu = BuildNativeMenu();
@@ -72,6 +74,15 @@ namespace DshGlobalSelection
                     header.Enabled = false;
                     menu.Items.Add(header);
                     menu.Items.Add(new ToolStripSeparator());
+
+                    ToolStripMenuItem shot = new ToolStripMenuItem(cfg.ScreenshotEnabled ? "截图" : "截图 · 已关闭");
+                    shot.Enabled = cfg.ScreenshotEnabled;
+                    if (cfg.ScreenshotEnabled && !string.IsNullOrEmpty(cfg.ScreenshotHotkey)) shot.ShortcutKeyDisplayString = cfg.ScreenshotHotkey;
+                    shot.Click += delegate
+                    {
+                        try { if (_startScreenshot != null) _startScreenshot(); } catch (Exception ex) { Log.Exception("tray screenshot", ex); }
+                    };
+                    menu.Items.Add(shot);
 
                     ToolStripMenuItem pause = new ToolStripMenuItem(paused ? "继续划词" : "暂停划词");
                     pause.Click += delegate
@@ -182,7 +193,8 @@ namespace DshGlobalSelection
                 }
                 HelperConfig cfg = _getConfig();
                 TrayMenuWindow m = new TrayMenuWindow(_getPalette(), cfg.Enabled, _isPaused(), cfg.Hotkey,
-                    delegate { _togglePause(); }, delegate { _openDsh(); });
+                    delegate { _togglePause(); }, delegate { _openDsh(); },
+                    cfg.ScreenshotEnabled, cfg.ScreenshotHotkey, delegate { if (_startScreenshot != null) _startScreenshot(); });
                 m.Closed += delegate
                 {
                     if (ReferenceEquals(_menu, m)) _menu = null;

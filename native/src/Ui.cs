@@ -51,6 +51,8 @@ namespace DshGlobalSelection
         public const string IconSpinner = "M8 1.5 A6.5 6.5 0 0 1 14.5 8";
         public const string IconTranslate = "M2.4 3.2 H8.2 M5.3 1.8 V3.2 M7.4 3.2 C7.05 6.0 5.3 8.15 2.2 9.5 M3.8 5.2 C4.35 7.0 5.8 8.5 8.2 9.5 M8.9 14 L11.25 8.2 H12.1 L14.45 14 M9.7 12.05 H13.65";
         public const string IconHistory = "M8 2.2 A5.8 5.8 0 1 1 2.2 8.05 M8 4.6 V8.2 L10.65 9.75";
+        public const string IconSave =
+            "M8 2.1 V10.0 M4.65 6.85 L8 10.2 L11.35 6.85 M2.9 13.4 H13.1";
         public const string IconTrash = "M3.2 4.5 H12.8 M6 4.5 V3.2 C6 2.72 6.32 2.4 6.8 2.4 H9.2 C9.68 2.4 10 2.72 10 3.2 V4.5 M4.45 4.5 L5.15 13.05 C5.22 13.68 5.74 14.2 6.37 14.2 H9.63 C10.26 14.2 10.78 13.68 10.85 13.05 L11.55 4.5 M6.7 7.15 V11.45 M9.3 7.15 V11.45";
 
         public static TextBlock Text(string text, double size, FontWeight weight, Brush fg)

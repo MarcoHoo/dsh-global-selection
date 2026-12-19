@@ -33,6 +33,7 @@ namespace DshGlobalSelection
         private bool _paused;
         private bool _disposed;
         private bool _capturing;
+        private bool _screenshotActive;
         private int _captureGen;
         private bool _hotkeyInitialized;
 
@@ -61,6 +62,7 @@ namespace DshGlobalSelection
 
         public HelperConfig Config { get { return _cfg; } }
         public bool IsPaused { get { return _paused; } }
+        public bool ScreenshotActive { get { return _screenshotActive; } }
         public Palette CurrentPalette { get { return _palette; } }
         public ToolbarWindow Toolbar { get { return _toolbar; } }
         public CardWindow Card { get { return _card; } }
@@ -178,7 +180,7 @@ namespace DshGlobalSelection
         // ------------------------------------------------------------------
         private IntPtr MouseHookProc(int nCode, IntPtr wParam, IntPtr lParam)
         {
-            if (nCode >= 0)
+            if (nCode >= 0 && !_screenshotActive)
             {
                 try
                 {
@@ -204,7 +206,7 @@ namespace DshGlobalSelection
 
         private void OnMouseMessage(int msg, Native.POINT pt, uint time)
         {
-            if (_disposed) return;
+            if (_disposed || _screenshotActive) return;
             switch (msg)
             {
                 case Native.WM_LBUTTONDOWN:
@@ -365,11 +367,37 @@ namespace DshGlobalSelection
         }
 
         // ------------------------------------------------------------------
+        // screenshot session isolation
+        // ------------------------------------------------------------------
+        /// <summary>Pause selection gestures while the screenshot overlay owns the desktop.</summary>
+        public void BeginScreenshotSession()
+        {
+            _screenshotActive = true;
+            CancelPendingCapture();
+            HideToolbar();
+            _down = false;
+            _downOwn = false;
+            _dragging = false;
+            _clickCount = 0;
+            Log.Info("screenshot session: selection hook suspended");
+        }
+
+        public void EndScreenshotSession()
+        {
+            _screenshotActive = false;
+            _down = false;
+            _downOwn = false;
+            _dragging = false;
+            _clickCount = 0;
+            Log.Info("screenshot session: selection hook resumed");
+        }
+
+        // ------------------------------------------------------------------
         // trigger entry points
         // ------------------------------------------------------------------
         private void OnHotkey()
         {
-            if (_disposed || !EffectiveEnabled) return;
+            if (_disposed || !EffectiveEnabled || _screenshotActive) return;
             try
             {
                 IntPtr fg = Native.GetForegroundWindow();
@@ -390,7 +418,7 @@ namespace DshGlobalSelection
         {
             try
             {
-                if (_disposed || !EffectiveEnabled) return;
+                if (_disposed || !EffectiveEnabled || _screenshotActive) return;
                 if (trigger == CaptureTrigger.Drag || trigger == CaptureTrigger.Click)
                 {
                     if (!_cfg.AutoCapture) { _lastCaptureSkip = "autoCapture disabled"; return; }

@@ -194,6 +194,10 @@ namespace DshGlobalSelection
         public bool ShowSource = true;
         public bool SkipDSH = true;
         public string TargetLanguage = "auto";
+        public bool ScreenshotEnabled = true;
+        public string ScreenshotHotkey = "Alt+A";
+        public bool ScreenshotAutoCopy = true;
+        public string ScreenshotQuickSaveDir = "";
 
         public HelperConfig Clone()
         {
@@ -205,6 +209,10 @@ namespace DshGlobalSelection
             c.ShowSource = ShowSource;
             c.SkipDSH = SkipDSH;
             c.TargetLanguage = TargetLanguage;
+            c.ScreenshotEnabled = ScreenshotEnabled;
+            c.ScreenshotHotkey = ScreenshotHotkey;
+            c.ScreenshotAutoCopy = ScreenshotAutoCopy;
+            c.ScreenshotQuickSaveDir = ScreenshotQuickSaveDir;
             return c;
         }
 
@@ -217,8 +225,14 @@ namespace DshGlobalSelection
             b = Json.Bool(cfg, "autoCapture"); if (b.HasValue) target.AutoCapture = b.Value;
             b = Json.Bool(cfg, "showSource"); if (b.HasValue) target.ShowSource = b.Value;
             b = Json.Bool(cfg, "skipDSH"); if (b.HasValue) target.SkipDSH = b.Value;
+            b = Json.Bool(cfg, "screenshotEnabled"); if (b.HasValue) target.ScreenshotEnabled = b.Value;
+            b = Json.Bool(cfg, "screenshotAutoCopy"); if (b.HasValue) target.ScreenshotAutoCopy = b.Value;
             string s = Json.Str(cfg, "hotkey");
             if (s != null) target.Hotkey = s.Trim();
+            s = Json.Str(cfg, "screenshotHotkey");
+            if (s != null) target.ScreenshotHotkey = s.Trim();
+            s = Json.Str(cfg, "screenshotQuickSaveDir");
+            if (s != null) target.ScreenshotQuickSaveDir = s.Trim();
             s = Json.Str(cfg, "appearance");
             if (s != null)
             {
@@ -233,7 +247,9 @@ namespace DshGlobalSelection
         public string Describe()
         {
             return "enabled=" + Enabled + " autoCapture=" + AutoCapture + " hotkey='" + Hotkey + "' appearance=" + Appearance
-                + " showSource=" + ShowSource + " skipDSH=" + SkipDSH + " targetLanguage=" + TargetLanguage;
+                + " showSource=" + ShowSource + " skipDSH=" + SkipDSH + " targetLanguage=" + TargetLanguage
+                + " screenshotEnabled=" + ScreenshotEnabled + " screenshotHotkey='" + ScreenshotHotkey + "' screenshotAutoCopy=" + ScreenshotAutoCopy
+                + " screenshotQuickSaveDir='" + ScreenshotQuickSaveDir + "'";
         }
     }
 

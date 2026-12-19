@@ -131,7 +131,7 @@ namespace DshGlobalSelection
                 // ---- tray menu ----
                 try
                 {
-                    TrayMenuWindow tm = new TrayMenuWindow(p, true, false, "Alt+Shift+T", null, null);
+                    TrayMenuWindow tm = new TrayMenuWindow(p, true, false, "Alt+Shift+T", null, null, true, "Alt+A", null);
                     FrameworkElement content = tm.Content as FrameworkElement;
                     if (content != null)
                     {

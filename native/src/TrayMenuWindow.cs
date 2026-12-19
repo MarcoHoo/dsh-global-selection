@@ -19,17 +19,20 @@ namespace DshGlobalSelection
         private readonly Palette _palette;
         private readonly Action _togglePause;
         private readonly Action _openDsh;
+        private readonly Action _startScreenshot;
         private IntPtr _hwnd;
         private bool _closing;
         private int _shownTicks;
 
         public IntPtr Hwnd { get { return _hwnd; } }
 
-        public TrayMenuWindow(Palette palette, bool enabled, bool paused, string hotkey, Action togglePause, Action openDsh)
+        public TrayMenuWindow(Palette palette, bool enabled, bool paused, string hotkey, Action togglePause, Action openDsh,
+            bool screenshotEnabled, string screenshotHotkey, Action startScreenshot)
         {
             _palette = palette;
             _togglePause = togglePause;
             _openDsh = openDsh;
+            _startScreenshot = startScreenshot;
 
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
@@ -95,6 +98,15 @@ namespace DshGlobalSelection
             sep.Background = palette.MenuSeparator;
             sep.Margin = new Thickness(6, 2, 6, 4);
             stack.Children.Add(sep);
+
+            // ---- screenshot row ----
+            Border shotRow = BuildRow(
+                "M2.5 5.4 V2.9 H5.0 M11.0 2.9 H13.5 V5.4 M13.5 10.6 V13.1 H11.0 M5.0 13.1 H2.5 V10.6",
+                false, screenshotEnabled ? "截图" : "截图 · 已关闭", false, palette,
+                screenshotEnabled ? (Action)delegate { CloseMenuThen(_startScreenshot); } : delegate { Close(); });
+            if (!screenshotEnabled) shotRow.Opacity = 0.45;
+            if (!string.IsNullOrEmpty(screenshotHotkey)) shotRow.ToolTip = screenshotHotkey;
+            stack.Children.Add(shotRow);
 
             // ---- pause / resume row ----
             bool willPause = !paused;

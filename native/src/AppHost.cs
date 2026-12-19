@@ -19,6 +19,7 @@ namespace DshGlobalSelection
         private readonly bool _devMode;
 
         private SelectionController _controller;
+        private ScreenshotController _screenshot;
         private TrayService _tray;
         private Application _app;
         private bool _started;
@@ -38,6 +39,7 @@ namespace DshGlobalSelection
 
         public HelperConfig Config { get { return _cfg; } }
         public SelectionController Controller { get { return _controller; } }
+        public ScreenshotController Screenshot { get { return _screenshot; } }
         public HostBridge Bridge { get { return _bridge; } }
         public bool DevMode { get { return _devMode; } }
         public string LogPath { get { return Log.PathName; } }
@@ -64,13 +66,18 @@ namespace DshGlobalSelection
 
                 Palette palette = Theme.Resolve(_cfg.Appearance);
                 _controller = new SelectionController(_bridge, _cfg, palette);
+                _screenshot = new ScreenshotController(_bridge, _cfg, _controller, delegate(string title, string text)
+                {
+                    if (_tray != null) _tray.ShowBalloon(title, text);
+                });
                 _tray = new TrayService(
                     delegate { return _controller.CurrentPalette; },
                     delegate { return _cfg; },
                     delegate { return _controller.IsPaused; },
                     delegate { _controller.TogglePauseLocal(); _tray.Refresh(); },
                     OpenDsh,
-                    _iconPath);
+                    _iconPath,
+                    delegate { if (_screenshot != null) _screenshot.StartFromTray(); });
                 _controller.OutsideMouseDown = delegate { if (_tray != null) _tray.CloseMenu(); };
                 _controller.TrayMenuOpenProvider = delegate { return _tray != null && _tray.MenuHwnd != IntPtr.Zero; };
                 _controller.TrayMenuHwndProvider = delegate { return _tray != null ? _tray.MenuHwnd : IntPtr.Zero; };
@@ -198,6 +205,7 @@ namespace DshGlobalSelection
             if (_disposed) return;
             _disposed = true;
             UnhookSystemTheme();
+            try { if (_screenshot != null) _screenshot.Dispose(); } catch (Exception ex) { Log.Exception("dispose screenshot", ex); }
             try { if (_controller != null) _controller.Dispose(); } catch (Exception ex) { Log.Exception("dispose controller", ex); }
             try { _bridge.Dispose(); } catch { }
             try { if (_tray != null) _tray.Dispose(); } catch (Exception ex) { Log.Exception("dispose tray", ex); }
@@ -292,6 +300,7 @@ namespace DshGlobalSelection
             HelperConfig.ApplyFrom(_cfg, cfgObj);
             Log.Info("config applied: " + _cfg.Describe());
             if (_controller != null) _controller.ApplyConfig(before);
+            if (_screenshot != null) _screenshot.ApplyConfig(before);
             if (_tray != null) _tray.Refresh();
         }
 
@@ -315,8 +324,27 @@ namespace DshGlobalSelection
                 case "dev-click":
                     {
                         string target = Json.Str(msg, "target") ?? "";
-                        string result = _controller.DevClick(target);
+                        string result = target.StartsWith("screenshot-", StringComparison.Ordinal)
+                            ? (_screenshot != null ? _screenshot.DevClick(target) : "no-controller")
+                            : _controller.DevClick(target);
                         Log.Info("dev-click target=" + Safe(target) + " result=" + Safe(result));
+                        SendDevState();
+                        break;
+                    }
+                case "dev-screenshot-start":
+                    {
+                        bool ok = _screenshot != null && _screenshot.DevStart();
+                        Log.Info("dev-screenshot-start ok=" + ok);
+                        SendDevState();
+                        break;
+                    }
+                case "dev-screenshot-pointer":
+                    {
+                        string kind = Json.Str(msg, "kind") ?? "";
+                        int sx = Json.Int(msg, "x") ?? 0;
+                        int sy = Json.Int(msg, "y") ?? 0;
+                        string result = _screenshot != null ? _screenshot.DevPointer(kind, sx, sy) : "no-controller";
+                        Log.Info("dev-screenshot-pointer kind=" + Safe(kind) + " x=" + sx + " y=" + sy + " result=" + Safe(result));
                         SendDevState();
                         break;
                     }
@@ -413,6 +441,15 @@ namespace DshGlobalSelection
                         List<string> files = new List<string>();
                         try { files = PreviewRenderer.SnapshotLive(_controller, dir, target, name); }
                         catch (Exception ex) { Log.Exception("dev snapshot", ex); }
+                        if ((target == "screenshot" || target == "both") && _screenshot != null && !string.IsNullOrEmpty(dir))
+                        {
+                            try
+                            {
+                                string sf = _screenshot.DevSnapshot(dir, name);
+                                if (!string.IsNullOrEmpty(sf)) files.Add(sf);
+                            }
+                            catch (Exception ex) { Log.Exception("dev snapshot screenshot", ex); }
+                        }
                         if ((target == "tray" || target == "both") && _tray != null && !string.IsNullOrEmpty(dir))
                         {
                             try
@@ -448,6 +485,10 @@ namespace DshGlobalSelection
             try
             {
                 Dictionary<string, object> d = _controller.DevState();
+                if (_screenshot != null)
+                {
+                    try { d["screenshot"] = _screenshot.DevState(); } catch (Exception ex) { Log.Exception("screenshot dev state", ex); }
+                }
                 _bridge.SendDevState(d);
             }
             catch (Exception ex) { Log.Exception("dev state", ex); }

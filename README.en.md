@@ -1,6 +1,6 @@
 # Global selection popup · dsh-global-selection
 
-A Windows global selection plugin for DeepSeek Harness: select text in **any app** and a small toolbar appears beside the cursor with **翻译 (Translate)**, **复制 (Copy)** and **历史 (History)**. Translate calls the model already configured in DSH with a built-in translation prompt and streams the answer into a copyable card; Copy writes the selection to the system clipboard; History opens the most recent translation directly. It replaces the global select-text popup of Tencent ima — keep DSH running and no separate utility is needed.
+A Windows global selection plugin for DeepSeek Harness: select text in **any app** and a small toolbar appears beside the cursor with **翻译 (Translate)**, **复制 (Copy)** and **历史 (History)**. Translate calls the model already configured in DSH with a built-in translation prompt and streams the answer into a copyable card; Copy writes the selection to the system clipboard; History opens the most recent translation directly. It replaces the global select-text popup of Tencent ima — keep DSH running and no separate utility is needed. The plugin is also gaining **local screenshots** (currently M1): press `Alt+A`, drag a region, then copy it or save it as PNG.
 
 [中文 README](README.md)
 
@@ -41,7 +41,8 @@ The **翻译历史** list on the left mirrors DSH's session sidebar: each title 
 - **Copy**: puts exactly the highlighted selection on the clipboard, changes the button to **已复制 (Copied)** briefly, then hides the toolbar. Clipboard failures show **复制失败**.
 - **Manual capture**: press `Alt+Shift+T` after selecting text to show the toolbar when automatic detection is unavailable (the hotkey is configurable or can be cleared).
 - **Appearance**: dark, light, or follow the Windows app theme. Card, toolbar and menu surfaces are achromatic (black/white/grey); accent colours remain on icons, the badge, target dropdown, primary buttons, selected history row, highlights and error/copy feedback.
-- **Tray icon**: the Windows context menu of **DSH 全局划词** offers pause/resume and opening DSH; double-clicking the icon also brings DSH back. The helper starts with DSH and exits with it.
+- **Screenshot (M1)**: press `Alt+A` (configurable/clearable; the tray menu also has **截图…**) to show a frozen full-desktop overlay. Drag a region with a live pixel W × H readout; on release, Enter / **复制并完成** copies to the clipboard and closes, `Ctrl+S` saves PNG via a dialog, `Ctrl+Shift+S` quick-saves to the selected folder, and `Esc`/right-click cancels. Screenshots have their own **Enable screenshots** switch and are independent of the selection switch. See **Screenshot (M1)** below.
+- **Tray icon**: the Windows context menu of **DSH 全局划词** offers **截图…**, pause/resume and opening DSH; double-clicking the icon also brings DSH back. The helper starts with DSH and exits with it.
 - **Settings in DSH**: open **Plugins → 全局划词**. Changes apply live and persist without restarting DSH.
 
 ## Installation and startup
@@ -59,6 +60,19 @@ To reinstall or use another profile, repeat the same steps. Disabling or uninsta
 5. Click **历史** to open the translation window directly on the most recent translation (no new request). If no history exists yet, the window shows the **暂无翻译历史** hint.
 6. Press `Esc`, click outside, or click `×` to close. Closing or starting another translation cancels the in-flight request.
 7. Click any title in **翻译历史** to review that translation; complete a new translation to see it appear at the top, selected. Scroll inside the sidebar when there are more entries than fit. Hover a title and click the trash icon on its right to delete that entry only (if it is the selected entry, the next newest one is shown; deleting the last entry shows the empty-history hint).
+
+## Screenshot (M1)
+
+1. Press `Alt+A`, or choose **截图…** in the tray menu. The desktop freezes and dims while a hint at the top says **拖动鼠标框选截图区域**; moving the pointer shows its physical X/Y coordinates in a small chip.
+2. Hold the left mouse button and drag a rectangle; the chip shows the live `width × height` in pixels. On release the selection becomes bright again and a toolbar appears: **复制并完成**, **保存**, **快速保存**, **取消**. Dragging again outside the toolbar replaces the selection.
+3. Output:
+   - `Enter` / `Ctrl+C` / **复制并完成** copies the cropped PNG image to the clipboard and closes (Bitmap and PNG formats are provided);
+   - `Ctrl+S` / **保存** opens a Save As dialog for PNG, starting in `Pictures\dsh-global-selection` (or the configured quick-save folder);
+   - `Ctrl+Shift+S` / **快速保存** writes `DSH_Screenshot_yyyy-MM-dd_HH-mm-ss.png` into the quick-save folder (collisions get a numeric suffix);
+   - `Esc` / right-click / **取消** closes without touching the clipboard or writing a file.
+4. **Copy to clipboard on completion** is on by default: saving a PNG also copies it. Turn it off to leave the clipboard alone when saving; explicit `Enter` / **复制并完成** still copies.
+5. Screenshots are independent of **Enable selection actions**: turning selection off leaves `Alt+A` working. Use the **Screenshot** group in settings to toggle screenshots, change the hotkey, auto-copy, or the quick-save folder. Selection hooks are suspended during a screenshot and resume afterwards.
+6. Everything is local. M1 does not yet include annotations, pinning or screenshot OCR/translation; those arrive in M2/M3 by plan.
 
 DSH windows are **skipped by default** because DSH already provides its own selection menu (and the installed `dsh-select-quote` bundle adds more actions there). Turn off **Skip DSH windows** in settings to use this popup inside DSH as well.
 
@@ -84,6 +98,10 @@ Open **Plugins → 全局划词 → details** in DSH. Settings are written to th
 | Target language | Auto (Chinese→English, others→Chinese) or a fixed language. This is the initial target when no language has been picked in the card yet; a choice made in the card's dropdown is remembered for the rest of the DSH session, and after a restart the configured default applies again. |
 | Show source text in results | Keeps the selected text above the translation for comparison. Long source and result areas scroll; the source height can also be adjusted by placing the pointer near the bottom edge of the source frame and dragging (double-click near that edge to reset). |
 | Popup appearance | Dark / Light / System. |
+| Screenshot → Enable screenshots | Independent of **Enable selection actions**. Controls `Alt+A`, the tray **截图…** entry and screenshots in general; off disables screenshots. |
+| Screenshot → Screenshot hotkey | Default `Alt+A`; empty disables the global hotkey (the tray entry still works). Invalid syntax is rejected; a chord taken by another program is reported in the log. |
+| Screenshot → Copy to clipboard on completion | On by default. Saving with `Ctrl+S` / `Ctrl+Shift+S` or confirming with Enter also copies the PNG; off leaves the clipboard to explicit copy only. |
+| Screenshot → Quick-save folder | Folder used by `Ctrl+Shift+S`; empty means `Pictures\dsh-global-selection`; absolute paths are supported. |
 | Advanced → Custom translation prompt | Empty uses the built-in prompt. `{target}` is replaced by the target language name; if omitted, a target-language line is appended. Leave the field or press Ctrl+Enter to save. |
 | Advanced → Model provider / Model ID | Optional override for the translation model. Empty follows the DSH default model. |
 

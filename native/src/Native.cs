@@ -59,6 +59,10 @@ namespace DshGlobalSelection
         public const int SM_CYDRAG = 0x45;
         public const int SM_CXDOUBLECLK = 0x24;
         public const int SM_CYDOUBLECLK = 0x25;
+        public const int SM_XVIRTUALSCREEN = 76;
+        public const int SM_YVIRTUALSCREEN = 77;
+        public const int SM_CXVIRTUALSCREEN = 78;
+        public const int SM_CYVIRTUALSCREEN = 79;
 
         // ---- structs ----
         [StructLayout(LayoutKind.Sequential)]
@@ -383,6 +387,23 @@ namespace DshGlobalSelection
                 return result.ToInt32();
             }
             catch { return int.MinValue; }
+        }
+
+        /// <summary>The bounding rectangle of all monitors in physical desktop pixels.</summary>
+        public static RECT GetVirtualScreenRect()
+        {
+            RECT r = new RECT();
+            r.Left = GetSystemMetrics(SM_XVIRTUALSCREEN);
+            r.Top = GetSystemMetrics(SM_YVIRTUALSCREEN);
+            r.Right = r.Left + Math.Max(1, GetSystemMetrics(SM_CXVIRTUALSCREEN));
+            r.Bottom = r.Top + Math.Max(1, GetSystemMetrics(SM_CYVIRTUALSCREEN));
+            if (r.Width <= 0 || r.Height <= 0)
+            {
+                r.Left = 0; r.Top = 0;
+                r.Right = Math.Max(1, GetSystemMetrics(0));
+                r.Bottom = Math.Max(1, GetSystemMetrics(1));
+            }
+            return r;
         }
 
         public static RECT GetWindowRectSafe(IntPtr hwnd)

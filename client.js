@@ -23,6 +23,10 @@ window.__ModuleLoader__.load({
       appearance: 'dark',
       showSource: true,
       skipDSH: true,
+      screenshotEnabled: true,
+      screenshotHotkey: 'Alt+A',
+      screenshotAutoCopy: true,
+      screenshotQuickSaveDir: '',
       provider: '',
       model: '',
       reasoningEffort: '',
@@ -38,6 +42,7 @@ window.__ModuleLoader__.load({
       heroOn: '已开启',
       heroOff: '已关闭',
       groupGeneral: '常规',
+      groupScreenshot: '截图',
       groupTranslation: '翻译',
       advancedTitle: '高级设置',
       advancedDesc: '自定义翻译提示词、覆盖翻译模型',
@@ -84,6 +89,16 @@ window.__ModuleLoader__.load({
       saveFailed: '保存失败，请稍后重试。',
       readOnly: '当前配置为只读，无法在此修改。',
       footer: '更改会自动保存并立即生效，无需重启。翻译请求直接调用 DSH 模型，不会写入会话记录。运行日志位于 %LOCALAPPDATA%\\dsh-global-selection。',
+      screenshotEnabledLabel: '启用截图功能',
+      screenshotEnabledHint: '独立于划词功能：关闭划词不会影响截图。这里控制截图快捷键与托盘入口。',
+      screenshotHotkeyLabel: '截图快捷键',
+      screenshotHotkeyHint: '按此快捷键进入区域截图；留空可关闭快捷键（仍可从托盘菜单选择「截图…」）。示例：Alt+A。移出输入框或按 Enter 保存。',
+      screenshotHotkeyPlaceholder: 'Alt+A',
+      screenshotAutoCopyLabel: '完成时自动复制到剪贴板',
+      screenshotAutoCopyHint: '保存（Ctrl+S / Ctrl+Shift+S）或按 Enter 完成截图时，同时把 PNG 复制到剪贴板。',
+      screenshotQuickSaveDirLabel: '快速保存目录',
+      screenshotQuickSaveDirHint: 'Ctrl+Shift+S 会把 PNG 保存到这里。留空使用「图片\\dsh-global-selection」；也可以填写绝对路径。',
+      screenshotQuickSaveDirPlaceholder: '留空 = 图片\\dsh-global-selection',
     }
 
     const EN = {
@@ -92,6 +107,7 @@ window.__ModuleLoader__.load({
       heroOn: 'On',
       heroOff: 'Off',
       groupGeneral: 'General',
+      groupScreenshot: 'Screenshot',
       groupTranslation: 'Translation',
       advancedTitle: 'Advanced settings',
       advancedDesc: 'Custom translation prompt and model override',
@@ -138,6 +154,16 @@ window.__ModuleLoader__.load({
       saveFailed: 'Could not save. Please try again.',
       readOnly: 'Configuration is read-only here.',
       footer: 'Changes save automatically and apply immediately without a restart. Translation calls the DSH model directly and is not written into conversation history. Logs live in %LOCALAPPDATA%\\dsh-global-selection.',
+      screenshotEnabledLabel: 'Enable screenshots',
+      screenshotEnabledHint: 'Independent of selection actions: turning selection off does not disable screenshots. Controls the screenshot hotkey and tray entry.',
+      screenshotHotkeyLabel: 'Screenshot hotkey',
+      screenshotHotkeyHint: 'Press this chord to start a region screenshot. Leave empty to disable the global hotkey (the tray menu still works). Example: Alt+A. Leave the field or press Enter to save.',
+      screenshotHotkeyPlaceholder: 'Alt+A',
+      screenshotAutoCopyLabel: 'Copy to clipboard on completion',
+      screenshotAutoCopyHint: 'Also copies the PNG when you save (Ctrl+S / Ctrl+Shift+S) or complete with Enter.',
+      screenshotQuickSaveDirLabel: 'Quick-save folder',
+      screenshotQuickSaveDirHint: 'Ctrl+Shift+S saves PNG files here. Leave empty for Pictures\\dsh-global-selection; absolute paths are supported.',
+      screenshotQuickSaveDirPlaceholder: 'Empty = Pictures\\dsh-global-selection',
     }
 
     const CSS = `
@@ -496,6 +522,10 @@ window.__ModuleLoader__.load({
         appearance: APPEARANCE_VALUES.includes(input.appearance) ? input.appearance : DEFAULTS.appearance,
         showSource: typeof input.showSource === 'boolean' ? input.showSource : DEFAULTS.showSource,
         skipDSH: typeof input.skipDSH === 'boolean' ? input.skipDSH : DEFAULTS.skipDSH,
+        screenshotEnabled: typeof input.screenshotEnabled === 'boolean' ? input.screenshotEnabled : DEFAULTS.screenshotEnabled,
+        screenshotHotkey: typeof input.screenshotHotkey === 'string' ? input.screenshotHotkey : DEFAULTS.screenshotHotkey,
+        screenshotAutoCopy: typeof input.screenshotAutoCopy === 'boolean' ? input.screenshotAutoCopy : DEFAULTS.screenshotAutoCopy,
+        screenshotQuickSaveDir: typeof input.screenshotQuickSaveDir === 'string' ? input.screenshotQuickSaveDir : DEFAULTS.screenshotQuickSaveDir,
         provider: typeof input.provider === 'string' ? input.provider : '',
         model: typeof input.model === 'string' ? input.model : '',
         reasoningEffort: typeof input.reasoningEffort === 'string' ? input.reasoningEffort : '',
@@ -826,6 +856,37 @@ window.__ModuleLoader__.load({
             h(Switch, {
               label: t('skipDSHLabel'), hint: t('skipDSHHint'), checked: value.skipDSH, disabled,
               onChange: (next) => { void setField('skipDSH', next) },
+            }))),
+
+        h('section', { className: 'dgs-group', 'aria-labelledby': 'dgs-screenshot-title' },
+          h('h3', { id: 'dgs-screenshot-title', className: 'dgs-groupTitle' }, t('groupScreenshot')),
+          h('div', { className: 'dgs-card' },
+            h(Switch, {
+              label: t('screenshotEnabledLabel'), hint: t('screenshotEnabledHint'), checked: value.screenshotEnabled, disabled,
+              onChange: (next) => { void setField('screenshotEnabled', next) },
+            }),
+            h(DraftRow, {
+              label: t('screenshotHotkeyLabel'), hint: t('screenshotHotkeyHint'), value: value.screenshotHotkey,
+              placeholder: t('screenshotHotkeyPlaceholder'), disabled,
+              maxLength: 80, inputClass: 'is-short', ariaLabel: t('screenshotHotkeyLabel'),
+              onCommit: (draft) => {
+                const next = draft.trim()
+                if (hotkeySyntaxProblem(next) !== null) {
+                  setError(t('hotkeyInvalid'))
+                  return Promise.resolve(false)
+                }
+                return setField('screenshotHotkey', next)
+              },
+            }),
+            h(Switch, {
+              label: t('screenshotAutoCopyLabel'), hint: t('screenshotAutoCopyHint'), checked: value.screenshotAutoCopy, disabled,
+              onChange: (next) => { void setField('screenshotAutoCopy', next) },
+            }),
+            h(DraftRow, {
+              label: t('screenshotQuickSaveDirLabel'), hint: t('screenshotQuickSaveDirHint'), value: value.screenshotQuickSaveDir,
+              placeholder: t('screenshotQuickSaveDirPlaceholder'), disabled, maxLength: 500,
+              ariaLabel: t('screenshotQuickSaveDirLabel'),
+              onCommit: (draft) => setField('screenshotQuickSaveDir', draft.trim()),
             }))),
 
         h('section', { className: 'dgs-group', 'aria-labelledby': 'dgs-translation-title' },

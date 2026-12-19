@@ -1,0 +1,489 @@
+// ScreenshotController.cs - M1 screenshot session lifecycle: Alt+A/tray entry,
+// frozen-frame overlay, clipboard capture, PNG save/quick-save and hotkey config.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Windows;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Microsoft.Win32;
+
+namespace DshGlobalSelection
+{
+    internal sealed class ScreenshotController : IDisposable
+    {
+        private readonly HostBridge _host;
+        private readonly HelperConfig _cfg;
+        private readonly SelectionController _selection;
+        private readonly Action<string, string> _notify;
+        private readonly Dispatcher _dispatcher;
+        private readonly HotkeyManager _hotkey;
+        private readonly DispatcherTimer _trayTimer;
+
+        private bool _hotkeyInitialized;
+        private bool _disposed;
+        private bool _busy;
+        private ScreenCaptureSnapshot _snapshot;
+        private ScreenshotOverlayWindow _overlay;
+        private IntPtr _previousForeground = IntPtr.Zero;
+
+        private int _sessionCount = 0;
+        private string _lastTrigger = "";
+        private string _lastAction = "none";
+        private string _lastError = "";
+        private string _lastSavedPath = "";
+        private int _lastSavedW = 0;
+        private int _lastSavedH = 0;
+        private long _lastSavedBytes = 0;
+        private bool _lastAutoCopied = false;
+
+        public ScreenshotController(HostBridge host, HelperConfig cfg, SelectionController selection, Action<string, string> notify)
+        {
+            _host = host;
+            _cfg = cfg;
+            _selection = selection;
+            _notify = notify;
+            _dispatcher = Dispatcher.CurrentDispatcher;
+            _hotkey = new HotkeyManager();
+            _hotkey.Pressed += delegate { OnHotkey(); };
+            _trayTimer = new DispatcherTimer();
+            _trayTimer.Tick += delegate { _trayTimer.Stop(); StartSession("tray"); };
+        }
+
+        public bool IsActive { get { return _overlay != null; } }
+        public bool IsHotkeyRegistered { get { return _hotkey != null && _hotkey.IsRegistered; } }
+        public string HotkeyError { get { return _hotkey != null ? _hotkey.LastError : ""; } }
+        public Window OverlayWindow { get { return _overlay; } }
+
+        // ------------------------------------------------------------------
+        // config / hotkey
+        // ------------------------------------------------------------------
+        public void ApplyConfig(HelperConfig previous)
+        {
+            try
+            {
+                if (_disposed) return;
+                bool changed = !_hotkeyInitialized || previous == null
+                    || !string.Equals(previous.ScreenshotHotkey ?? "", _cfg.ScreenshotHotkey ?? "", StringComparison.Ordinal)
+                    || previous.ScreenshotEnabled != _cfg.ScreenshotEnabled;
+                if (changed)
+                {
+                    _hotkeyInitialized = true;
+                    string spec = _cfg.ScreenshotEnabled ? (_cfg.ScreenshotHotkey ?? "") : "";
+                    bool ok = _hotkey.Apply(spec);
+                    if (!ok && spec.Trim().Length > 0)
+                    {
+                        try { _host.SendLog("warn", "screenshot hotkey unavailable: " + spec); } catch { }
+                    }
+                }
+                if (!_cfg.ScreenshotEnabled && _overlay != null)
+                {
+                    CancelSession("disabled");
+                }
+            }
+            catch (Exception ex) { Log.Exception("screenshot apply config", ex); }
+        }
+
+        private void OnHotkey()
+        {
+            try
+            {
+                if (_disposed || _busy || !_cfg.ScreenshotEnabled) return;
+                if (_overlay != null) { CancelSession("hotkey-toggle"); return; }
+                StartSession("hotkey");
+            }
+            catch (Exception ex) { Log.Exception("screenshot hotkey", ex); }
+        }
+
+        /// <summary>Tray entry: wait a beat so the native tray menu has closed before grabbing the screen.</summary>
+        public void StartFromTray()
+        {
+            try
+            {
+                if (_disposed || _busy) return;
+                if (!_cfg.ScreenshotEnabled)
+                {
+                    if (_notify != null) _notify("DSH 截图", "截图功能已在设置中关闭。");
+                    return;
+                }
+                if (_overlay != null) return;
+                _trayTimer.Stop();
+                _trayTimer.Interval = TimeSpan.FromMilliseconds(150);
+                _trayTimer.Start();
+            }
+            catch (Exception ex) { Log.Exception("screenshot tray start", ex); }
+        }
+
+        // ------------------------------------------------------------------
+        // session start / finish
+        // ------------------------------------------------------------------
+        private void StartSession(string trigger)
+        {
+            if (_disposed || _busy || !_cfg.ScreenshotEnabled || _overlay != null) return;
+            try
+            {
+                _previousForeground = Native.GetForegroundWindow();
+                _selection.BeginScreenshotSession();
+                ScreenCaptureSnapshot snap = ScreenCaptureService.CaptureVirtualScreen();
+                if (snap == null)
+                {
+                    _lastAction = "start-failed";
+                    _lastError = "capture failed";
+                    _selection.EndScreenshotSession();
+                    Log.Warn("screenshot: start failed (capture)");
+                    if (_notify != null) _notify("DSH 截图", "无法获取屏幕画面，请查看运行日志。");
+                    return;
+                }
+                _snapshot = snap;
+                _lastTrigger = trigger;
+                _lastAction = "started";
+                _lastError = "";
+                Palette p = Theme.Resolve(_cfg.Appearance);
+                ScreenshotOverlayWindow w = new ScreenshotOverlayWindow(snap.Image, snap.Bounds, p, _cfg.ScreenshotAutoCopy);
+                w.CopyRequested += delegate { OnCopyRequested(); };
+                w.SaveRequested += delegate { OnSaveRequested(); };
+                w.QuickSaveRequested += delegate { OnQuickSaveRequested(); };
+                w.CancelRequested += delegate { CancelSession("user"); };
+                w.Closed += delegate(object s, EventArgs e) { FinishSession(s as ScreenshotOverlayWindow); };
+                _overlay = w;
+                _sessionCount++;
+                Log.Info("screenshot: started trigger=" + (trigger ?? "") + " snapshot=" + snap.Width + "x" + snap.Height + " bounds=" + snap.Bounds.Left + "," + snap.Bounds.Top + " captureMs=" + snap.CaptureMs);
+                w.ShowForScreenshot();
+            }
+            catch (Exception ex)
+            {
+                _lastAction = "start-failed";
+                _lastError = ex.GetType().Name;
+                Log.Exception("screenshot start", ex);
+                try { if (_overlay != null) { ScreenshotOverlayWindow w = _overlay; w.CloseSilently(); FinishSession(w); } } catch { }
+                try { if (_overlay == null) _selection.EndScreenshotSession(); } catch { }
+                if (_notify != null) _notify("DSH 截图", "无法开始截图，请查看运行日志。");
+            }
+        }
+
+        private void FinishSession(ScreenshotOverlayWindow w)
+        {
+            if (w == null || !ReferenceEquals(_overlay, w)) return;
+            _overlay = null;
+            if (_snapshot != null)
+            {
+                try { _snapshot.Image = null; } catch { }
+                _snapshot = null;
+            }
+            try { _selection.EndScreenshotSession(); } catch (Exception ex) { Log.Exception("screenshot end session", ex); }
+            if (_lastAction == "started") _lastAction = "closed";
+            Log.Info("screenshot: session ended action=" + _lastAction);
+            IntPtr prev = _previousForeground;
+            _previousForeground = IntPtr.Zero;
+            if (prev != IntPtr.Zero)
+            {
+                try
+                {
+                    _dispatcher.BeginInvoke(new Action(delegate
+                    {
+                        try { Native.SetForegroundWindow(prev); } catch { }
+                    }), DispatcherPriority.Background);
+                }
+                catch { }
+            }
+        }
+
+        public void CancelSession(string reason)
+        {
+            ScreenshotOverlayWindow w = _overlay;
+            if (w == null) return;
+            _lastAction = "cancel";
+            _lastError = "";
+            Log.Info("screenshot: cancel requested reason=" + (reason ?? ""));
+            try { w.CloseSilently(); } catch (Exception ex) { Log.Exception("screenshot cancel close", ex); }
+            FinishSession(w);
+        }
+
+        private void CloseAfterSuccess()
+        {
+            ScreenshotOverlayWindow w = _overlay;
+            if (w == null) return;
+            try { w.CloseSilently(); } catch { }
+            FinishSession(w);
+        }
+
+        // ------------------------------------------------------------------
+        // output actions
+        // ------------------------------------------------------------------
+        private BitmapSource CurrentCrop(out string error)
+        {
+            error = "";
+            if (_overlay == null || _snapshot == null || !_overlay.HasSelection)
+            {
+                error = "no selection";
+                return null;
+            }
+            Int32Rect sel = _overlay.SelectionPx;
+            BitmapSource crop = ScreenCaptureService.Crop(_snapshot.Image, sel);
+            if (crop == null) error = "empty selection";
+            return crop;
+        }
+
+        private void OnCopyRequested()
+        {
+            if (_overlay == null || _busy) return;
+            _busy = true;
+            try
+            {
+                string err;
+                BitmapSource crop = CurrentCrop(out err);
+                if (crop == null) { Fail("copy-failed", "复制失败：选区无效，请重新框选", err); return; }
+                bool ok = ScreenCaptureService.SetClipboardImage(crop);
+                if (ok)
+                {
+                    _lastAction = "copy";
+                    _lastError = "";
+                    _lastAutoCopied = true;
+                    Log.Info("screenshot: copy ok w=" + crop.PixelWidth + " h=" + crop.PixelHeight);
+                    CloseAfterSuccess();
+                }
+                else
+                {
+                    Fail("copy-failed", "复制到剪贴板失败，请重试，或按 Ctrl+S 保存为 PNG", "clipboard set failed");
+                }
+            }
+            catch (Exception ex) { Log.Exception("screenshot copy", ex); Fail("copy-failed", "复制到剪贴板失败，请重试，或按 Ctrl+S 保存为 PNG", ex.GetType().Name); }
+            finally { _busy = false; }
+        }
+
+        private void OnSaveRequested()
+        {
+            if (_overlay == null || _busy) return;
+            _busy = true;
+            try
+            {
+                string err;
+                BitmapSource crop = CurrentCrop(out err);
+                if (crop == null) { _lastAction = "save-failed"; _lastError = err; _overlay.SetStatus("保存失败：选区无效，请重新框选", true); return; }
+                string dir = ScreenCaptureService.ResolveQuickSaveDir(_cfg.ScreenshotQuickSaveDir);
+                SaveFileDialog dlg = new SaveFileDialog();
+                dlg.Title = "保存截图";
+                dlg.Filter = "PNG 图片 (*.png)|*.png";
+                dlg.DefaultExt = ".png";
+                dlg.AddExtension = true;
+                dlg.OverwritePrompt = true;
+                dlg.FileName = ScreenCaptureService.BuildFileName(DateTime.Now);
+                try { Directory.CreateDirectory(dir); dlg.InitialDirectory = dir; } catch { try { if (Directory.Exists(dir)) dlg.InitialDirectory = dir; } catch { } }
+                bool? res = null;
+                try { res = dlg.ShowDialog(_overlay); } catch { try { res = dlg.ShowDialog(); } catch { res = null; } }
+                if (res != true)
+                {
+                    _overlay.ActivateAndFocus();
+                    return;
+                }
+                string path = dlg.FileName;
+                if (!path.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) path += ".png";
+                _busy = false;
+                SaveAndFinish(crop, path, "save");
+            }
+            catch (Exception ex)
+            {
+                Log.Exception("screenshot save dialog", ex);
+                if (_overlay != null) _overlay.SetStatus("保存失败：" + Short(ex.Message), true);
+                _lastAction = "save-failed"; _lastError = ex.GetType().Name;
+            }
+            finally { _busy = false; }
+        }
+
+        private void OnQuickSaveRequested()
+        {
+            if (_overlay == null || _busy) return;
+            string err;
+            BitmapSource crop = CurrentCrop(out err);
+            if (crop == null) { _lastAction = "quick-save-failed"; _lastError = err; _overlay.SetStatus("保存失败：选区无效，请重新框选", true); return; }
+            string dir = ScreenCaptureService.ResolveQuickSaveDir(_cfg.ScreenshotQuickSaveDir);
+            string path = ScreenCaptureService.UniquePath(dir, ScreenCaptureService.BuildFileName(DateTime.Now));
+            SaveAndFinish(crop, path, "quick-save");
+        }
+
+        private void SaveAndFinish(BitmapSource crop, string path, string action)
+        {
+            if (_overlay == null || _busy) return;
+            _busy = true;
+            try
+            {
+                string err;
+                bool ok = ScreenCaptureService.SavePng(crop, path, out err);
+                if (!ok)
+                {
+                    _lastAction = action + "-failed";
+                    _lastError = err;
+                    if (_overlay != null) _overlay.SetStatus("保存失败：" + Short(err), true);
+                    Log.Warn("screenshot: save failed action=" + action + " error=" + Short(err));
+                    return;
+                }
+                bool autoCopy = _cfg.ScreenshotAutoCopy;
+                bool copied = false;
+                if (autoCopy) copied = ScreenCaptureService.SetClipboardImage(crop);
+                _lastAction = action;
+                _lastError = (autoCopy && !copied) ? "copy-after-save-failed" : "";
+                _lastSavedPath = path;
+                _lastSavedW = crop.PixelWidth;
+                _lastSavedH = crop.PixelHeight;
+                _lastAutoCopied = autoCopy && copied;
+                try { _lastSavedBytes = new FileInfo(path).Length; } catch { _lastSavedBytes = 0; }
+                Log.Info("screenshot: " + action + " ok w=" + crop.PixelWidth + " h=" + crop.PixelHeight + " bytes=" + _lastSavedBytes + " autoCopy=" + autoCopy + " copied=" + copied + " name=" + Path.GetFileName(path));
+                if (autoCopy && !copied)
+                {
+                    Log.Warn("screenshot: saved but auto copy failed");
+                    if (_notify != null) _notify("DSH 截图", "PNG 已保存，但复制到剪贴板失败。");
+                }
+                CloseAfterSuccess();
+            }
+            catch (Exception ex)
+            {
+                _lastAction = action + "-failed";
+                _lastError = ex.GetType().Name;
+                Log.Exception("screenshot save finish", ex);
+                if (_overlay != null) _overlay.SetStatus("保存失败：" + Short(ex.Message), true);
+            }
+            finally { _busy = false; }
+        }
+
+        private void Fail(string action, string userMessage, string detail)
+        {
+            _lastAction = action;
+            _lastError = detail ?? "";
+            Log.Warn("screenshot: " + action + " " + Short(detail ?? ""));
+            if (_overlay != null) _overlay.SetStatus(userMessage, true);
+        }
+
+        private static string Short(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            s = s.Replace('\r', ' ').Replace('\n', ' ');
+            return s.Length <= 180 ? s : s.Substring(0, 180) + "...";
+        }
+
+        // ------------------------------------------------------------------
+        // dev/test helpers (only reachable when the process was started with --dev)
+        // ------------------------------------------------------------------
+        public bool DevStart()
+        {
+            if (_disposed || _busy || !_cfg.ScreenshotEnabled || _overlay != null) return false;
+            StartSession("dev");
+            return _overlay != null;
+        }
+
+        public string DevPointer(string kind, int x, int y)
+        {
+            if (_overlay == null || _snapshot == null) return "no-overlay";
+            int lx = x - _snapshot.Bounds.Left;
+            int ly = y - _snapshot.Bounds.Top;
+            switch (kind)
+            {
+                case "down": _overlay.DevPointerDown(lx, ly); return "ok";
+                case "move": _overlay.DevPointerMove(lx, ly); return "ok";
+                case "up": _overlay.DevPointerUp(lx, ly); return "ok";
+                default: return "unknown-kind";
+            }
+        }
+
+        public string DevClick(string target)
+        {
+            if (_overlay == null) return "no-overlay";
+            string t = target ?? "";
+            if (t.StartsWith("screenshot-", StringComparison.Ordinal)) t = t.Substring("screenshot-".Length);
+            switch (t)
+            {
+                case "copy": _overlay.DevClickButton("copy"); return "ok";
+                case "save": _overlay.DevClickButton("save"); return "ok";
+                case "quick-save": case "quicksave": _overlay.DevClickButton("quick-save"); return "ok";
+                case "cancel": _overlay.DevClickButton("cancel"); return "ok";
+                default: return "unknown";
+            }
+        }
+
+        public string DevSnapshot(string dir, string name)
+        {
+            if (_overlay == null || string.IsNullOrEmpty(dir)) return "";
+            try
+            {
+                Directory.CreateDirectory(dir);
+                string prefix = string.IsNullOrEmpty(name) ? "" : name + "-";
+                string file = Path.Combine(dir, prefix + "screenshot.png");
+                return PreviewRenderer.SnapshotWindow(_overlay, file) ? file : "";
+            }
+            catch (Exception ex) { Log.Exception("screenshot dev snapshot", ex); return ""; }
+        }
+
+        public Dictionary<string, object> DevState()
+        {
+            Dictionary<string, object> d = new Dictionary<string, object>();
+            d["enabled"] = _cfg.ScreenshotEnabled;
+            d["hotkey"] = _cfg.ScreenshotHotkey;
+            d["hotkeyRegistered"] = IsHotkeyRegistered;
+            d["hotkeyError"] = HotkeyError;
+            d["autoCopy"] = _cfg.ScreenshotAutoCopy;
+            d["quickSaveDir"] = ScreenCaptureService.ResolveQuickSaveDir(_cfg.ScreenshotQuickSaveDir);
+            d["active"] = _overlay != null;
+            d["overlayVisible"] = _overlay != null && _overlay.IsVisible;
+            d["phase"] = _overlay != null ? _overlay.Phase : "idle";
+            d["toolbarVisible"] = _overlay != null && _overlay.ToolbarVisible;
+            d["statusText"] = _overlay != null ? _overlay.StatusText : "";
+            d["hintText"] = _overlay != null ? _overlay.HintText : "";
+            d["infoText"] = _overlay != null ? _overlay.InfoText : "";
+            d["busy"] = _busy;
+            d["sessionCount"] = _sessionCount;
+            d["lastTrigger"] = _lastTrigger;
+            d["lastAction"] = _lastAction;
+            d["lastError"] = _lastError;
+            d["lastSavedPath"] = _lastSavedPath;
+            d["lastSavedW"] = _lastSavedW;
+            d["lastSavedH"] = _lastSavedH;
+            d["lastSavedBytes"] = _lastSavedBytes;
+            d["lastAutoCopied"] = _lastAutoCopied;
+            try
+            {
+                if (_overlay != null)
+                {
+                    IntPtr hwnd = _overlay.Hwnd;
+                    d["overlayHwnd"] = Native.HwndValue(hwnd);
+                    Native.RECT wr = Native.GetWindowRectSafe(hwnd);
+                    d["overlayRect"] = new int[] { wr.Left, wr.Top, wr.Width, wr.Height };
+                    d["overlayDpi"] = Native.DpiForWindowSafe(hwnd);
+                    Int32Rect sel = _overlay.SelectionPx;
+                    d["selectionPx"] = new int[] { sel.X, sel.Y, sel.Width, sel.Height };
+                    if (_snapshot != null)
+                    {
+                        d["selectionScreenPx"] = new int[] { _snapshot.Bounds.Left + sel.X, _snapshot.Bounds.Top + sel.Y, sel.Width, sel.Height };
+                    }
+                }
+                else
+                {
+                    d["overlayHwnd"] = 0;
+                    d["selectionPx"] = new int[] { 0, 0, 0, 0 };
+                }
+            }
+            catch { }
+            if (_snapshot != null)
+            {
+                d["snapshotWidth"] = _snapshot.Width;
+                d["snapshotHeight"] = _snapshot.Height;
+                d["snapshotBounds"] = new int[] { _snapshot.Bounds.Left, _snapshot.Bounds.Top, _snapshot.Bounds.Width, _snapshot.Bounds.Height };
+                d["captureMs"] = (int)_snapshot.CaptureMs;
+            }
+            else
+            {
+                d["snapshotWidth"] = 0;
+                d["snapshotHeight"] = 0;
+            }
+            return d;
+        }
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            try { _trayTimer.Stop(); } catch { }
+            try { if (_overlay != null) { ScreenshotOverlayWindow w = _overlay; w.CloseSilently(); FinishSession(w); } } catch { }
+            try { if (_hotkey != null) _hotkey.Dispose(); } catch { }
+            Log.Info("screenshot controller disposed");
+        }
+    }
+}
