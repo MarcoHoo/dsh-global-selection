@@ -22,6 +22,16 @@ namespace DshGlobalSelection
                 case "arrow":
                     AddStroke(canvas, "M2.2 10.8 L5.8 6.3 L8.4 8.9 L12.4 3.6 M9.2 3.6 H12.4 V6.8", brush, 1.5);
                     break;
+                case "rectangle":
+                    AddStroke(canvas, "M2.7 3.3 H13.3 V12.7 H2.7 Z", brush, 1.55);
+                    break;
+                case "ellipse":
+                    AddStroke(canvas, "M13.3 8 A5.3 4.8 0 1 1 2.7 8 A5.3 4.8 0 1 1 13.3 8 Z", brush, 1.55);
+                    break;
+                case "fill-shape":
+                    AddStroke(canvas, "M13.3 8 A5.3 4.8 0 1 1 2.7 8 A5.3 4.8 0 1 1 13.3 8 Z", brush, 1.35);
+                    AddStroke(canvas, "M4.9 5.7 L10.3 11.1 M6.2 4.2 L11.6 9.6 M3.9 7.2 L9.1 12.4 M8.1 4.7 L11.6 8.2 M4.1 9.3 L7.4 12.6", brush, 0.85);
+                    break;
                 case "line":
                     AddStroke(canvas, "M2.6 12.0 L13.4 4.0", brush, 1.6);
                     break;

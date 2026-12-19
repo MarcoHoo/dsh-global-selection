@@ -35,6 +35,7 @@ namespace DshGlobalSelection
         public double WrapWidthPx = 360;
         public Color Color = Color.FromRgb(0xFF, 0x3B, 0x30);
         public double WidthPx = 4;
+        public bool Filled;
     }
 
     internal static class ScreenshotAnnotationRenderer
@@ -101,8 +102,10 @@ namespace DshGlobalSelection
             if (w < 0.5 || h < 0.5) return;
             Pen pen = MakePen(a.Color, a.WidthPx);
             Rect r = new Rect(x, y, w, h);
-            if (a.Kind == ScreenshotTool.Ellipse) dc.DrawEllipse(null, pen, new Point(x + w / 2.0, y + h / 2.0), w / 2.0, h / 2.0);
-            else dc.DrawRectangle(null, pen, r);
+            Brush fill = null;
+            if (a.Filled) { SolidColorBrush fb = new SolidColorBrush(a.Color); fb.Freeze(); fill = fb; }
+            if (a.Kind == ScreenshotTool.Ellipse) dc.DrawEllipse(fill, pen, new Point(x + w / 2.0, y + h / 2.0), w / 2.0, h / 2.0);
+            else dc.DrawRectangle(fill, pen, r);
         }
 
         private static void DrawLineArrow(DrawingContext dc, ScreenshotAnnotation a)

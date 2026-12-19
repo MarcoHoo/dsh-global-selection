@@ -321,6 +321,14 @@ namespace DshGlobalSelection
                         SendDevState();
                         break;
                     }
+                case "dev-screenshot-wheel":
+                    {
+                        int delta = Json.Int(msg, "delta") ?? 1;
+                        if (_screenshot != null) _screenshot.DevWheel(delta);
+                        Log.Info("dev-screenshot-wheel delta=" + delta);
+                        SendDevState();
+                        break;
+                    }
                 case "dev-screenshot-text":
                     {
                         string text = Json.Str(msg, "text") ?? "";

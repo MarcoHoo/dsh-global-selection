@@ -417,10 +417,13 @@ namespace DshGlobalSelection
                 case "undo": _overlay.DevUndo(); return "ok";
                 case "redo": _overlay.DevRedo(); return "ok";
                 case "toggle-variant": return _overlay.DevToggleVariant() ? "ok" : "not-applicable";
+                case "toggle-fill": _overlay.DevToggleShapeFill(); return "ok";
                 case "cycle-width": _overlay.DevCycleWidth(1); return "ok";
                 default: return "unknown";
             }
         }
+
+        public void DevWheel(int delta) { if (_overlay != null) _overlay.DevWheel(delta); }
 
         public bool DevSetText(string text)
         {
@@ -488,6 +491,7 @@ namespace DshGlobalSelection
                     d["toolbarHeight"] = Math.Round(_overlay.ToolbarHeightDip, 1);
                     d["currentColor"] = _overlay.CurrentColorHex;
                     d["currentWidthPx"] = _overlay.CurrentWidthPx;
+                    d["shapeFilled"] = _overlay.ShapeFilled;
                     if (_snapshot != null)
                     {
                         d["selectionScreenPx"] = new int[] { _snapshot.Bounds.Left + sel.X, _snapshot.Bounds.Top + sel.Y, sel.Width, sel.Height };

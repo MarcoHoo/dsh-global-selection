@@ -80,6 +80,7 @@ namespace DshGlobalSelection
         private ScreenshotTool _lastLineTool = ScreenshotTool.Arrow;
         private Color _currentColor = Swatches[3];
         private int _widthIndex = 1;
+        private bool _shapeFilled;
         private string _statusMessage = "";
         private bool _statusIsError;
 
@@ -137,6 +138,7 @@ namespace DshGlobalSelection
             Loaded += OnLoaded;
             SizeChanged += delegate { OnRootSizeChanged(); };
             PreviewKeyDown += OnPreviewKeyDown;
+            PreviewMouseWheel += OnPreviewMouseWheel;
             Closed += delegate { _closing = true; _textEditing = false; };
         }
 
@@ -299,7 +301,6 @@ namespace DshGlobalSelection
             _root.MouseMove += OnRootMouseMove;
             _root.MouseLeftButtonUp += OnRootMouseLeftUp;
             _root.MouseRightButtonDown += OnRootMouseRightDown;
-            _root.MouseWheel += OnRootMouseWheel;
             _root.LostMouseCapture += OnLostMouseCapture;
         }
 
@@ -460,6 +461,27 @@ namespace DshGlobalSelection
             return bar;
         }
 
+        private Border MakeStyleChoice(string icon, bool active, string tooltip, Action onClick)
+        {
+            Border b = new Border();
+            b.Width = 31.5; b.Height = 31;
+            b.Background = active ? BlueBrush : Brushes.Transparent;
+            b.Cursor = Cursors.Hand;
+            b.ToolTip = tooltip;
+            b.SnapsToDevicePixels = true;
+            b.Child = ScreenshotToolbarIcons.Make(icon, active ? WhiteBrush : IconBrush, 17);
+            if (!active)
+            {
+                b.MouseEnter += delegate { if (b.Background == Brushes.Transparent) b.Background = HoverBrush; };
+                b.MouseLeave += delegate { if (b.Background == HoverBrush) b.Background = Brushes.Transparent; };
+            }
+            b.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)
+            {
+                e.Handled = true; CommitActiveText(); onClick();
+            };
+            return b;
+        }
+
         private Border BuildStylePanel()
         {
             Border panel = new Border();
@@ -488,35 +510,23 @@ namespace DshGlobalSelection
             thick.Child = dotCanvas;
             thick.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; CommitActiveText(); CycleWidth(1); };
             row.Children.Add(thick);
-            row.Children.Add(MakeSep());
 
-            if (_tool == ScreenshotTool.Rectangle || _tool == ScreenshotTool.Ellipse || _tool == ScreenshotTool.Arrow || _tool == ScreenshotTool.Line)
+            if (_tool == ScreenshotTool.Rectangle || _tool == ScreenshotTool.Ellipse)
             {
-                bool arrowTool = _tool == ScreenshotTool.Arrow || _tool == ScreenshotTool.Line;
-                string variantIcon = arrowTool ? (_tool == ScreenshotTool.Line ? "line" : "arrow") : "shape";
-                string variantTip = arrowTool ? ("切换箭头 / 直线（Tab）· 当前：" + (_tool == ScreenshotTool.Line ? "直线" : "箭头")) : ("切换矩形 / 椭圆（Tab）· 当前：" + (_tool == ScreenshotTool.Ellipse ? "椭圆" : "矩形"));
-                Border drop = new Border();
-                drop.Width = 55; drop.Height = 24;
-                drop.BorderBrush = NeutralBorder; drop.BorderThickness = new Thickness(1);
-                drop.Background = SubBg; drop.Cursor = Cursors.Hand; drop.ToolTip = variantTip;
-                StackPanel dp = new StackPanel(); dp.Orientation = Orientation.Horizontal; dp.VerticalAlignment = VerticalAlignment.Center; dp.HorizontalAlignment = HorizontalAlignment.Center;
-                dp.Children.Add(ScreenshotToolbarIcons.Make(variantIcon, IconBrush, 15));
-                FrameworkElement chev = ScreenshotToolbarIcons.Make("chevron", IconBrush, 12);
-                chev.Margin = new Thickness(2, 0, 0, 0);
-                dp.Children.Add(chev);
-                drop.Child = dp;
-                drop.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; CommitActiveText(); ToggleVariant(); };
-                row.Children.Add(drop);
-                Border mini = new Border();
-                mini.Width = 34; mini.Height = 24; mini.Background = Brushes.Transparent; mini.Cursor = Cursors.Hand; mini.ToolTip = variantTip;
-                StackPanel mp = new StackPanel(); mp.Orientation = Orientation.Vertical; mp.VerticalAlignment = VerticalAlignment.Center; mp.HorizontalAlignment = HorizontalAlignment.Center;
-                mp.Children.Add(ScreenshotToolbarIcons.Make(variantIcon, IconBrush, 14));
-                FrameworkElement ul = ScreenshotToolbarIcons.Make("underline", IconBrush, 14);
-                ul.Margin = new Thickness(0, -1, 0, 0);
-                mp.Children.Add(ul);
-                mini.Child = mp;
-                mini.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; CommitActiveText(); ToggleVariant(); };
-                row.Children.Add(mini);
+                row.Children.Add(MakeStyleChoice("fill-shape", _shapeFilled, _shapeFilled ? "实心填充：开（点击切换）" : "实心填充：关（点击切换）", delegate { ToggleShapeFill(); }));
+                row.Children.Add(MakeSep());
+                row.Children.Add(MakeStyleChoice("rectangle", _tool == ScreenshotTool.Rectangle, "矩形（Tab 切换）", delegate { SetTool(ScreenshotTool.Rectangle); }));
+                row.Children.Add(MakeStyleChoice("ellipse", _tool == ScreenshotTool.Ellipse, "椭圆（Tab 切换）", delegate { SetTool(ScreenshotTool.Ellipse); }));
+                row.Children.Add(MakeSep());
+            }
+            else if (_tool == ScreenshotTool.Arrow || _tool == ScreenshotTool.Line)
+            {
+                row.Children.Add(MakeStyleChoice("arrow", _tool == ScreenshotTool.Arrow, "箭头（Tab 切换）", delegate { SetTool(ScreenshotTool.Arrow); }));
+                row.Children.Add(MakeStyleChoice("line", _tool == ScreenshotTool.Line, "直线（Tab 切换）", delegate { SetTool(ScreenshotTool.Line); }));
+                row.Children.Add(MakeSep());
+            }
+            else
+            {
                 row.Children.Add(MakeSep());
             }
 
@@ -596,10 +606,20 @@ namespace DshGlobalSelection
         {
             int n = WidthsPx.Length;
             _widthIndex = ((_widthIndex + delta) % n + n) % n;
+            Log.Info("screenshot: width " + WidthsPx[_widthIndex].ToString("0.#") + "px");
+            SetStatus("笔画粗细：" + WidthsPx[_widthIndex].ToString("0.#") + " px", false);
             RebuildToolbar();
         }
 
-        private void SetColor(Color c) { _currentColor = c; RebuildToolbar(); }
+        private void SetColor(Color c) { _currentColor = c; ResetStatus(); RebuildToolbar(); }
+
+        private void ToggleShapeFill()
+        {
+            _shapeFilled = !_shapeFilled;
+            Log.Info("screenshot: shape fill=" + _shapeFilled);
+            SetStatus(_shapeFilled ? "形状填充：实心" : "形状填充：空心", false);
+            RebuildToolbar();
+        }
 
         private void Undo()
         {
@@ -620,6 +640,19 @@ namespace DshGlobalSelection
             _annotations.Add(a);
             Log.Info("screenshot: redo total=" + _annotations.Count + " redo=" + _redo.Count);
             _annotationLayer.InvalidateVisual();
+            ResetStatus();
+            RebuildToolbar();
+        }
+
+        private void ClearAllAnnotations()
+        {
+            if (_annotations.Count == 0) return;
+            _annotations.Clear();
+            _redo.Clear();
+            _preview = null;
+            _annotationLayer.Preview = null;
+            _annotationLayer.InvalidateVisual();
+            Log.Info("screenshot: annotations cleared");
             ResetStatus();
             RebuildToolbar();
         }
@@ -858,7 +891,7 @@ namespace DshGlobalSelection
             RaiseCancel();
         }
 
-        private void OnRootMouseWheel(object sender, MouseWheelEventArgs e)
+        private void OnPreviewMouseWheel(object sender, MouseWheelEventArgs e)
         {
             if (_closing || _textEditing) return;
             if (IsInToolbar(e.OriginalSource)) return;
@@ -1007,6 +1040,7 @@ namespace DshGlobalSelection
             ScreenshotAnnotation a = new ScreenshotAnnotation();
             a.Kind = _tool; a.Color = _currentColor; a.WidthPx = WidthsPx[_widthIndex];
             a.X1 = a.X2 = px; a.Y1 = a.Y2 = py;
+            if (_tool == ScreenshotTool.Rectangle || _tool == ScreenshotTool.Ellipse) a.Filled = _shapeFilled;
             a.Points.Add(new Point(px, py));
             _preview = a;
             _annotationLayer.Preview = a;
@@ -1179,9 +1213,17 @@ namespace DshGlobalSelection
             if (e.Key == Key.C && ctrl) { if (_hasSelection) { e.Handled = true; RaiseCopy(); } return; }
             if (e.Key == Key.S && ctrl) { if (_hasSelection) { e.Handled = true; if (shift) RaiseQuickSave(); else RaiseSave(); } return; }
             if (e.Key == Key.Z && ctrl && !shift) { Undo(); e.Handled = true; return; }
+            if (e.Key == Key.Z && ctrl && shift) { ClearAllAnnotations(); e.Handled = true; return; }
             if (e.Key == Key.Y && ctrl) { Redo(); e.Handled = true; return; }
-            if (e.Key == Key.Tab) { if (ToggleVariant()) e.Handled = true; return; }
-            if (!ctrl && !shift)
+            if (e.Key == Key.D1 || e.Key == Key.OemOpenBrackets) { CycleWidth(-1); e.Handled = true; return; }
+            if (e.Key == Key.D2 || e.Key == Key.OemCloseBrackets) { CycleWidth(1); e.Handled = true; return; }
+            if ((e.Key == Key.Left || e.Key == Key.Right || e.Key == Key.Up || e.Key == Key.Down) && _hasSelection)
+            {
+                NudgeSelection(e.Key, ctrl, shift);
+                e.Handled = true;
+                return;
+            }
+            if (e.Key == Key.Tab) { if (ToggleVariant()) e.Handled = true; return; }            if (!ctrl && !shift)
             {
                 if (e.Key == Key.R) { SetTool(ScreenshotTool.Rectangle); e.Handled = true; }
                 else if (e.Key == Key.A) { SetTool(ScreenshotTool.Arrow); e.Handled = true; }
@@ -1190,6 +1232,21 @@ namespace DshGlobalSelection
                 else if (e.Key == Key.M) { SetStatus("马赛克将在 M4 提供", false); e.Handled = true; }
                 else if (e.Key == Key.E) { SetStatus("橡皮擦将在 M4 提供", false); e.Handled = true; }
             }
+        }
+
+        private void NudgeSelection(Key key, bool ctrl, bool shift)
+        {
+            if (!_hasSelection) return;
+            int l = _selection.X, t = _selection.Y, r = l + _selection.Width, b = t + _selection.Height;
+            int sw = _snapshot.PixelWidth, sh = _snapshot.PixelHeight;
+            if (key == Key.Left) { if (ctrl) l = Math.Max(0, l - 1); else if (shift) l = Math.Min(r - 1, l + 1); else { int nx = Math.Max(0, l - 1); r = nx + (r - l); l = nx; } }
+            else if (key == Key.Right) { if (ctrl) r = Math.Min(sw, r + 1); else if (shift) r = Math.Max(l + 1, r - 1); else { int nx = Math.Min(sw - (r - l), l + 1); r = nx + (r - l); l = nx; } }
+            else if (key == Key.Up) { if (ctrl) t = Math.Max(0, t - 1); else if (shift) t = Math.Min(b - 1, t + 1); else { int ny = Math.Max(0, t - 1); b = ny + (b - t); t = ny; } }
+            else if (key == Key.Down) { if (ctrl) b = Math.Min(sh, b + 1); else if (shift) b = Math.Max(t + 1, b - 1); else { int ny = Math.Min(sh - (b - t), t + 1); b = ny + (b - t); t = ny; } }
+            if (r <= l || b <= t) return;
+            _selection = new Int32Rect(l, t, r - l, b - t);
+            Log.Info("screenshot: selection nudged " + _selection.Width + "x" + _selection.Height + " at " + l + "," + t);
+            UpdateSelectionVisual(); if (ToolbarVisible) PositionToolbar();
         }
 
         // ------------------------------------------------------------------
@@ -1261,9 +1318,12 @@ namespace DshGlobalSelection
         }
 
         public bool DevToggleVariant() { return ToggleVariant(); }
+        public void DevToggleShapeFill() { ToggleShapeFill(); }
         public void DevUndo() { Undo(); }
         public void DevRedo() { Redo(); }
+        public bool ShapeFilled { get { return _shapeFilled; } }
         public void DevCycleWidth(int delta) { CycleWidth(delta); }
+        public void DevWheel(int delta) { CycleWidth(delta > 0 ? 1 : -1); }
         public bool DevSetColorIndex(int i)
         {
             if (i < 0 || i >= Swatches.Length) return false;
