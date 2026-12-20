@@ -2440,6 +2440,19 @@ namespace DshGlobalSelection
         private void RaiseQuickSave() { if (!_closing && _hasSelection && _gesture == Gesture.None) { Action a = QuickSaveRequested; if (a != null) a(); } }
         private void RaiseCancel() { if (!_closing) { Action a = CancelRequested; if (a != null) a(); } }
 
+        /// <summary>
+        /// Global pin hotkey while the screenshot overlay is open: behave like the pin button
+        /// (commit an active text edit first, then pin the current selection).
+        /// </summary>
+        public bool TryPinFromShortcut()
+        {
+            if (_closing) return false;
+            if (_textEditing) CommitActiveText();
+            if (!_hasSelection || _gesture != Gesture.None || _selection.Width <= 0 || _selection.Height <= 0) return false;
+            RaisePin();
+            return true;
+        }
+
         public void CloseSilently()
         {
             _closing = true;

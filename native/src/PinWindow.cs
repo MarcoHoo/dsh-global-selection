@@ -7,6 +7,8 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 
 namespace DshGlobalSelection
@@ -16,6 +18,8 @@ namespace DshGlobalSelection
         private readonly PinManager _owner;
         private readonly Grid _root;
         private readonly Image _image;
+        private readonly Border _border;
+        private readonly SolidColorBrush _borderBrush;
         private BitmapSource _logical;
         private IntPtr _hwnd;
         private int _leftPx, _topPx, _widthPx, _heightPx;
@@ -29,8 +33,15 @@ namespace DshGlobalSelection
         private int _dragStartLeftPx, _dragStartTopPx;
         private double _dpiScale = 1.0;
         private MenuItem _clickThroughItem;
+        private DropShadowEffect _shadow;
+        private bool _flashStarted;
 
         private const double ScaleStep = 1.1;
+        private const double ShadowPadDip = 16.0;
+        private const double GlowOpacity = 0.55;
+        private const double GlowBlurRadius = 12.0;
+        private static readonly Color GlowColor = Colors.White;
+        private static readonly Color BorderGlowColor = Color.FromArgb(120, 255, 255, 255);
         private const double OpacityStep = 0.05;
         private const int MinVisiblePx = 24;
         public const double MinScale = 0.1;
@@ -53,6 +64,7 @@ namespace DshGlobalSelection
         public BitmapSource LogicalImage { get { return _logical; } }
         public int LogicalWidth { get { return _logical != null ? _logical.PixelWidth : 0; } }
         public int LogicalHeight { get { return _logical != null ? _logical.PixelHeight : 0; } }
+        public int ShadowPadPx { get { return (int)Math.Round(ShadowPadDip * _dpiScale); } }
 
         public PinWindow(PinManager owner, int id, BitmapSource image, int leftPx, int topPx, double scale, string source)
         {
@@ -86,10 +98,27 @@ namespace DshGlobalSelection
             _image.HorizontalAlignment = HorizontalAlignment.Stretch;
             _image.VerticalAlignment = VerticalAlignment.Stretch;
             RenderOptions.SetBitmapScalingMode(_image, BitmapScalingMode.HighQuality);
+            // Snipaste-style light glow plus a thin border makes a pin visibly distinct
+            // from the desktop even when its content exactly matches what is behind it.
+            _image.Margin = new Thickness(ShadowPadDip);
+            _shadow = new DropShadowEffect();
+            _shadow.Color = GlowColor;
+            _shadow.BlurRadius = GlowBlurRadius;
+            _shadow.ShadowDepth = 0;
+            _shadow.Direction = 270;
+            _shadow.Opacity = GlowOpacity;
+            _image.Effect = _shadow;
 
             _root = new Grid();
-            _root.Background = Brushes.Black;
+            _root.Background = Brushes.Transparent;
             _root.Children.Add(_image);
+            _border = new Border();
+            _border.Margin = new Thickness(ShadowPadDip);
+            _border.BorderThickness = new Thickness(1);
+            _borderBrush = new SolidColorBrush(BorderGlowColor);
+            _border.BorderBrush = _borderBrush;
+            _border.IsHitTestVisible = false;
+            _root.Children.Add(_border);
             Content = _root;
 
             _root.MouseLeftButtonDown += OnMouseLeftButtonDown;
@@ -136,6 +165,67 @@ namespace DshGlobalSelection
             if (_hwnd == IntPtr.Zero) _hwnd = new WindowInteropHelper(this).Handle;
             ApplyExtendedStyles();
             SetPhysicalBounds(_leftPx, _topPx, _widthPx, _heightPx);
+            BeginPinFlash();
+        }
+
+        /// <summary>
+        /// Snipaste-like confirmation: for 1.5 seconds the glow and border sweep through
+        /// the whole hue wheel, then settle to the steady white halo.
+        /// </summary>
+        private void BeginPinFlash()
+        {
+            if (_flashStarted || _shadow == null) return;
+            _flashStarted = true;
+            try
+            {
+                Duration d = new Duration(TimeSpan.FromMilliseconds(1500));
+                CubicEase ease = new CubicEase();
+                ease.EasingMode = EasingMode.EaseOut;
+                _shadow.BeginAnimation(DropShadowEffect.ColorProperty, BuildRainbow(d, GlowColor));
+                _borderBrush.BeginAnimation(SolidColorBrush.ColorProperty, BuildRainbow(d, BorderGlowColor));
+                DoubleAnimation op = new DoubleAnimation(1.0, GlowOpacity, d);
+                op.EasingFunction = ease;
+                op.FillBehavior = FillBehavior.Stop;
+                _shadow.BeginAnimation(DropShadowEffect.OpacityProperty, op);
+                DoubleAnimation blur = new DoubleAnimation(22.0, GlowBlurRadius, d);
+                blur.EasingFunction = ease;
+                blur.FillBehavior = FillBehavior.HoldEnd;
+                _shadow.BeginAnimation(DropShadowEffect.BlurRadiusProperty, blur);
+            }
+            catch { }
+        }
+
+        private static ColorAnimationUsingKeyFrames BuildRainbow(Duration total, Color endColor)
+        {
+            ColorAnimationUsingKeyFrames a = new ColorAnimationUsingKeyFrames();
+            a.Duration = total;
+            a.FillBehavior = FillBehavior.HoldEnd;
+            const int steps = 18;
+            double sweepMs = total.TimeSpan.TotalMilliseconds * 0.75;
+            for (int i = 0; i <= steps; i++)
+            {
+                double t = i / (double)steps;
+                Color c = HsvToColor(t * 360.0, 1.0, 1.0);
+                a.KeyFrames.Add(new LinearColorKeyFrame(c, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(sweepMs * t))));
+            }
+            a.KeyFrames.Add(new LinearColorKeyFrame(endColor, KeyTime.FromTimeSpan(total.TimeSpan)));
+            return a;
+        }
+
+        private static Color HsvToColor(double h, double s, double v)
+        {
+            h = ((h % 360.0) + 360.0) % 360.0;
+            double c = v * s;
+            double x = c * (1.0 - Math.Abs(((h / 60.0) % 2.0) - 1.0));
+            double m = v - c;
+            double r = 0, g = 0, b = 0;
+            if (h < 60) { r = c; g = x; }
+            else if (h < 120) { r = x; g = c; }
+            else if (h < 180) { g = c; b = x; }
+            else if (h < 240) { g = x; b = c; }
+            else if (h < 300) { r = x; b = c; }
+            else { r = c; b = x; }
+            return Color.FromRgb((byte)Math.Round((r + m) * 255.0), (byte)Math.Round((g + m) * 255.0), (byte)Math.Round((b + m) * 255.0));
         }
 
         private void ApplyExtendedStyles()
@@ -159,13 +249,15 @@ namespace DshGlobalSelection
             _leftPx = left; _topPx = top; _widthPx = w; _heightPx = h;
             double ds = DpiScaleForPoint(left + w / 2, top + h / 2);
             if (ds > 0.1) _dpiScale = ds;
-            Left = _leftPx / _dpiScale;
-            Top = _topPx / _dpiScale;
-            Width = _widthPx / _dpiScale;
-            Height = _heightPx / _dpiScale;
+            int pad = ShadowPadPx;
+            Left = (_leftPx - pad) / _dpiScale;
+            Top = (_topPx - pad) / _dpiScale;
+            Width = (_widthPx + 2 * pad) / _dpiScale;
+            Height = (_heightPx + 2 * pad) / _dpiScale;
             if (_hwnd != IntPtr.Zero)
             {
-                Native.SetWindowPos(_hwnd, new IntPtr(-1), _leftPx, _topPx, _widthPx, _heightPx, Native.SWP_NOACTIVATE);
+                Native.SetWindowPos(_hwnd, new IntPtr(-1), _leftPx - pad, _topPx - pad,
+                    _widthPx + 2 * pad, _heightPx + 2 * pad, Native.SWP_NOACTIVATE);
             }
         }
 
@@ -464,6 +556,7 @@ namespace DshGlobalSelection
             d["visible"] = IsVisible;
             d["hwnd"] = _hwnd.ToInt64();
             d["logicalW"] = _logical.PixelWidth; d["logicalH"] = _logical.PixelHeight;
+            d["shadowPadPx"] = ShadowPadPx;
             IntPtr hit = IntPtr.Zero;
             try { hit = Native.RootWindowAt(_leftPx + _widthPx / 2, _topPx + _heightPx / 2); } catch { }
             d["hitHwnd"] = hit.ToInt64();

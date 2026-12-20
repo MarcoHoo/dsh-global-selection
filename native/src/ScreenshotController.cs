@@ -338,6 +338,13 @@ namespace DshGlobalSelection
             CloseAfterSuccess();
         }
 
+        /// <summary>Called from the global pin hotkey while this screenshot session is active.</summary>
+        public bool TryPinFromShortcut()
+        {
+            if (_disposed || _overlay == null || _busy) return false;
+            return _overlay.TryPinFromShortcut();
+        }
+
         private void SaveAndFinish(BitmapSource crop, string path, string action)
         {
             if (_overlay == null || _busy) return;

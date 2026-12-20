@@ -74,7 +74,7 @@ namespace DshGlobalSelection
                 _pins = new PinManager(_bridge, _cfg, delegate(string title, string text)
                 {
                     if (_tray != null) _tray.ShowBalloon(title, text);
-                }, delegate { return _screenshot != null && _screenshot.IsActive; });
+                }, delegate { return _screenshot != null && _screenshot.IsActive; }, delegate { return _screenshot != null && _screenshot.TryPinFromShortcut(); });
                 _screenshot.Pins = _pins;
                 _tray = new TrayService(
                     delegate { return _controller.CurrentPalette; },

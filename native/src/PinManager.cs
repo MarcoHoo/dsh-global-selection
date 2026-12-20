@@ -18,6 +18,7 @@ namespace DshGlobalSelection
         private readonly HelperConfig _cfg;
         private readonly Action<string, string> _notify;
         private readonly Func<bool> _screenshotActive;
+        private readonly Func<bool> _screenshotPinShortcut;
         private readonly HotkeyManager _pinHotkey;
         private readonly HotkeyManager _clickThroughHotkey;
         private readonly List<PinWindow> _pins = new List<PinWindow>();
@@ -33,12 +34,13 @@ namespace DshGlobalSelection
         private int _lastSavedW, _lastSavedH;
         private long _lastSavedBytes;
 
-        public PinManager(HostBridge host, HelperConfig cfg, Action<string, string> notify, Func<bool> screenshotActive)
+        public PinManager(HostBridge host, HelperConfig cfg, Action<string, string> notify, Func<bool> screenshotActive, Func<bool> screenshotPinShortcut)
         {
             _host = host;
             _cfg = cfg;
             _notify = notify;
             _screenshotActive = screenshotActive;
+            _screenshotPinShortcut = screenshotPinShortcut;
             _pinHotkey = new HotkeyManager();
             _pinHotkey.Pressed += delegate { OnPinHotkey(); };
             _clickThroughHotkey = new HotkeyManager();
@@ -100,7 +102,10 @@ namespace DshGlobalSelection
                 if (_disposed || !_cfg.ScreenshotEnabled) return;
                 if (_screenshotActive != null && _screenshotActive())
                 {
-                    Log.Info("pin hotkey ignored: screenshot session active");
+                    // While the screenshot overlay is open, the pin hotkey means
+                    // "pin the current selection now" (same as clicking the pin button / Ctrl+T).
+                    bool pinned = _screenshotPinShortcut != null && _screenshotPinShortcut();
+                    Log.Info("pin hotkey routed to screenshot selection ok=" + pinned);
                     return;
                 }
                 PinFromClipboard();
