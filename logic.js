@@ -11,6 +11,8 @@ export const TARGET_LANGUAGES = Object.freeze([
   'auto', 'zh', 'en', 'ja', 'ko', 'fr', 'de', 'es', 'ru', 'pt',
 ])
 
+export const PIN_HISTORY_RETENTION_VALUES = Object.freeze(['1d', '3d', '7d', '1m', 'forever'])
+
 export const TARGETS = Object.freeze({
   zh: Object.freeze({ label: '中文', promptName: 'Simplified Chinese (简体中文)' }),
   en: Object.freeze({ label: '英文', promptName: 'English' }),
@@ -37,6 +39,7 @@ export const DEFAULTS = Object.freeze({
   screenshotQuickSaveDir: '',
   pinHotkey: 'Alt+W',
   pinClickThroughHotkey: '',
+  pinHistoryRetention: '7d',
   provider: '',
   model: '',
   reasoningEffort: '',
@@ -74,6 +77,9 @@ export function normalizeConfig(raw) {
     screenshotQuickSaveDir: stringValue(input.screenshotQuickSaveDir, DEFAULTS.screenshotQuickSaveDir).trim().slice(0, 500),
     pinHotkey: stringValue(input.pinHotkey, DEFAULTS.pinHotkey).trim().slice(0, 80),
     pinClickThroughHotkey: stringValue(input.pinClickThroughHotkey, DEFAULTS.pinClickThroughHotkey).trim().slice(0, 80),
+    pinHistoryRetention: PIN_HISTORY_RETENTION_VALUES.includes(input.pinHistoryRetention)
+      ? input.pinHistoryRetention
+      : DEFAULTS.pinHistoryRetention,
     provider: stringValue(input.provider, '').trim().slice(0, 160),
     model: stringValue(input.model, '').trim().slice(0, 200),
     reasoningEffort: stringValue(input.reasoningEffort, '').trim().slice(0, 40),
@@ -97,6 +103,7 @@ export function helperConfig(config) {
     screenshotQuickSaveDir: c.screenshotQuickSaveDir,
     pinHotkey: c.pinHotkey,
     pinClickThroughHotkey: c.pinClickThroughHotkey,
+    pinHistoryRetention: c.pinHistoryRetention,
     targetLanguage: c.targetLanguage,
   }
 }

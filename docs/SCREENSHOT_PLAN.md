@@ -1,6 +1,6 @@
 # 截图与贴图功能规划（Snipaste 基础能力）
 
-> 状态：规划稿 v0.6 · 2026-12-20 · **M1、M2 已实现并经用户验收；M3 贴图已按 §11 实施并验证（§11.7）；M4–M5 尚未开始**
+> 状态：规划稿 v0.6 · 2026-12-20 · **M1、M2 已实现并经用户验收；M3 贴图已按 §11 实施并验证（§11.7–§11.12）；M4–M5 尚未开始**
 > 基线版本：v1.1.0 及 2026-12-20 的文字不换行修复（main，`222ded4`）；截图功能早期在 `feat/screenshot` 开发后已合入 main
 > 用户已确认的六项决策见 §0；M1 的实现与验证见 `docs/VERIFICATION.md`。
 > 对 Snipaste 的参考：除官方资料外，2026-12-19 已在本机 Snipaste（exe 版本 2.11.3）上实际触发截图覆盖层并核对运行日志（见 §1.4）。
@@ -606,3 +606,12 @@ M3 明确不做：贴图上再次标注、文本/HTML/颜色贴图、贴图分�
 
 - 用户反馈 0.65× 后仍不够低。`ShadowOpacityScale` 0.65 → 0.45：未选中光晕 0.55×0.45=0.2475、选中光晕 0.9×0.45=0.405、彩虹闪现峰值 1.0×0.45=0.45；边框 alpha 由同一系数推导：未选中 120→54（`#36FFFFFF`）、选中 235→106（`#6A2B8CFF`）、彩虹各关键帧 115（`#73RRGGBB`）。颜色与 BlurRadius 12 不变。
 - 验证：dev harness **9/9 PASS**，无 ERROR（创建瞬间 glowOpacity 0.45 / border #73FF0000 → 1.7s 选中 0.405 / #6A2B8CFF；新建第二张后第一张 0.2475 / #36FFFFFF，第二张选中 0.405 / #6A2B8CFF）。生产 exe 376,832 bytes，SHA-256 `DAFF665EDD453B003D01A20D94CB98D262A8A2D938AD13F27D0CB58E6F656C82`，pid 71280。
+
+### 11.12 截图历史持久化与保留时间（2026-12-20 11:43–11:53）
+
+- 用户要求：历史贴图自动保存到本地目录且文件名带时间；只要成功截图都要落盘，即使当时没有贴图，之后也可召回；设置中可选保留时间 1 天 / 3 天 / 7 天 / 一个月 / 永久，超时自动清理。
+- 存储：`PinManager.ResolvePinHistoryDir()` 使用 `helper.log` 所在目录下的 `pin-history`（生产路径 `%LOCALAPPDATA%\dsh-global-selection\pin-history`）。`SaveScreenshotHistory()` 写 `DSH_PinHistory_yyyy-MM-dd_HH-mm-ss-fff.png`（本地时间、毫秒，`UniquePath` 处理重名）。`ScreenshotController` 在 `copy` / `save` / `quick-save` / `pin` 成功后调用；取消不保存。
+- 召回：磁盘历史按文件名时间倒序；`Alt+W` 先恢复内存 `_closedHistory`，再 `TryRestoreScreenshotHistory()` 从未消费文件选最新（`PinCenteredAtCursor` 放光标所在显示器中央，自动缩放至工作区 90%），然后才 `PinFromClipboard()`。每张截图一条记录，用 `_consumedHistoryFiles` 防本次运行重复召回（重启后清空）；`PinWindow.HistoryFilePath` 记录来源，关闭时不重复落盘。没有截图文件的贴图（剪贴板/开发创建）在关闭时由 `AddClosedHistory` 自动保存（`closed-pin`），重启后也可召回。`CloseAllPins` 清内存列表/消费集合，但保留磁盘文件。
+- 保留时间：新配置 `pinHistoryRetention`（`logic.js` 导出 `PIN_HISTORY_RETENTION_VALUES`；Host schema / client / HelperConfig / helperConfig 全链路）；值 `1d` / `3d` / `7d` / `1m` / `forever`，默认 `7d`；`1m` 按 30 天计。设置 → 截图新增「贴图历史保留时间」下拉。`PruneScreenshotHistory()` 在 `ApplyConfig`、`SaveScreenshotHistory`、`TryRestoreScreenshotHistory` 时按文件 `LastWriteTimeUtc` 删除超时 PNG（`forever` 不删）；只在配置应用后清理，不在构造器用默认值提前清理。历史目录在配置应用时创建。
+- 验证：`persist-harness` **31/31 PASS**（截图→复制自动落盘 300×200、文件名时间格式、自动召回、关闭/重启、顺序、quick-save、取消、screenshot-pin、dev pin 关闭落盘与重启召回）；`retention-test` **13/13 PASS**（文件年龄 0.5/2/5/15/45 天，`1d`→1、`3d`→2、`7d`→3、`1m`→4、`forever`→5 张）；`node --test test/logic.test.mjs` 8/8。
+- 生产构建：exe 381,440 bytes，SHA-256 `4C937F07A1391D6701C54C9D49D7C35EA8DF2EAE593B0F491A1353E532353D74`，pid 69668；日志 config applied 含 `pinHistoryRetention='7d'`，且 `%LOCALAPPDATA%\dsh-global-selection\pin-history` 目录已创建。详见 VERIFICATION 末节。

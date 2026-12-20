@@ -211,6 +211,19 @@ namespace DshGlobalSelection
             FinishSession(w);
         }
 
+        /// <summary>Save the completed screenshot into the persistent, time-named pin history folder.</summary>
+        private string StoreScreenshotHistory(BitmapSource crop, string action)
+        {
+            try
+            {
+                if (_pins == null) return "";
+                string path = _pins.SaveScreenshotHistory(crop, action);
+                if (!string.IsNullOrEmpty(path)) Log.Info("screenshot: auto-saved history action=" + action + " name=" + Path.GetFileName(path));
+                return path ?? "";
+            }
+            catch (Exception ex) { Log.Exception("screenshot history save", ex); return ""; }
+        }
+
         // ------------------------------------------------------------------
         // output actions
         // ------------------------------------------------------------------
@@ -251,6 +264,7 @@ namespace DshGlobalSelection
                     _lastError = "";
                     _lastAutoCopied = true;
                     Log.Info("screenshot: copy ok w=" + crop.PixelWidth + " h=" + crop.PixelHeight);
+                    StoreScreenshotHistory(crop, "copy");
                     CloseAfterSuccess();
                 }
                 else
@@ -335,6 +349,12 @@ namespace DshGlobalSelection
             _lastAction = "pin";
             _lastError = "";
             Log.Info("screenshot: pin ok w=" + crop.PixelWidth + " h=" + crop.PixelHeight + " at " + screenX + "," + screenY);
+            string historyFile = StoreScreenshotHistory(crop, "pin");
+            if (historyFile.Length > 0)
+            {
+                pin.HistoryFilePath = historyFile;
+                _pins.MarkHistoryFileConsumed(historyFile);
+            }
             CloseAfterSuccess();
         }
 
@@ -372,6 +392,7 @@ namespace DshGlobalSelection
                 _lastAutoCopied = autoCopy && copied;
                 try { _lastSavedBytes = new FileInfo(path).Length; } catch { _lastSavedBytes = 0; }
                 Log.Info("screenshot: " + action + " ok w=" + crop.PixelWidth + " h=" + crop.PixelHeight + " bytes=" + _lastSavedBytes + " autoCopy=" + autoCopy + " copied=" + copied + " name=" + Path.GetFileName(path));
+                StoreScreenshotHistory(crop, action);
                 if (autoCopy && !copied)
                 {
                     Log.Warn("screenshot: saved but auto copy failed");

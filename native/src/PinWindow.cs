@@ -58,6 +58,7 @@ namespace DshGlobalSelection
 
         public int Id { get; private set; }
         public string PinSource { get; private set; }
+        public string HistoryFilePath { get; set; }
         public int LeftPx { get { return _leftPx; } }
         public int TopPx { get { return _topPx; } }
         public int WidthPx { get { return _widthPx; } }
@@ -605,6 +606,7 @@ namespace DshGlobalSelection
             d["logicalW"] = _logical.PixelWidth; d["logicalH"] = _logical.PixelHeight;
             d["shadowPadPx"] = ShadowPadPx;
             d["selected"] = _selected;
+            d["historyFile"] = HistoryFilePath ?? "";
             d["glowColor"] = _shadow != null ? _shadow.Color.ToString() : "";
             d["glowOpacity"] = _shadow != null ? _shadow.Opacity : 0;
             d["borderColor"] = _borderBrush != null ? _borderBrush.Color.ToString() : "";

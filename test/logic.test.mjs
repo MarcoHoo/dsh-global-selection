@@ -24,6 +24,7 @@ test('target languages and default config stay aligned', () => {
   assert.equal(DEFAULTS.screenshotQuickSaveDir, '')
   assert.equal(DEFAULTS.pinHotkey, 'Alt+W')
   assert.equal(DEFAULTS.pinClickThroughHotkey, '')
+  assert.equal(DEFAULTS.pinHistoryRetention, '7d')
   assert.deepEqual(Object.keys(TARGETS).sort(), ['de', 'en', 'es', 'fr', 'ja', 'ko', 'pt', 'ru', 'zh'])
   assert.ok(MAX_TEXT_CHARS >= 8000)
 })
@@ -46,6 +47,7 @@ test('normalizeConfig fills defaults and rejects bad enum values', () => {
     screenshotQuickSaveDir: '  C:\\shots  ',
     pinHotkey: '  Alt+W ',
     pinClickThroughHotkey: '  Alt+F10 ',
+    pinHistoryRetention: '30d',
     translatePrompt: 123,
   })
   assert.equal(value.enabled, false)
@@ -63,17 +65,21 @@ test('normalizeConfig fills defaults and rejects bad enum values', () => {
   assert.equal(value.screenshotQuickSaveDir, 'C:\\shots')
   assert.equal(value.pinHotkey, 'Alt+W')
   assert.equal(value.pinClickThroughHotkey, 'Alt+F10')
+  assert.equal(value.pinHistoryRetention, '7d')
+  assert.equal(normalizeConfig({ ...DEFAULTS, pinHistoryRetention: '1m' }).pinHistoryRetention, '1m')
+  assert.equal(normalizeConfig({ ...DEFAULTS, pinHistoryRetention: 'forever' }).pinHistoryRetention, 'forever')
   assert.equal(value.translatePrompt, '')
 })
 
 test('helperConfig exposes only helper keys', () => {
   const helper = helperConfig({ ...DEFAULTS, model: 'x', translatePrompt: 'secret' })
-  assert.deepEqual(Object.keys(helper).sort(), ['appearance', 'autoCapture', 'enabled', 'hotkey', 'pinClickThroughHotkey', 'pinHotkey', 'screenshotAutoCopy', 'screenshotEnabled', 'screenshotHotkey', 'screenshotQuickSaveDir', 'showSource', 'skipDSH', 'targetLanguage'])
+  assert.deepEqual(Object.keys(helper).sort(), ['appearance', 'autoCapture', 'enabled', 'hotkey', 'pinClickThroughHotkey', 'pinHistoryRetention', 'pinHotkey', 'screenshotAutoCopy', 'screenshotEnabled', 'screenshotHotkey', 'screenshotQuickSaveDir', 'showSource', 'skipDSH', 'targetLanguage'])
   assert.equal('model' in helper, false)
   assert.equal('translatePrompt' in helper, false)
   assert.equal(helper.screenshotHotkey, 'Alt+Q')
   assert.equal(helper.pinHotkey, 'Alt+W')
   assert.equal(helper.pinClickThroughHotkey, '')
+  assert.equal(helper.pinHistoryRetention, '7d')
 })
 
 test('auto target: Chinese to English, other languages to Chinese', () => {

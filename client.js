@@ -29,6 +29,7 @@ window.__ModuleLoader__.load({
       screenshotQuickSaveDir: '',
       pinHotkey: 'Alt+W',
       pinClickThroughHotkey: '',
+      pinHistoryRetention: '7d',
       provider: '',
       model: '',
       reasoningEffort: '',
@@ -37,6 +38,7 @@ window.__ModuleLoader__.load({
 
     const TARGET_VALUES = ['auto', 'zh', 'en', 'ja', 'ko', 'fr', 'de', 'es', 'ru', 'pt']
     const APPEARANCE_VALUES = ['dark', 'light', 'system']
+    const PIN_HISTORY_RETENTION_VALUES = ['1d', '3d', '7d', '1m', 'forever']
 
     const ZH = {
       heroTitle: '选中文字，即刻翻译或复制',
@@ -106,6 +108,13 @@ window.__ModuleLoader__.load({
       pinClickThroughHotkeyLabel: '鼠标穿透切换快捷键（可选）',
       pinClickThroughHotkeyHint: '光标位于贴图上时按此键切换它的鼠标穿透；没有贴图时取消全部穿透。留空表示不设置（托盘菜单「取消全部贴图的鼠标穿透」始终可用）。',
       pinClickThroughHotkeyPlaceholder: '留空 = 不设置',
+      pinHistoryRetentionLabel: '贴图历史保留时间',
+      pinHistoryRetentionHint: '截图成功后会自动保存到本地 pin-history 目录，文件名带时间。超过这里所选时间的截图会自动清理；「永久」不自动清理。',
+      pinHistoryRetention1d: '1 天',
+      pinHistoryRetention3d: '3 天',
+      pinHistoryRetention7d: '7 天',
+      pinHistoryRetention1m: '一个月',
+      pinHistoryRetentionForever: '永久',
     }
 
     const EN = {
@@ -176,6 +185,13 @@ window.__ModuleLoader__.load({
       pinClickThroughHotkeyLabel: 'Click-through toggle hotkey (optional)',
       pinClickThroughHotkeyHint: 'With the cursor over a pin, press this chord to toggle its click-through; with no pin under the cursor, it turns click-through off for all pins. Leave empty for no hotkey (the tray menu item “Cancel all pin click-through” always works).',
       pinClickThroughHotkeyPlaceholder: 'Empty = unset',
+      pinHistoryRetentionLabel: 'Pin history retention',
+      pinHistoryRetentionHint: 'Successful screenshots are saved automatically to the local pin-history folder with a timestamped filename. Screenshots older than the selected period are deleted automatically; Forever disables cleanup.',
+      pinHistoryRetention1d: '1 day',
+      pinHistoryRetention3d: '3 days',
+      pinHistoryRetention7d: '7 days',
+      pinHistoryRetention1m: 'One month',
+      pinHistoryRetentionForever: 'Forever',
     }
 
     const CSS = `
@@ -541,6 +557,7 @@ window.__ModuleLoader__.load({
         screenshotQuickSaveDir: typeof input.screenshotQuickSaveDir === 'string' ? input.screenshotQuickSaveDir : DEFAULTS.screenshotQuickSaveDir,
         pinHotkey: typeof input.pinHotkey === 'string' ? input.pinHotkey : DEFAULTS.pinHotkey,
         pinClickThroughHotkey: typeof input.pinClickThroughHotkey === 'string' ? input.pinClickThroughHotkey : DEFAULTS.pinClickThroughHotkey,
+        pinHistoryRetention: PIN_HISTORY_RETENTION_VALUES.includes(input.pinHistoryRetention) ? input.pinHistoryRetention : DEFAULTS.pinHistoryRetention,
         provider: typeof input.provider === 'string' ? input.provider : '',
         model: typeof input.model === 'string' ? input.model : '',
         reasoningEffort: typeof input.reasoningEffort === 'string' ? input.reasoningEffort : '',
@@ -568,6 +585,16 @@ window.__ModuleLoader__.load({
         { value: 'dark', label: t('appearanceDark') },
         { value: 'light', label: t('appearanceLight') },
         { value: 'system', label: t('appearanceSystem') },
+      ]
+    }
+
+    function pinHistoryRetentionChoices(t) {
+      return [
+        { value: '1d', label: t('pinHistoryRetention1d') },
+        { value: '3d', label: t('pinHistoryRetention3d') },
+        { value: '7d', label: t('pinHistoryRetention7d') },
+        { value: '1m', label: t('pinHistoryRetention1m') },
+        { value: 'forever', label: t('pinHistoryRetentionForever') },
       ]
     }
 
@@ -830,6 +857,7 @@ window.__ModuleLoader__.load({
       const disabled = readOnly
       const targets = targetChoices(t)
       const appearances = appearanceChoices(t)
+      const pinHistoryRetentions = pinHistoryRetentionChoices(t)
 
       return h('div', { className: 'dgs-root', 'data-plugin': PACKAGE_NAME },
         h('style', null, CSS),
@@ -973,6 +1001,10 @@ window.__ModuleLoader__.load({
               placeholder: t('screenshotQuickSaveDirPlaceholder'), disabled, maxLength: 500,
               ariaLabel: t('screenshotQuickSaveDirLabel'),
               onCommit: (draft) => setField('screenshotQuickSaveDir', draft.trim()),
+            }),
+            h(SelectRow, {
+              label: t('pinHistoryRetentionLabel'), hint: t('pinHistoryRetentionHint'), value: value.pinHistoryRetention,
+              options: pinHistoryRetentions, disabled, onChange: (next) => { void setField('pinHistoryRetention', next) },
             }))),
 
         h('div', { className: 'dgs-foot' }, t('footer')))

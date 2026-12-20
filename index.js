@@ -53,6 +53,7 @@ export const Config = z.object({
   screenshotQuickSaveDir: z.string().default('').volatile(),
   pinHotkey: z.string().default('Alt+W').volatile(),
   pinClickThroughHotkey: z.string().default('').volatile(),
+  pinHistoryRetention: z.union(['1d', '3d', '7d', '1m', 'forever']).default('7d').volatile(),
   provider: z.string().default('').volatile(),
   model: z.string().default('').volatile(),
   reasoningEffort: z.string().default('').volatile(),

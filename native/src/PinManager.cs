@@ -19,6 +19,7 @@ namespace DshGlobalSelection
             public int LeftPx, TopPx;
             public double Scale, Opacity;
             public string Source;
+            public string HistoryPath;
         }
 
         private const int MaxPins = 50;
@@ -44,7 +45,9 @@ namespace DshGlobalSelection
         private long _lastSavedBytes;
         private PinWindow _selectedPin;
         private readonly List<PinHistoryEntry> _closedHistory = new List<PinHistoryEntry>();
+        private readonly HashSet<string> _consumedHistoryFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private bool _suppressHistory;
+        private string _lastHistorySavedPath = "";
 
         public PinManager(HostBridge host, HelperConfig cfg, Action<string, string> notify, Func<bool> screenshotActive, Func<bool> screenshotPinShortcut)
         {
@@ -103,6 +106,7 @@ namespace DshGlobalSelection
                     }
                 }
                 if (!_cfg.ScreenshotEnabled) CloseAllPins();
+                PruneScreenshotHistory();
             }
             catch (Exception ex) { Log.Exception("pin apply config", ex); }
         }
@@ -123,7 +127,7 @@ namespace DshGlobalSelection
                 // Snipaste-like: while any recently closed pins are recoverable, repeated
                 // presses of the pin hotkey bring them back one by one before the clipboard.
                 if (_closedHistory.Count > 0) RestoreClosedPin();
-                else PinFromClipboard();
+                else if (!TryRestoreScreenshotHistory()) PinFromClipboard();
             }
             catch (Exception ex) { Log.Exception("pin hotkey", ex); }
         }
@@ -173,6 +177,17 @@ namespace DshGlobalSelection
                 if (_notify != null) _notify("DSH 贴图", "剪贴板里没有图片。");
                 return false;
             }
+            PinWindow pin = PinCenteredAtCursor(img, "clipboard");
+            if (pin != null)
+            {
+                _lastAction = "pin-clipboard"; _lastError = "";
+                Log.Info("pin: clipboard pinned id=" + pin.Id + " w=" + img.PixelWidth + " h=" + img.PixelHeight + " scale=" + Math.Round(pin.ScaleFactor, 3));
+            }
+            return pin != null;
+        }
+
+        private PinWindow PinCenteredAtCursor(BitmapSource img, string source)
+        {
             Native.POINT cur;
             if (!Native.GetCursorPos(out cur)) cur = new Native.POINT(0, 0);
             Native.RECT work, mon; uint dpi;
@@ -190,13 +205,7 @@ namespace DshGlobalSelection
             int top = cur.Y - h / 2;
             if (work.Width >= w) left = Math.Max(work.Left, Math.Min(left, work.Right - w)); else left = work.Left;
             if (work.Height >= h) top = Math.Max(work.Top, Math.Min(top, work.Bottom - h)); else top = work.Top;
-            PinWindow pin = PinBitmap(img, left, top, sc, "clipboard");
-            if (pin != null)
-            {
-                _lastAction = "pin-clipboard"; _lastError = "";
-                Log.Info("pin: clipboard pinned id=" + pin.Id + " w=" + img.PixelWidth + " h=" + img.PixelHeight + " scale=" + Math.Round(sc, 3));
-            }
-            return pin != null;
+            return PinBitmap(img, left, top, sc, source);
         }
 
         public PinWindow PinBitmap(BitmapSource image, int leftPx, int topPx, double scale, string source)
@@ -279,6 +288,15 @@ namespace DshGlobalSelection
                 e.LeftPx = pin.LeftPx; e.TopPx = pin.TopPx;
                 e.Scale = pin.ScaleFactor; e.Opacity = pin.PinOpacity;
                 e.Source = pin.PinSource;
+                e.HistoryPath = pin.HistoryFilePath ?? "";
+                if (e.HistoryPath.Length == 0 && pin.LogicalImage != null)
+                {
+                    // Pins that did not already have a screenshot history file (clipboard / dev pins)
+                    // are persisted on close so they survive a restart too.
+                    string hp = SaveScreenshotHistory(pin.LogicalImage, "closed-pin");
+                    if (hp.Length > 0) e.HistoryPath = hp;
+                }
+                if (e.HistoryPath.Length > 0) _consumedHistoryFiles.Add(e.HistoryPath);
                 _closedHistory.Add(e);
                 while (_closedHistory.Count > MaxPinHistory) _closedHistory.RemoveAt(0);
                 Log.Info("pin: history push count=" + _closedHistory.Count);
@@ -294,9 +312,160 @@ namespace DshGlobalSelection
             if (pin == null) return false;
             _closedHistory.RemoveAt(_closedHistory.Count - 1);
             if (rec.Opacity > 0) pin.RestoreOpacity(rec.Opacity);
+            pin.HistoryFilePath = rec.HistoryPath ?? "";
             _lastAction = "pin-history"; _lastError = "";
             Log.Info("pin: restored history id=" + pin.Id + " remaining=" + _closedHistory.Count + " source=" + (rec.Source ?? ""));
             return true;
+        }
+
+        // ------------------------------------------------------------------
+        // persistent screenshot history
+        // ------------------------------------------------------------------
+        public static string ResolvePinHistoryDir()
+        {
+            string dir = null;
+            try
+            {
+                string logPath = Log.PathName;
+                if (!string.IsNullOrEmpty(logPath)) dir = Path.GetDirectoryName(logPath);
+            }
+            catch { }
+            if (string.IsNullOrEmpty(dir))
+            {
+                string baseDir = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                if (string.IsNullOrEmpty(baseDir)) baseDir = Path.GetTempPath();
+                dir = Path.Combine(baseDir, "dsh-global-selection");
+            }
+            return Path.Combine(dir, "pin-history");
+        }
+
+        private static int RetentionDays(string mode)
+        {
+            switch ((mode ?? "").Trim().ToLowerInvariant())
+            {
+                case "1d": return 1;
+                case "3d": return 3;
+                case "7d": return 7;
+                case "1m": return 30;
+                case "forever": return 0;
+                default: return 7;
+            }
+        }
+
+        /// <summary>Delete auto-saved screenshot history older than the configured retention period.</summary>
+        public void PruneScreenshotHistory()
+        {
+            try
+            {
+                int days = RetentionDays(_cfg != null ? _cfg.PinHistoryRetention : "7d");
+                if (days <= 0) return;
+                string dir = ResolvePinHistoryDir();
+                if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                DateTime cutoff = DateTime.UtcNow.AddDays(-days);
+                int removed = 0;
+                string[] files = Directory.GetFiles(dir, "DSH_PinHistory_*.png", SearchOption.TopDirectoryOnly);
+                for (int i = 0; i < files.Length; i++)
+                {
+                    try
+                    {
+                        if (File.GetLastWriteTimeUtc(files[i]) < cutoff)
+                        {
+                            File.Delete(files[i]);
+                            _consumedHistoryFiles.Remove(files[i]);
+                            removed++;
+                        }
+                    }
+                    catch (Exception ex) { Log.Warn("pin history prune skip: " + ex.GetType().Name); }
+                }
+                if (removed > 0) Log.Info("pin history: pruned expired files count=" + removed + " retention=" + (_cfg != null ? _cfg.PinHistoryRetention : ""));
+            }
+            catch (Exception ex) { Log.Exception("pin history prune", ex); }
+        }
+
+        private static List<string> ListScreenshotHistoryFiles()
+        {
+            List<string> result = new List<string>();
+            try
+            {
+                string dir = ResolvePinHistoryDir();
+                if (!Directory.Exists(dir)) return result;
+                FileInfo[] files = new DirectoryInfo(dir).GetFiles("DSH_PinHistory_*.png", SearchOption.TopDirectoryOnly);
+                Array.Sort(files, delegate(FileInfo a, FileInfo b) { return string.CompareOrdinal(b.Name, a.Name); });
+                for (int i = 0; i < files.Length; i++) result.Add(files[i].FullName);
+            }
+            catch (Exception ex) { Log.Exception("pin history list", ex); }
+            return result;
+        }
+
+        private static BitmapSource LoadScreenshotHistoryImage(string path)
+        {
+            try
+            {
+                byte[] bytes = File.ReadAllBytes(path);
+                using (MemoryStream ms = new MemoryStream(bytes))
+                {
+                    BitmapImage bmp = new BitmapImage();
+                    bmp.BeginInit();
+                    bmp.CacheOption = BitmapCacheOption.OnLoad;
+                    bmp.StreamSource = ms;
+                    bmp.EndInit();
+                    bmp.Freeze();
+                    if (bmp.PixelWidth > 0 && bmp.PixelHeight > 0) return bmp;
+                }
+            }
+            catch (Exception ex) { Log.Warn("pin history: cannot load " + Path.GetFileName(path) + " (" + ex.GetType().Name + ")"); }
+            return null;
+        }
+
+        public void MarkHistoryFileConsumed(string path)
+        {
+            if (!string.IsNullOrEmpty(path)) _consumedHistoryFiles.Add(path);
+        }
+
+        /// <summary>Auto-save a successful screenshot PNG into the persistent pin-history folder.</summary>
+        public string SaveScreenshotHistory(BitmapSource image, string action)
+        {
+            if (image == null) return "";
+            try
+            {
+                PruneScreenshotHistory();
+                string dir = ResolvePinHistoryDir();
+                Directory.CreateDirectory(dir);
+                DateTime now = DateTime.Now;
+                string name = "DSH_PinHistory_" + now.ToString("yyyy-MM-dd_HH-mm-ss-fff") + ".png";
+                string path = ScreenCaptureService.UniquePath(dir, name);
+                string err;
+                if (!ScreenCaptureService.SavePng(image, path, out err))
+                {
+                    Log.Warn("pin history: save failed action=" + (action ?? "") + " error=" + (err ?? ""));
+                    return "";
+                }
+                _lastHistorySavedPath = path;
+                Log.Info("pin history: saved action=" + (action ?? "") + " file=" + Path.GetFileName(path) + " w=" + image.PixelWidth + " h=" + image.PixelHeight);
+                return path;
+            }
+            catch (Exception ex) { Log.Exception("pin history save", ex); return ""; }
+        }
+
+        private bool TryRestoreScreenshotHistory()
+        {
+            PruneScreenshotHistory();
+            List<string> files = ListScreenshotHistoryFiles();
+            for (int i = 0; i < files.Count; i++)
+            {
+                string file = files[i];
+                if (_consumedHistoryFiles.Contains(file)) continue;
+                BitmapSource img = LoadScreenshotHistoryImage(file);
+                if (img == null) { _consumedHistoryFiles.Add(file); continue; }
+                PinWindow pin = PinCenteredAtCursor(img, "history");
+                if (pin == null) return false;
+                pin.HistoryFilePath = file;
+                _consumedHistoryFiles.Add(file);
+                _lastAction = "pin-history-file"; _lastError = "";
+                Log.Info("pin: restored screenshot history file=" + Path.GetFileName(file) + " id=" + pin.Id + " w=" + img.PixelWidth + " h=" + img.PixelHeight);
+                return true;
+            }
+            return false;
         }
 
         public void ClosePin(PinWindow pin)
@@ -322,6 +491,7 @@ namespace DshGlobalSelection
             finally { _suppressHistory = previousSuppress; }
             _pins.Clear();
             _closedHistory.Clear();
+            _consumedHistoryFiles.Clear();
         }
 
         // ------------------------------------------------------------------
@@ -457,6 +627,18 @@ namespace DshGlobalSelection
             d["lastSavedBytes"] = _lastSavedBytes;
             d["historyCount"] = _closedHistory.Count;
             d["selectedId"] = _selectedPin != null ? _selectedPin.Id : 0;
+            try
+            {
+                List<string> hfiles = ListScreenshotHistoryFiles();
+                int unconsumed = 0;
+                for (int i = 0; i < hfiles.Count; i++) if (!_consumedHistoryFiles.Contains(hfiles[i])) unconsumed++;
+                d["historyDir"] = ResolvePinHistoryDir();
+                d["historyFileCount"] = hfiles.Count;
+                d["historyUnconsumed"] = unconsumed;
+                d["lastHistorySavedPath"] = _lastHistorySavedPath;
+                d["pinHistoryRetention"] = _cfg != null ? _cfg.PinHistoryRetention : "";
+            }
+            catch { }
             List<object> arr = new List<object>();
             for (int i = 0; i < _pins.Count; i++) arr.Add(_pins[i].DevState());
             d["items"] = arr;
