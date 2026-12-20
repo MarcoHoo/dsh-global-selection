@@ -1042,12 +1042,26 @@ namespace DshGlobalSelection
             SetTool(next);
         }
 
+        private void ConvertActiveRedactionKind(ScreenshotTool target)
+        {
+            if (target != ScreenshotTool.Mosaic && target != ScreenshotTool.Blur) return;
+            ScreenshotAnnotation active = _preview != null ? _preview : ActiveAnnotation;
+            if (active == null || (active.Kind != ScreenshotTool.Mosaic && active.Kind != ScreenshotTool.Blur) || active.Kind == target) return;
+            string previous = active.Kind.ToString();
+            active.Kind = target;
+            Log.Info("screenshot: active redaction " + previous + " -> " + target);
+            _annotationLayer.InvalidateVisual();
+        }
+
         private void SetTool(ScreenshotTool t)
         {
+            ScreenshotTool previousTool = _tool;
             if (t == ScreenshotTool.Rectangle || t == ScreenshotTool.Ellipse) _lastShapeTool = t;
             if (t == ScreenshotTool.Arrow || t == ScreenshotTool.Line) _lastLineTool = t;
             if (t == ScreenshotTool.Mosaic || t == ScreenshotTool.Blur) _lastMosaicTool = t;
             _tool = t;
+            if ((previousTool == ScreenshotTool.Mosaic || previousTool == ScreenshotTool.Blur) && (t == ScreenshotTool.Mosaic || t == ScreenshotTool.Blur) && previousTool != t)
+                ConvertActiveRedactionKind(t);
             Log.Info("screenshot: tool " + _tool);
             ResetStatus();
             RebuildToolbar();
@@ -1060,8 +1074,8 @@ namespace DshGlobalSelection
             if (_tool == ScreenshotTool.Ellipse) { _tool = ScreenshotTool.Rectangle; _lastShapeTool = _tool; RebuildToolbar(); return true; }
             if (_tool == ScreenshotTool.Arrow) { _tool = ScreenshotTool.Line; _lastLineTool = _tool; RebuildToolbar(); return true; }
             if (_tool == ScreenshotTool.Line) { _tool = ScreenshotTool.Arrow; _lastLineTool = _tool; RebuildToolbar(); return true; }
-            if (_tool == ScreenshotTool.Mosaic) { _tool = ScreenshotTool.Blur; _lastMosaicTool = _tool; RebuildToolbar(); return true; }
-            if (_tool == ScreenshotTool.Blur) { _tool = ScreenshotTool.Mosaic; _lastMosaicTool = _tool; RebuildToolbar(); return true; }
+            if (_tool == ScreenshotTool.Mosaic) { SetTool(ScreenshotTool.Blur); return true; }
+            if (_tool == ScreenshotTool.Blur) { SetTool(ScreenshotTool.Mosaic); return true; }
             return false;
         }
 

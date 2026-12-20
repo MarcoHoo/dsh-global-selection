@@ -717,3 +717,9 @@ M3 明确不做：贴图上再次标注、文本/HTML/颜色贴图、贴图分�
 - 用户纠正：实时调整的马赛克/高斯模糊强度只想作用于当前激活的那个方框（带 8 个手柄的「最后标注」）；之前画好的马赛克/高斯模糊不要受影响。因此撤回 §12.4 的全量同步。
 - 实现：`SyncRedactionStrength` 改为 `SyncActiveRedactionStrength`。`CycleWidth` 改完 `_strokeWidth` 后，只在（a）当前正处于 Mosaic/Blur 工具组，或（b）正在拖拽的 `_preview` 时，取 `_preview != null ? _preview : ActiveAnnotation`；仅当该对象 Kind 为 Mosaic/Blur 时把它的 `WidthPx` 更新为 `_strokeWidth` 并 invalidate 图层。不再遍历 `_annotations` 或 `_redo`。其他工具调整笔画粗细时不会改动已画的隐私方框；每个方框保留自己被画出/上次被调整后的强度。设置页「初始笔画粗细」仍是新截图四类工具的共同初值；提示文字改为「只作用于当前激活（带手柄）的马赛克/高斯模糊方框」。
 - 验证：真实 ScreenshotOverlayWindow harness：Mosaic6→+2 得 Mosaic8（旧无其他）→Tab 到 Blur 画在 8 → +2 得 Mosaic8/Blur10（旧 Mosaic 保持 8）→Undo 后 Mosaic8→+1 得 Mosaic11（此时激活）→Redo 得 Mosaic11/Blur10（Blur 保留自己的 10）→+1 得 Mosaic11/Blur12 → 切 Rectangle 画在12 → +1 后 CurrentWidthPx13 而 Mosaic11/Blur12/Rectangle12 不变，OK=True。最终 exe 401,408 bytes SHA-256 `F93BE04FF64BB5B469EF3BC02852C2C3FD0768D4BD57AB85AD25526B2571A98D`，pid 69052；config/hotkey 正常。
+
+### 12.6 切换类型时激活方框跟随（2026-12-20 19:58）
+
+- 用户补充：从马赛克切到高斯模糊时，激活的那个马赛克框也要跟着切换为高斯模糊，反之亦然。
+- 实现：`SetTool` 记住 `previousTool`，当旧/新工具都在 Mosaic/Blur 组且不同，就调用 `ConvertActiveRedactionKind(target)`；该 helper 取 `_preview ?? ActiveAnnotation`，仅当其 Kind 为 Mosaic/Blur 时改为目标 Kind、写日志并 invalidate。`ToggleVariant` 的 Mosaic/Blur 分支改走 `SetTool(...)`，因此 `Tab`、面板里「马赛克 / 高斯模糊」按钮、`DevActivateTool` 都能触发；`M` 组退出/进入不触发。旧方框 Kind 不变，强度仍只由 §12.5 的 active-only sync 调整。
+- 验证：真实 ScreenshotOverlayWindow harness：画 Mosaic1 → Tab 后 Kind=Blur、tool=Blur → 画 Blur2 → Tab 后 [Blur,Mosaic]（只改激活第二个）→ DevActivateTool(blur) 后 [Blur,Blur] → 画 Blur3 → Tab 后 [Blur,Blur,Mosaic]；afterToggle/afterDevBlur/after3 全 true，OK=True。最终 exe 401,920 bytes SHA-256 `27289382D12FF243F05963A48C553C7D5D470B67D9AAC86C5BD77559E83E6D61`，pid 83712。
