@@ -97,7 +97,7 @@ To reinstall or use another profile, repeat the same steps. Disabling or uninsta
 
 ### Where screenshot history is stored
 
-- Location: **Settings → Screenshot → Pin default save path**; empty means `%LOCALAPPDATA%\dsh-global-selection\pin-history\`. Filenames carry local time: `DSH_PinHistory_yyyy-MM-dd_HH-mm-ss-fff.png` (milliseconds; a numeric suffix is added on collision). Changing the path switches to the new folder only; old files are not moved or deleted automatically.
+- Location: the default is `%LOCALAPPDATA%\dsh-global-selection\pin-history\`. Change it in **Settings → Screenshot → Pin default save path**; the **Open folder** button beside it opens that directory in Windows Explorer. Filenames carry local time: `DSH_PinHistory_yyyy-MM-dd_HH-mm-ss-fff.png` (milliseconds; a numeric suffix is added on collision). Changing the path switches to the new folder only; old files are not moved or deleted automatically.
 - Successful screenshots (copy / save / pin) are saved automatically; a cancelled screenshot is not. A pin without a corresponding screenshot file (for example one pinned from the clipboard) also saves its logical image here when closed.
 - `Alt+W` recall order: recently closed pins in memory → disk screenshot history (newest to oldest) → clipboard. Recalled files stay in the folder but are not recalled again in the same run; after a helper restart they start over from the newest file.
 - Retention: **Settings → Screenshot → Pin history retention** offers 1 day / 3 days / 7 days / One month (30 days) / Forever; the default is **7 days**. Expired files are pruned on startup, after a settings change and before each save. Forever disables pruning. Manual-save PNGs elsewhere are never touched.
@@ -133,8 +133,8 @@ The settings page has two groups: **Selection translation** (target language, sh
 | Screenshot → Pin hotkey | Default `Alt+W`; pins the clipboard image at the pointer; empty disables the global hotkey (the tray **从剪贴板贴图** entry still works). |
 | Screenshot → Click-through toggle hotkey (optional) | Empty by default; with the pointer over a pin it toggles that pin's click-through, with no pin under it it cancels click-through for all pins. The tray **取消全部贴图的鼠标穿透** item always works. |
 | Screenshot → Copy to clipboard on completion | On by default. Saving with `Ctrl+S` or confirming with Enter also copies the PNG; off leaves the clipboard to explicit copy only. |
-| Screenshot → Pin default save path | Successful screenshots are saved here and **Save pin as PNG…** starts here by default. Empty uses %LOCALAPPDATA%\dsh-global-selection\pin-history; absolute paths and environment variables are supported. |
-| Screenshot → Pin history retention | Successful screenshots are saved to the pin default save path with timestamped filenames; choose 1 day / 3 days / 7 days / One month (30 days) / Forever. Default: 7 days. Older files are cleaned automatically. |
+| Screenshot → Pin default save path | Pre-filled with %LOCALAPPDATA%\dsh-global-selection\pin-history. Successful screenshots are saved here and **Save pin as PNG…** starts here by default; the **Open folder** button opens this folder in Windows Explorer. Enter an absolute path. |
+| Screenshot → Pin history retention | Successful screenshots are saved to the pin default save path (with timestamped names); choose 1 day / 3 days / 7 days / One month (30 days) / Forever. Default: 7 days. Older files are cleaned automatically. |
 | Advanced → Custom translation prompt | Empty uses the built-in prompt. `{target}` is replaced by the target language name; if omitted, a target-language line is appended. Leave the field or press Ctrl+Enter to save. |
 | Advanced → Model provider / Model ID | Optional override for the translation model. Empty follows the DSH default model. |
 

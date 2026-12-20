@@ -36,6 +36,9 @@ const LOG_FILE = path.join(LOG_DIR, 'host.log')
 const MAX_LOG_BYTES = 256 * 1024
 const MAX_RESTART_ATTEMPTS = 6
 const HELPER_VERSION = '1.1.0'
+// Same default the native helper uses when pinSaveDir is empty; pre-filled so the UI
+// can hand an absolute Host path to desktopFiles.open for the Open-folder button.
+const DEFAULT_PIN_SAVE_DIR = path.join(LOG_DIR, 'pin-history')
 
 export const name = PACKAGE_NAME
 
@@ -50,7 +53,7 @@ export const Config = z.object({
   screenshotEnabled: z.boolean().default(true).volatile(),
   screenshotHotkey: z.string().default('Alt+Q').volatile(),
   screenshotAutoCopy: z.boolean().default(true).volatile(),
-  pinSaveDir: z.string().default('').volatile(),
+  pinSaveDir: z.string().default(DEFAULT_PIN_SAVE_DIR).volatile(),
   pinHotkey: z.string().default('Alt+W').volatile(),
   pinClickThroughHotkey: z.string().default('').volatile(),
   pinHistoryRetention: z.union(['1d', '3d', '7d', '1m', 'forever']).default('7d').volatile(),

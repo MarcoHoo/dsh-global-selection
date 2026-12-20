@@ -100,8 +100,13 @@ window.__ModuleLoader__.load({
       screenshotAutoCopyLabel: '完成时自动复制到剪贴板',
       screenshotAutoCopyHint: '保存（Ctrl+S）或按 Enter 完成截图时，同时把 PNG 复制到剪贴板。',
       pinSaveDirLabel: '贴图默认保存路径',
-      pinSaveDirHint: '成功截图会自动保存到这里，贴图的「另存为 PNG…」也默认从这里开始。留空 = %LOCALAPPDATA%\\dsh-global-selection\\pin-history；可填绝对路径或 %USERPROFILE% 这类环境变量。',
-      pinSaveDirPlaceholder: '留空 = %LOCALAPPDATA%\\dsh-global-selection\\pin-history',
+      pinSaveDirHint: '成功截图会自动保存到这里，贴图的「另存为 PNG…」也默认从这里开始。默认路径为 %LOCALAPPDATA%\\dsh-global-selection\\pin-history；可直接修改为其他绝对路径。',
+      pinSaveDirPlaceholder: '例如 D:\\Pins',
+      pinSaveDirOpen: '打开文件夹',
+      pinSaveDirOpening: '正在打开…',
+      pinSaveDirEmpty: '保存路径不能为空。',
+      pinSaveDirAbsolute: '请填写绝对路径，例如 D:\\Pins。',
+      pinSaveDirOpenFailed: '无法打开该文件夹。请确认路径存在，并确认当前是本机桌面版 DSH。',
       pinHotkeyLabel: '贴图快捷键',
       pinHotkeyHint: '按此快捷键把剪贴板里的图片贴到屏幕上（示例：Alt+W）；留空可关闭快捷键（仍可从托盘菜单选择「从剪贴板贴图」）。移出输入框或按 Enter 保存。',
       pinHotkeyPlaceholder: 'Alt+W',
@@ -177,8 +182,13 @@ window.__ModuleLoader__.load({
       screenshotAutoCopyLabel: 'Copy to clipboard on completion',
       screenshotAutoCopyHint: 'Also copies the PNG when you save (Ctrl+S) or complete with Enter.',
       pinSaveDirLabel: 'Pin default save path',
-      pinSaveDirHint: 'Successful screenshots are saved here automatically, and “Save pin as PNG…” starts here by default. Leave empty for %LOCALAPPDATA%\\dsh-global-selection\\pin-history; absolute paths and environment variables such as %USERPROFILE% work.',
-      pinSaveDirPlaceholder: 'Empty = %LOCALAPPDATA%\\dsh-global-selection\\pin-history',
+      pinSaveDirHint: 'Successful screenshots are saved here automatically, and “Save pin as PNG…” starts here by default. The default is %LOCALAPPDATA%\\dsh-global-selection\\pin-history; change it to another absolute path if you like.',
+      pinSaveDirPlaceholder: 'For example D:\\Pins',
+      pinSaveDirOpen: 'Open folder',
+      pinSaveDirOpening: 'Opening…',
+      pinSaveDirEmpty: 'The save path cannot be empty.',
+      pinSaveDirAbsolute: 'Enter an absolute path, for example D:\\Pins.',
+      pinSaveDirOpenFailed: 'Could not open this folder. Check that it exists and that you are using the local desktop DSH app.',
       pinHotkeyLabel: 'Pin hotkey',
       pinHotkeyHint: 'Press this chord to pin the clipboard image to the screen (example: Alt+W). Leave empty to disable the hotkey (the tray menu still works). Leave the field or press Enter to save.',
       pinHotkeyPlaceholder: 'Alt+W',
@@ -315,6 +325,7 @@ window.__ModuleLoader__.load({
 .dgs-control {
   flex: 0 0 auto;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
@@ -377,7 +388,26 @@ window.__ModuleLoader__.load({
 }
 .dgs-input.is-short { width: 132px; }
 .dgs-input.is-model { width: 220px; }
+.dgs-input.is-path { width: 260px; }
 .dgs-input::placeholder, .dgs-textarea::placeholder { color: var(--dsw-alias-label-secondary); opacity: 0.72; }
+.dgs-openDir {
+  flex: 0 0 auto;
+  height: 32px;
+  padding: 0 12px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 30px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
+}
+.dgs-openDir:hover:not(:disabled) { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-bg-overlay); }
+.dgs-openDir:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
+.dgs-openDir:disabled { cursor: default; opacity: 0.55; }
 .dgs-selectWrap { position: relative; display: inline-flex; align-items: center; max-width: 100%; }
 .dgs-select {
   appearance: none;
@@ -531,6 +561,7 @@ window.__ModuleLoader__.load({
 
     let localeService = null
     let fallbackTranslate = (key) => key
+    let desktopFilesRemote = null
 
     function useLocaleRevision() {
       const svc = localeService
@@ -742,7 +773,7 @@ window.__ModuleLoader__.load({
     function DraftRow({
       label, hint, value, placeholder, onCommit, disabled,
       multiline = false, maxLength = 200, inputClass = '', stacked = false,
-      ariaLabel,
+      ariaLabel, actionLabel, actionBusy = false, onAction,
     }) {
       const [draft, setDraft] = useState(value)
       const focusedRef = useRef(false)
@@ -809,7 +840,20 @@ window.__ModuleLoader__.load({
           h('div', { className: 'dgs-label' }, label),
           hint ? h('div', { className: 'dgs-hint' }, hint) : null),
         h('div', { className: 'dgs-control' },
-          h('input', { ...commonProps, type: 'text', className: `dgs-input ${inputClass}` })))
+          h('input', { ...commonProps, type: 'text', className: `dgs-input ${inputClass}` }),
+          actionLabel ? h('button', {
+            type: 'button',
+            className: 'dgs-openDir',
+            title: actionLabel,
+            'aria-label': actionLabel,
+            disabled: !!disabled || !!actionBusy,
+            onMouseDown: (event) => { event.preventDefault() },
+            onClick: () => { if (!disabled && !actionBusy && typeof onAction === 'function') onAction(draft) },
+          }, actionLabel) : null))
+    }
+
+    function isAbsoluteWindowsPath(path) {
+      return /^[A-Za-z]:[\\/]/.test(path) || path.startsWith('\\\\')
     }
 
     function ConfigPage(props) {
@@ -817,6 +861,7 @@ window.__ModuleLoader__.load({
       const t = props.t || fallbackTranslate
       const form = props.configForm
       const [error, setError] = useState('')
+      const [openingFolder, setOpeningFolder] = useState(false)
       const subscribe = useCallback((cb) => (form && typeof form.subscribe === 'function' ? form.subscribe(cb) : () => {}), [form])
       const getSnapshot = useCallback(() => (form && typeof form.getSnapshot === 'function'
         ? form.getSnapshot()
@@ -858,6 +903,38 @@ window.__ModuleLoader__.load({
       const targets = targetChoices(t)
       const appearances = appearanceChoices(t)
       const pinHistoryRetentions = pinHistoryRetentionChoices(t)
+      const pinSaveDirValue = (value.pinSaveDir || '').trim()
+      const validatePinSaveDir = (draft) => {
+        const next = String(draft ?? '').trim()
+        if (!next) return { path: '', error: t('pinSaveDirEmpty') }
+        if (!isAbsoluteWindowsPath(next)) return { path: '', error: t('pinSaveDirAbsolute') }
+        return { path: next, error: '' }
+      }
+      const commitPinSaveDir = (draft) => {
+        const checked = validatePinSaveDir(draft)
+        if (checked.error) { setError(checked.error); return Promise.resolve(false) }
+        return setField('pinSaveDir', checked.path)
+      }
+      const openPinSaveDir = async (draft) => {
+        const checked = validatePinSaveDir(draft)
+        if (checked.error) { setError(checked.error); return }
+        setError('')
+        setOpeningFolder(true)
+        try {
+          if (checked.path !== pinSaveDirValue) {
+            const ok = await commitPinSaveDir(checked.path)
+            if (!ok) return
+            await new Promise((resolve) => setTimeout(resolve, 250))
+          }
+          if (!desktopFilesRemote) throw new Error('desktopFiles unavailable')
+          const result = await desktopFilesRemote.open({ path: checked.path }, new AbortController().signal)
+          if (!result || !result.ok) throw new Error('desktopFiles.open failed')
+        } catch (_error) {
+          setError(t('pinSaveDirOpenFailed'))
+        } finally {
+          setOpeningFolder(false)
+        }
+      }
 
       return h('div', { className: 'dgs-root', 'data-plugin': PACKAGE_NAME },
         h('style', null, CSS),
@@ -998,9 +1075,12 @@ window.__ModuleLoader__.load({
             }),
             h(DraftRow, {
               label: t('pinSaveDirLabel'), hint: t('pinSaveDirHint'), value: value.pinSaveDir,
-              placeholder: t('pinSaveDirPlaceholder'), disabled, maxLength: 500,
+              placeholder: t('pinSaveDirPlaceholder'), disabled, maxLength: 500, inputClass: 'is-path',
               ariaLabel: t('pinSaveDirLabel'),
-              onCommit: (draft) => setField('pinSaveDir', draft.trim()),
+              onCommit: commitPinSaveDir,
+              actionLabel: openingFolder ? t('pinSaveDirOpening') : t('pinSaveDirOpen'),
+              actionBusy: openingFolder,
+              onAction: (draft) => { void openPinSaveDir(draft) },
             }),
             h(SelectRow, {
               label: t('pinHistoryRetentionLabel'), hint: t('pinHistoryRetentionHint'), value: value.pinHistoryRetention,
@@ -1058,6 +1138,14 @@ window.__ModuleLoader__.load({
         const dictionaries = { zh: ZH, en: EN }
         ctx.effect(() => ctx.locale.register(LOCALE_NS, dictionaries), 'dsh-global-selection: dictionaries')
         fallbackTranslate = ctx.locale.bind(LOCALE_NS)
+
+        ctx.inject(['remote', 'remote.desktopFiles'], (scope) => {
+          const remote = scope.remote.desktopFiles
+          desktopFilesRemote = remote
+          scope.effect(() => () => {
+            if (desktopFilesRemote === remote) desktopFilesRemote = null
+          }, 'dsh-global-selection: desktop files')
+        })
 
         ctx.inject(['configForms', 'slots'], (scope) => {
           const form = scope.configForms.get(ROW_ID)

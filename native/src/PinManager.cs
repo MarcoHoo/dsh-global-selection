@@ -370,9 +370,9 @@ namespace DshGlobalSelection
             try
             {
                 int days = RetentionDays(_cfg != null ? _cfg.PinHistoryRetention : "7d");
-                if (days <= 0) return;
                 string dir = GetPinHistoryDir();
                 if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                if (days <= 0) return;
                 DateTime cutoff = DateTime.UtcNow.AddDays(-days);
                 int removed = 0;
                 string[] files = Directory.GetFiles(dir, "DSH_PinHistory_*.png", SearchOption.TopDirectoryOnly);
