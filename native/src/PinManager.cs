@@ -1,0 +1,411 @@
+// PinManager.cs - M3 pinned-image lifecycle: clipboard/screenshot pinning,
+// hotkeys, multi-pin commands, click-through recovery and cleanup.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Microsoft.Win32;
+
+namespace DshGlobalSelection
+{
+    internal sealed class PinManager : IDisposable
+    {
+        private const int MaxPins = 50;
+        private readonly HostBridge _host;
+        private readonly HelperConfig _cfg;
+        private readonly Action<string, string> _notify;
+        private readonly Func<bool> _screenshotActive;
+        private readonly HotkeyManager _pinHotkey;
+        private readonly HotkeyManager _clickThroughHotkey;
+        private readonly List<PinWindow> _pins = new List<PinWindow>();
+        private bool _pinHotkeyInitialized;
+        private bool _ctHotkeyInitialized;
+        private bool _disposed;
+        private bool _allHidden;
+        private int _nextId = 1;
+        private string _lastAction = "none";
+        private string _lastError = "";
+        private int _lastCopiedW, _lastCopiedH;
+        private string _lastSavedPath = "";
+        private int _lastSavedW, _lastSavedH;
+        private long _lastSavedBytes;
+
+        public PinManager(HostBridge host, HelperConfig cfg, Action<string, string> notify, Func<bool> screenshotActive)
+        {
+            _host = host;
+            _cfg = cfg;
+            _notify = notify;
+            _screenshotActive = screenshotActive;
+            _pinHotkey = new HotkeyManager();
+            _pinHotkey.Pressed += delegate { OnPinHotkey(); };
+            _clickThroughHotkey = new HotkeyManager();
+            _clickThroughHotkey.Pressed += delegate { ToggleClickThroughAtCursor(); };
+        }
+
+        public int Count { get { return _pins.Count; } }
+        public bool PinsHidden { get { return _allHidden; } }
+        public bool IsPinHotkeyRegistered { get { return _pinHotkey.IsRegistered; } }
+        public string PinHotkeyError { get { return _pinHotkey.LastError; } }
+        public bool IsClickThroughHotkeyRegistered { get { return _clickThroughHotkey.IsRegistered; } }
+        public string ClickThroughHotkeyError { get { return _clickThroughHotkey.LastError; } }
+
+        // ------------------------------------------------------------------
+        // config / hotkeys
+        // ------------------------------------------------------------------
+        public void ApplyConfig(HelperConfig previous)
+        {
+            try
+            {
+                if (_disposed) return;
+                bool pinChanged = !_pinHotkeyInitialized || previous == null
+                    || !string.Equals(previous.PinHotkey ?? "", _cfg.PinHotkey ?? "", StringComparison.Ordinal)
+                    || previous.ScreenshotEnabled != _cfg.ScreenshotEnabled;
+                if (pinChanged)
+                {
+                    _pinHotkeyInitialized = true;
+                    string spec = _cfg.ScreenshotEnabled ? (_cfg.PinHotkey ?? "") : "";
+                    bool ok = _pinHotkey.Apply(spec);
+                    if (!ok && spec.Trim().Length > 0)
+                    {
+                        try { _host.SendLog("warn", "pin hotkey unavailable: " + spec); } catch { }
+                        if (_notify != null) _notify("DSH 贴图", "贴图快捷键 " + spec + " 注册失败，可能被 Snipaste 或其他程序占用。");
+                    }
+                }
+                bool ctChanged = !_ctHotkeyInitialized || previous == null
+                    || !string.Equals(previous.PinClickThroughHotkey ?? "", _cfg.PinClickThroughHotkey ?? "", StringComparison.Ordinal)
+                    || previous.ScreenshotEnabled != _cfg.ScreenshotEnabled;
+                if (ctChanged)
+                {
+                    _ctHotkeyInitialized = true;
+                    string spec2 = _cfg.ScreenshotEnabled ? (_cfg.PinClickThroughHotkey ?? "") : "";
+                    bool ok2 = _clickThroughHotkey.Apply(spec2);
+                    if (!ok2 && spec2.Trim().Length > 0)
+                    {
+                        try { _host.SendLog("warn", "pin click-through hotkey unavailable: " + spec2); } catch { }
+                        if (_notify != null) _notify("DSH 贴图", "鼠标穿透快捷键 " + spec2 + " 注册失败，可能被其他程序占用。");
+                    }
+                }
+                if (!_cfg.ScreenshotEnabled) CloseAllPins();
+            }
+            catch (Exception ex) { Log.Exception("pin apply config", ex); }
+        }
+
+        private void OnPinHotkey()
+        {
+            try
+            {
+                if (_disposed || !_cfg.ScreenshotEnabled) return;
+                if (_screenshotActive != null && _screenshotActive())
+                {
+                    Log.Info("pin hotkey ignored: screenshot session active");
+                    return;
+                }
+                PinFromClipboard();
+            }
+            catch (Exception ex) { Log.Exception("pin hotkey", ex); }
+        }
+
+        // ------------------------------------------------------------------
+        // pin creation
+        // ------------------------------------------------------------------
+        private static BitmapSource GetClipboardImage()
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                try
+                {
+                    if (System.Windows.Clipboard.ContainsImage())
+                    {
+                        BitmapSource img = System.Windows.Clipboard.GetImage();
+                        if (img != null)
+                        {
+                            try { if (img.CanFreeze) img.Freeze(); } catch { }
+                            if (img.PixelWidth > 0 && img.PixelHeight > 0) return img;
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    if (i == 3) Log.Exception("pin clipboard get", ex);
+                }
+                Thread.Sleep(30 + i * 25);
+            }
+            return null;
+        }
+
+        public bool PinFromClipboard()
+        {
+            if (_disposed) return false;
+            if (_pins.Count >= MaxPins)
+            {
+                _lastAction = "pin-limit"; _lastError = "max-pins";
+                if (_notify != null) _notify("DSH 贴图", "贴图数量已达上限（" + MaxPins + " 张）。");
+                return false;
+            }
+            BitmapSource img = GetClipboardImage();
+            if (img == null)
+            {
+                _lastAction = "pin-clipboard-empty"; _lastError = "no-image";
+                Log.Info("pin: clipboard has no image");
+                if (_notify != null) _notify("DSH 贴图", "剪贴板里没有图片。");
+                return false;
+            }
+            Native.POINT cur;
+            if (!Native.GetCursorPos(out cur)) cur = new Native.POINT(0, 0);
+            Native.RECT work, mon; uint dpi;
+            if (!Native.TryGetWorkArea(cur, out work, out mon, out dpi)) work = Native.GetVirtualScreenRect();
+            double sc = 1.0;
+            double maxW = Math.Max(32.0, work.Width * 0.9);
+            double maxH = Math.Max(32.0, work.Height * 0.9);
+            if (img.PixelWidth > maxW) sc = maxW / img.PixelWidth;
+            if (img.PixelHeight * sc > maxH) sc = maxH / img.PixelHeight;
+            if (sc < PinWindow.MinScale) sc = PinWindow.MinScale;
+            if (sc > 1.0) sc = 1.0;
+            int w = Math.Max(1, (int)Math.Round(img.PixelWidth * sc));
+            int h = Math.Max(1, (int)Math.Round(img.PixelHeight * sc));
+            int left = cur.X - w / 2;
+            int top = cur.Y - h / 2;
+            if (work.Width >= w) left = Math.Max(work.Left, Math.Min(left, work.Right - w)); else left = work.Left;
+            if (work.Height >= h) top = Math.Max(work.Top, Math.Min(top, work.Bottom - h)); else top = work.Top;
+            PinWindow pin = PinBitmap(img, left, top, sc, "clipboard");
+            if (pin != null)
+            {
+                _lastAction = "pin-clipboard"; _lastError = "";
+                Log.Info("pin: clipboard pinned id=" + pin.Id + " w=" + img.PixelWidth + " h=" + img.PixelHeight + " scale=" + Math.Round(sc, 3));
+            }
+            return pin != null;
+        }
+
+        public PinWindow PinBitmap(BitmapSource image, int leftPx, int topPx, double scale, string source)
+        {
+            if (_disposed || image == null || image.PixelWidth < 1 || image.PixelHeight < 1) return null;
+            if (_pins.Count >= MaxPins)
+            {
+                _lastAction = "pin-limit"; _lastError = "max-pins";
+                if (_notify != null) _notify("DSH 贴图", "贴图数量已达上限（" + MaxPins + " 张）。");
+                return null;
+            }
+            try
+            {
+                if (_allHidden)
+                {
+                    _allHidden = false;
+                    for (int i = 0; i < _pins.Count; i++) _pins[i].ShowAgain();
+                }
+                PinWindow pin = new PinWindow(this, _nextId++, image, leftPx, topPx, scale, source);
+                _pins.Add(pin);
+                pin.Show();
+                try { pin.Activate(); } catch { }
+                Log.Info("pin: created id=" + pin.Id + " source=" + (source ?? "") + " left=" + leftPx + " top=" + topPx + " size=" + pin.WidthPx + "x" + pin.HeightPx);
+                return pin;
+            }
+            catch (Exception ex)
+            {
+                _lastAction = "pin-failed"; _lastError = ex.GetType().Name;
+                Log.Exception("pin create", ex);
+                return null;
+            }
+        }
+
+        public void OnPinClosed(PinWindow pin)
+        {
+            if (pin == null) return;
+            _pins.Remove(pin);
+            if (_pins.Count == 0) _allHidden = false;
+            Log.Info("pin: closed id=" + pin.Id + " remaining=" + _pins.Count);
+        }
+
+        public void ClosePin(PinWindow pin)
+        {
+            if (pin == null) return;
+            try { pin.Close(); } catch (Exception ex) { Log.Exception("pin close", ex); }
+        }
+
+        public void CloseAllPins()
+        {
+            PinWindow[] copy = _pins.ToArray();
+            _allHidden = false;
+            for (int i = 0; i < copy.Length; i++)
+            {
+                try { copy[i].Close(); } catch { }
+            }
+            _pins.Clear();
+        }
+
+        // ------------------------------------------------------------------
+        // hide all / click-through recovery
+        // ------------------------------------------------------------------
+        public void ToggleHideAllPins()
+        {
+            if (_pins.Count == 0) return;
+            _allHidden = !_allHidden;
+            for (int i = 0; i < _pins.Count; i++)
+            {
+                if (_allHidden) _pins[i].Hide();
+                else _pins[i].ShowAgain();
+            }
+            _lastAction = _allHidden ? "pins-hidden" : "pins-shown";
+            Log.Info("pin: all hidden=" + _allHidden + " count=" + _pins.Count);
+        }
+
+        public void CancelAllClickThrough()
+        {
+            bool any = false;
+            for (int i = 0; i < _pins.Count; i++)
+            {
+                if (_pins[i].ClickThrough) { _pins[i].SetClickThrough(false); any = true; }
+            }
+            _lastAction = "pin-clickthrough-cancelled-all";
+            _lastError = "";
+            Log.Info("pin: cancel all click-through any=" + any);
+        }
+
+        public void ToggleClickThroughAtCursor()
+        {
+            Native.POINT p;
+            if (!Native.GetCursorPos(out p)) { CancelAllClickThrough(); return; }
+            ToggleClickThroughAtPoint(p.X, p.Y);
+        }
+
+        public void ToggleClickThroughAtPoint(int x, int y)
+        {
+            for (int i = _pins.Count - 1; i >= 0; i--)
+            {
+                PinWindow pin = _pins[i];
+                if (!pin.ContainsScreenPoint(x, y)) continue;
+                pin.SetClickThrough(!pin.ClickThrough);
+                _lastAction = pin.ClickThrough ? "pin-clickthrough-on" : "pin-clickthrough-off";
+                _lastError = "";
+                Log.Info("pin: click-through toggle id=" + pin.Id + " on=" + pin.ClickThrough);
+                return;
+            }
+            CancelAllClickThrough();
+        }
+
+        // ------------------------------------------------------------------
+        // copy / save (logical image: rotate/flip applied, no UI scale/opacity)
+        // ------------------------------------------------------------------
+        public void CopyPin(PinWindow pin)
+        {
+            if (pin == null) return;
+            BitmapSource img = pin.LogicalImage;
+            bool ok = ScreenCaptureService.SetClipboardImage(img);
+            _lastAction = ok ? "pin-copy" : "pin-copy-failed";
+            _lastError = ok ? "" : "clipboard";
+            if (ok) { _lastCopiedW = img.PixelWidth; _lastCopiedH = img.PixelHeight; }
+            Log.Info("pin: copy id=" + pin.Id + " ok=" + ok + " w=" + img.PixelWidth + " h=" + img.PixelHeight);
+            if (!ok && _notify != null) _notify("DSH 贴图", "复制贴图失败。");
+        }
+
+        public void SavePin(PinWindow pin)
+        {
+            if (pin == null) return;
+            try
+            {
+                SaveFileDialog dlg = new SaveFileDialog();
+                dlg.Title = "保存贴图";
+                dlg.Filter = "PNG 图片 (*.png)|*.png";
+                dlg.DefaultExt = ".png";
+                dlg.AddExtension = true;
+                dlg.FileName = "DSH_Pin_" + DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss") + ".png";
+                try { string dir = ScreenCaptureService.DefaultQuickSaveDir(); Directory.CreateDirectory(dir); dlg.InitialDirectory = dir; } catch { }
+                if (dlg.ShowDialog(pin) == true) SavePinTo(pin, dlg.FileName);
+            }
+            catch (Exception ex) { Log.Exception("pin save dialog", ex); }
+        }
+
+        public bool SavePinTo(PinWindow pin, string path)
+        {
+            if (pin == null || string.IsNullOrEmpty(path)) return false;
+            BitmapSource img = pin.LogicalImage;
+            string err;
+            bool ok = ScreenCaptureService.SavePng(img, path, out err);
+            if (ok)
+            {
+                _lastAction = "pin-save"; _lastError = "";
+                _lastSavedPath = path; _lastSavedW = img.PixelWidth; _lastSavedH = img.PixelHeight;
+                try { _lastSavedBytes = new FileInfo(path).Length; } catch { _lastSavedBytes = 0; }
+                Log.Info("pin: save ok id=" + pin.Id + " w=" + img.PixelWidth + " h=" + img.PixelHeight + " bytes=" + _lastSavedBytes);
+            }
+            else
+            {
+                _lastAction = "pin-save-failed"; _lastError = err ?? "save-failed";
+                Log.Warn("pin: save failed " + (err ?? ""));
+            }
+            return ok;
+        }
+
+        // ------------------------------------------------------------------
+        // dev state and hooks
+        // ------------------------------------------------------------------
+        public PinWindow PinByIndex(int index)
+        {
+            if (index < 0 || index >= _pins.Count) return null;
+            return _pins[index];
+        }
+
+        public Dictionary<string, object> DevState()
+        {
+            Dictionary<string, object> d = new Dictionary<string, object>();
+            d["count"] = _pins.Count;
+            d["allHidden"] = _allHidden;
+            d["pinHotkey"] = _cfg.PinHotkey;
+            d["pinHotkeyRegistered"] = IsPinHotkeyRegistered;
+            d["pinHotkeyError"] = PinHotkeyError;
+            d["pinClickThroughHotkey"] = _cfg.PinClickThroughHotkey;
+            d["pinClickThroughHotkeyRegistered"] = IsClickThroughHotkeyRegistered;
+            d["pinClickThroughHotkeyError"] = ClickThroughHotkeyError;
+            d["lastAction"] = _lastAction;
+            d["lastError"] = _lastError;
+            d["lastCopiedW"] = _lastCopiedW;
+            d["lastCopiedH"] = _lastCopiedH;
+            d["lastSavedPath"] = _lastSavedPath;
+            d["lastSavedW"] = _lastSavedW;
+            d["lastSavedH"] = _lastSavedH;
+            d["lastSavedBytes"] = _lastSavedBytes;
+            List<object> arr = new List<object>();
+            for (int i = 0; i < _pins.Count; i++) arr.Add(_pins[i].DevState());
+            d["items"] = arr;
+            return d;
+        }
+
+        public static BitmapSource MakeDevPattern(int width, int height)
+        {
+            int w = Math.Max(1, Math.Min(2048, width));
+            int h = Math.Max(1, Math.Min(2048, height));
+            int stride = w * 4;
+            byte[] px = new byte[stride * h];
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    int i = y * stride + x * 4;
+                    bool left = x < w / 2;
+                    bool top = y < h / 2;
+                    byte b, g, r;
+                    if (top && left) { r = 255; g = 0; b = 0; }
+                    else if (top && !left) { r = 0; g = 255; b = 0; }
+                    else if (!top && left) { r = 0; g = 0; b = 255; }
+                    else { r = 255; g = 255; b = 0; }
+                    px[i] = b; px[i + 1] = g; px[i + 2] = r; px[i + 3] = 255;
+                }
+            }
+            BitmapSource bs = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, px, stride);
+            bs.Freeze();
+            return bs;
+        }
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            try { _pinHotkey.Dispose(); } catch { }
+            try { _clickThroughHotkey.Dispose(); } catch { }
+            CloseAllPins();
+            Log.Info("pin manager disposed");
+        }
+    }
+}

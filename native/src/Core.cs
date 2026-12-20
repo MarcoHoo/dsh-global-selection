@@ -198,6 +198,8 @@ namespace DshGlobalSelection
         public string ScreenshotHotkey = "Alt+Q";
         public bool ScreenshotAutoCopy = true;
         public string ScreenshotQuickSaveDir = "";
+        public string PinHotkey = "Alt+W";
+        public string PinClickThroughHotkey = "";
 
         public HelperConfig Clone()
         {
@@ -213,6 +215,8 @@ namespace DshGlobalSelection
             c.ScreenshotHotkey = ScreenshotHotkey;
             c.ScreenshotAutoCopy = ScreenshotAutoCopy;
             c.ScreenshotQuickSaveDir = ScreenshotQuickSaveDir;
+            c.PinHotkey = PinHotkey;
+            c.PinClickThroughHotkey = PinClickThroughHotkey;
             return c;
         }
 
@@ -233,6 +237,10 @@ namespace DshGlobalSelection
             if (s != null) target.ScreenshotHotkey = s.Trim();
             s = Json.Str(cfg, "screenshotQuickSaveDir");
             if (s != null) target.ScreenshotQuickSaveDir = s.Trim();
+            s = Json.Str(cfg, "pinHotkey");
+            if (s != null) target.PinHotkey = s.Trim();
+            s = Json.Str(cfg, "pinClickThroughHotkey");
+            if (s != null) target.PinClickThroughHotkey = s.Trim();
             s = Json.Str(cfg, "appearance");
             if (s != null)
             {
@@ -249,7 +257,8 @@ namespace DshGlobalSelection
             return "enabled=" + Enabled + " autoCapture=" + AutoCapture + " hotkey='" + Hotkey + "' appearance=" + Appearance
                 + " showSource=" + ShowSource + " skipDSH=" + SkipDSH + " targetLanguage=" + TargetLanguage
                 + " screenshotEnabled=" + ScreenshotEnabled + " screenshotHotkey='" + ScreenshotHotkey + "' screenshotAutoCopy=" + ScreenshotAutoCopy
-                + " screenshotQuickSaveDir='" + ScreenshotQuickSaveDir + "'";
+                + " screenshotQuickSaveDir='" + ScreenshotQuickSaveDir + "'"
+                + " pinHotkey='" + PinHotkey + "' pinClickThroughHotkey='" + PinClickThroughHotkey + "'";
         }
     }
 

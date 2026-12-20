@@ -35,6 +35,8 @@ export const DEFAULTS = Object.freeze({
   screenshotHotkey: 'Alt+Q',
   screenshotAutoCopy: true,
   screenshotQuickSaveDir: '',
+  pinHotkey: 'Alt+W',
+  pinClickThroughHotkey: '',
   provider: '',
   model: '',
   reasoningEffort: '',
@@ -70,6 +72,8 @@ export function normalizeConfig(raw) {
     screenshotHotkey: stringValue(input.screenshotHotkey, DEFAULTS.screenshotHotkey).trim().slice(0, 80),
     screenshotAutoCopy: boolValue(input.screenshotAutoCopy, DEFAULTS.screenshotAutoCopy),
     screenshotQuickSaveDir: stringValue(input.screenshotQuickSaveDir, DEFAULTS.screenshotQuickSaveDir).trim().slice(0, 500),
+    pinHotkey: stringValue(input.pinHotkey, DEFAULTS.pinHotkey).trim().slice(0, 80),
+    pinClickThroughHotkey: stringValue(input.pinClickThroughHotkey, DEFAULTS.pinClickThroughHotkey).trim().slice(0, 80),
     provider: stringValue(input.provider, '').trim().slice(0, 160),
     model: stringValue(input.model, '').trim().slice(0, 200),
     reasoningEffort: stringValue(input.reasoningEffort, '').trim().slice(0, 40),
@@ -91,6 +95,8 @@ export function helperConfig(config) {
     screenshotHotkey: c.screenshotHotkey,
     screenshotAutoCopy: c.screenshotAutoCopy,
     screenshotQuickSaveDir: c.screenshotQuickSaveDir,
+    pinHotkey: c.pinHotkey,
+    pinClickThroughHotkey: c.pinClickThroughHotkey,
     targetLanguage: c.targetLanguage,
   }
 }

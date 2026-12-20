@@ -21,6 +21,7 @@ namespace DshGlobalSelection
     internal sealed class ScreenshotOverlayWindow : Window
     {
         public event Action CopyRequested;
+        public event Action PinRequested;
         public event Action SaveRequested;
         public event Action QuickSaveRequested;
         public event Action CancelRequested;
@@ -356,6 +357,7 @@ namespace DshGlobalSelection
             _root.MouseMove += OnRootMouseMove;
             _root.MouseLeftButtonUp += OnRootMouseLeftUp;
             _root.MouseRightButtonDown += OnRootMouseRightDown;
+            _root.MouseDown += OnRootMouseDown;
             _root.LostMouseCapture += OnLostMouseCapture;
         }
 
@@ -531,7 +533,7 @@ namespace DshGlobalSelection
             row.Children.Add(MakeToolButton("redo", false, CanRedo, "重做（Ctrl+Y）", delegate { Redo(); }));
             row.Children.Add(MakeSep());
             row.Children.Add(MakeToolButton("close", false, true, "取消截图（Esc）", delegate { RaiseCancel(); }));
-            row.Children.Add(MakeToolButton("pin", false, false, "贴图 · 将在 M3 提供", null));
+            row.Children.Add(MakeToolButton("pin", false, true, "贴到屏幕（Ctrl+T / 中键）", delegate { RaisePin(); }));
             row.Children.Add(MakeToolButton("save", false, true, "保存为 PNG（Ctrl+S；Shift 点击 = 快速保存）", delegate { if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0) RaiseQuickSave(); else RaiseSave(); }));
             row.Children.Add(MakeToolButton("copy", false, true, "复制到剪贴板（Enter / Ctrl+C）", delegate { RaiseCopy(); }));
             bar.Child = row;
@@ -1596,6 +1598,20 @@ namespace DshGlobalSelection
             RaiseCancel();
         }
 
+        private void OnRootMouseDown(object sender, MouseButtonEventArgs e)
+        {
+            if (_closing || e.ChangedButton != MouseButton.Middle) return;
+            if (IsInToolbar(e.OriginalSource)) return;
+            if (IsInTextBox(e.OriginalSource)) return;
+            if (_textEditing) CommitActiveText();
+            if (!_hasSelection || _gesture != Gesture.None) return;
+            Point pos = e.GetPosition(_root);
+            int px, py; DipToPixel(pos, out px, out py);
+            if (!PointInSelection(px, py)) return;
+            e.Handled = true;
+            RaisePin();
+        }
+
         private void OnPreviewMouseWheel(object sender, MouseWheelEventArgs e)
         {
             if (_closing || _textEditing) return;
@@ -2359,6 +2375,7 @@ namespace DshGlobalSelection
             if (e.Key == Key.Enter) { if (_hasSelection) { e.Handled = true; RaiseCopy(); } return; }
             if (e.Key == Key.C && ctrl) { if (_hasSelection) { e.Handled = true; RaiseCopy(); } return; }
             if (e.Key == Key.S && ctrl) { if (_hasSelection) { e.Handled = true; if (shift) RaiseQuickSave(); else RaiseSave(); } return; }
+            if (e.Key == Key.T && ctrl) { if (_hasSelection) { e.Handled = true; RaisePin(); } return; }
             if (e.Key == Key.Z && ctrl && !shift) { Undo(); e.Handled = true; return; }
             if (e.Key == Key.Z && ctrl && shift) { ClearAllAnnotations(); e.Handled = true; return; }
             if (e.Key == Key.Y && ctrl) { Redo(); e.Handled = true; return; }
@@ -2418,6 +2435,7 @@ namespace DshGlobalSelection
         }
 
         private void RaiseCopy() { if (!_closing && _hasSelection && _gesture == Gesture.None) { Action a = CopyRequested; if (a != null) a(); } }
+        private void RaisePin() { if (!_closing && _hasSelection && _gesture == Gesture.None && _selection.Width > 0 && _selection.Height > 0) { Action a = PinRequested; if (a != null) a(); } }
         private void RaiseSave() { if (!_closing && _hasSelection && _gesture == Gesture.None) { Action a = SaveRequested; if (a != null) a(); } }
         private void RaiseQuickSave() { if (!_closing && _hasSelection && _gesture == Gesture.None) { Action a = QuickSaveRequested; if (a != null) a(); } }
         private void RaiseCancel() { if (!_closing) { Action a = CancelRequested; if (a != null) a(); } }
@@ -2441,6 +2459,7 @@ namespace DshGlobalSelection
             switch (name)
             {
                 case "copy": RaiseCopy(); return true;
+                case "pin": RaisePin(); return true;
                 case "save": RaiseSave(); return true;
                 case "quick-save": RaiseQuickSave(); return true;
                 case "cancel": RaiseCancel(); return true;

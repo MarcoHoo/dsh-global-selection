@@ -18,6 +18,11 @@ namespace DshGlobalSelection
         private readonly Action _togglePause;
         private readonly Func<bool> _openDsh;
         private readonly Action _startScreenshot;
+        private readonly Action _pinFromClipboard;
+        private readonly Func<int> _getPinCount;
+        private readonly Func<bool> _pinsHidden;
+        private readonly Action _togglePinsHidden;
+        private readonly Action _cancelAllPinClickThrough;
         private readonly Icon _icon;
         private readonly bool _ownsIcon;
         private readonly ContextMenuStrip _nativeMenu;
@@ -25,7 +30,9 @@ namespace DshGlobalSelection
         private bool _disposed;
 
         public TrayService(Func<Palette> getPalette, Func<HelperConfig> getConfig, Func<bool> isPaused,
-            Action togglePause, Func<bool> openDsh, string iconPath, Action startScreenshot)
+            Action togglePause, Func<bool> openDsh, string iconPath, Action startScreenshot,
+            Action pinFromClipboard, Func<int> getPinCount, Func<bool> pinsHidden,
+            Action togglePinsHidden, Action cancelAllPinClickThrough)
         {
             _getPalette = getPalette;
             _getConfig = getConfig;
@@ -33,6 +40,11 @@ namespace DshGlobalSelection
             _togglePause = togglePause;
             _openDsh = openDsh;
             _startScreenshot = startScreenshot;
+            _pinFromClipboard = pinFromClipboard;
+            _getPinCount = getPinCount;
+            _pinsHidden = pinsHidden;
+            _togglePinsHidden = togglePinsHidden;
+            _cancelAllPinClickThrough = cancelAllPinClickThrough;
 
             _notify = new NotifyIcon();
             _nativeMenu = BuildNativeMenu();
@@ -83,6 +95,34 @@ namespace DshGlobalSelection
                         try { if (_startScreenshot != null) _startScreenshot(); } catch (Exception ex) { Log.Exception("tray screenshot", ex); }
                     };
                     menu.Items.Add(shot);
+
+                    ToolStripMenuItem pinClip = new ToolStripMenuItem(cfg.ScreenshotEnabled ? "从剪贴板贴图" : "从剪贴板贴图 · 已关闭");
+                    pinClip.Enabled = cfg.ScreenshotEnabled;
+                    if (cfg.ScreenshotEnabled && !string.IsNullOrEmpty(cfg.PinHotkey)) pinClip.ShortcutKeyDisplayString = cfg.PinHotkey;
+                    pinClip.Click += delegate
+                    {
+                        try { if (_pinFromClipboard != null) _pinFromClipboard(); } catch (Exception ex) { Log.Exception("tray pin clipboard", ex); }
+                    };
+                    menu.Items.Add(pinClip);
+
+                    int pinCount = _getPinCount != null ? _getPinCount() : 0;
+                    if (pinCount > 0)
+                    {
+                        bool hidden = _pinsHidden != null && _pinsHidden();
+                        ToolStripMenuItem hidePins = new ToolStripMenuItem(hidden ? "显示全部贴图" : "隐藏全部贴图");
+                        hidePins.Click += delegate
+                        {
+                            try { if (_togglePinsHidden != null) _togglePinsHidden(); } catch (Exception ex) { Log.Exception("tray hide pins", ex); }
+                        };
+                        menu.Items.Add(hidePins);
+
+                        ToolStripMenuItem cancelThrough = new ToolStripMenuItem("取消全部贴图的鼠标穿透");
+                        cancelThrough.Click += delegate
+                        {
+                            try { if (_cancelAllPinClickThrough != null) _cancelAllPinClickThrough(); } catch (Exception ex) { Log.Exception("tray cancel pin click-through", ex); }
+                        };
+                        menu.Items.Add(cancelThrough);
+                    }
 
                     ToolStripMenuItem pause = new ToolStripMenuItem(paused ? "继续划词" : "暂停划词");
                     pause.Click += delegate

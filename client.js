@@ -27,6 +27,8 @@ window.__ModuleLoader__.load({
       screenshotHotkey: 'Alt+Q',
       screenshotAutoCopy: true,
       screenshotQuickSaveDir: '',
+      pinHotkey: 'Alt+W',
+      pinClickThroughHotkey: '',
       provider: '',
       model: '',
       reasoningEffort: '',
@@ -88,8 +90,8 @@ window.__ModuleLoader__.load({
       saveFailed: '保存失败，请稍后重试。',
       readOnly: '当前配置为只读，无法在此修改。',
       footer: '更改会自动保存并立即生效，无需重启。翻译请求直接调用 DSH 模型，不会写入会话记录。运行日志位于 %LOCALAPPDATA%\\dsh-global-selection。',
-      screenshotEnabledLabel: '启用截图功能',
-      screenshotEnabledHint: '独立于划词功能：关闭划词不会影响截图。这里控制截图快捷键与托盘入口。',
+      screenshotEnabledLabel: '启用截图与贴图功能',
+      screenshotEnabledHint: '独立于划词功能：关闭划词不会影响截图。这里控制截图/贴图快捷键、贴图与托盘入口；关闭时现有贴图也会全部关闭。',
       screenshotHotkeyLabel: '截图快捷键',
       screenshotHotkeyHint: '按此快捷键进入区域截图；留空可关闭快捷键（仍可从托盘菜单选择「截图…」）。示例：Alt+Q。移出输入框或按 Enter 保存。',
       screenshotHotkeyPlaceholder: 'Alt+Q',
@@ -98,6 +100,12 @@ window.__ModuleLoader__.load({
       screenshotQuickSaveDirLabel: '快速保存目录',
       screenshotQuickSaveDirHint: 'Ctrl+Shift+S 会把 PNG 保存到这里。留空使用「图片\\dsh-global-selection」；也可以填写绝对路径。',
       screenshotQuickSaveDirPlaceholder: '留空 = 图片\\dsh-global-selection',
+      pinHotkeyLabel: '贴图快捷键',
+      pinHotkeyHint: '按此快捷键把剪贴板里的图片贴到屏幕上（示例：Alt+W）；留空可关闭快捷键（仍可从托盘菜单选择「从剪贴板贴图」）。移出输入框或按 Enter 保存。',
+      pinHotkeyPlaceholder: 'Alt+W',
+      pinClickThroughHotkeyLabel: '鼠标穿透切换快捷键（可选）',
+      pinClickThroughHotkeyHint: '光标位于贴图上时按此键切换它的鼠标穿透；没有贴图时取消全部穿透。留空表示不设置（托盘菜单「取消全部贴图的鼠标穿透」始终可用）。',
+      pinClickThroughHotkeyPlaceholder: '留空 = 不设置',
     }
 
     const EN = {
@@ -152,8 +160,8 @@ window.__ModuleLoader__.load({
       saveFailed: 'Could not save. Please try again.',
       readOnly: 'Configuration is read-only here.',
       footer: 'Changes save automatically and apply immediately without a restart. Translation calls the DSH model directly and is not written into conversation history. Logs live in %LOCALAPPDATA%\\dsh-global-selection.',
-      screenshotEnabledLabel: 'Enable screenshots',
-      screenshotEnabledHint: 'Independent of selection actions: turning selection off does not disable screenshots. Controls the screenshot hotkey and tray entry.',
+      screenshotEnabledLabel: 'Enable screenshots and pinning',
+      screenshotEnabledHint: 'Independent of selection actions: turning selection off does not disable screenshots. Also gates pinning, both screenshot/pin hotkeys and tray entries; turning it off closes all pins.',
       screenshotHotkeyLabel: 'Screenshot hotkey',
       screenshotHotkeyHint: 'Press this chord to start a region screenshot. Leave empty to disable the global hotkey (the tray menu still works). Example: Alt+Q. Leave the field or press Enter to save.',
       screenshotHotkeyPlaceholder: 'Alt+Q',
@@ -162,6 +170,12 @@ window.__ModuleLoader__.load({
       screenshotQuickSaveDirLabel: 'Quick-save folder',
       screenshotQuickSaveDirHint: 'Ctrl+Shift+S saves PNG files here. Leave empty for Pictures\\dsh-global-selection; absolute paths are supported.',
       screenshotQuickSaveDirPlaceholder: 'Empty = Pictures\\dsh-global-selection',
+      pinHotkeyLabel: 'Pin hotkey',
+      pinHotkeyHint: 'Press this chord to pin the clipboard image to the screen (example: Alt+W). Leave empty to disable the hotkey (the tray menu still works). Leave the field or press Enter to save.',
+      pinHotkeyPlaceholder: 'Alt+W',
+      pinClickThroughHotkeyLabel: 'Click-through toggle hotkey (optional)',
+      pinClickThroughHotkeyHint: 'With the cursor over a pin, press this chord to toggle its click-through; with no pin under the cursor, it turns click-through off for all pins. Leave empty for no hotkey (the tray menu item “Cancel all pin click-through” always works).',
+      pinClickThroughHotkeyPlaceholder: 'Empty = unset',
     }
 
     const CSS = `
@@ -525,6 +539,8 @@ window.__ModuleLoader__.load({
         screenshotHotkey: typeof input.screenshotHotkey === 'string' ? input.screenshotHotkey : DEFAULTS.screenshotHotkey,
         screenshotAutoCopy: typeof input.screenshotAutoCopy === 'boolean' ? input.screenshotAutoCopy : DEFAULTS.screenshotAutoCopy,
         screenshotQuickSaveDir: typeof input.screenshotQuickSaveDir === 'string' ? input.screenshotQuickSaveDir : DEFAULTS.screenshotQuickSaveDir,
+        pinHotkey: typeof input.pinHotkey === 'string' ? input.pinHotkey : DEFAULTS.pinHotkey,
+        pinClickThroughHotkey: typeof input.pinClickThroughHotkey === 'string' ? input.pinClickThroughHotkey : DEFAULTS.pinClickThroughHotkey,
         provider: typeof input.provider === 'string' ? input.provider : '',
         model: typeof input.model === 'string' ? input.model : '',
         reasoningEffort: typeof input.reasoningEffort === 'string' ? input.reasoningEffort : '',
@@ -920,6 +936,32 @@ window.__ModuleLoader__.load({
                   return Promise.resolve(false)
                 }
                 return setField('screenshotHotkey', next)
+              },
+            }),
+            h(DraftRow, {
+              label: t('pinHotkeyLabel'), hint: t('pinHotkeyHint'), value: value.pinHotkey,
+              placeholder: t('pinHotkeyPlaceholder'), disabled,
+              maxLength: 80, inputClass: 'is-short', ariaLabel: t('pinHotkeyLabel'),
+              onCommit: (draft) => {
+                const next = draft.trim()
+                if (hotkeySyntaxProblem(next) !== null) {
+                  setError(t('hotkeyInvalid'))
+                  return Promise.resolve(false)
+                }
+                return setField('pinHotkey', next)
+              },
+            }),
+            h(DraftRow, {
+              label: t('pinClickThroughHotkeyLabel'), hint: t('pinClickThroughHotkeyHint'), value: value.pinClickThroughHotkey,
+              placeholder: t('pinClickThroughHotkeyPlaceholder'), disabled,
+              maxLength: 80, inputClass: 'is-short', ariaLabel: t('pinClickThroughHotkeyLabel'),
+              onCommit: (draft) => {
+                const next = draft.trim()
+                if (hotkeySyntaxProblem(next) !== null) {
+                  setError(t('hotkeyInvalid'))
+                  return Promise.resolve(false)
+                }
+                return setField('pinClickThroughHotkey', next)
               },
             }),
             h(Switch, {

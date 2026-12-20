@@ -1,6 +1,6 @@
 # 截图与贴图功能规划（Snipaste 基础能力）
 
-> 状态：规划稿 v0.5 · 2026-12-20 · **M1、M2 已实现并经用户验收；M3 已完成规划审查（§11，尚未开始实现）；M4–M5 尚未开始**
+> 状态：规划稿 v0.6 · 2026-12-20 · **M1、M2 已实现并经用户验收；M3 贴图已按 §11 实施并验证（§11.7）；M4–M5 尚未开始**
 > 基线版本：v1.1.0 及 2026-12-20 的文字不换行修复（main，`222ded4`）；截图功能早期在 `feat/screenshot` 开发后已合入 main
 > 用户已确认的六项决策见 §0；M1 的实现与验证见 `docs/VERIFICATION.md`。
 > 对 Snipaste 的参考：除官方资料外，2026-12-19 已在本机 Snipaste（exe 版本 2.11.3）上实际触发截图覆盖层并核对运行日志（见 §1.4）。
@@ -293,7 +293,7 @@ index.js (DSH Host) ── NDJSON stdio ──► GlobalSelection.exe (C# 5 / WP
 
 **后续仍待确认**：M2 的工具细项与颜色/粗细规格（开始 M2 时）；M3 的贴图变换细节（开始 M3 时）。
 
-> **2026-12-20 更新**：M3 规划已审查（§11）；贴图默认快捷键改为 `Alt+W`；M3 尚未开始实现。
+> **2026-12-20 更新**：M3 规划已审查（§11）并已实施（§11.7）；贴图默认快捷键改为 `Alt+W`。
 
 ## 9. M1 实施记录
 
@@ -494,9 +494,9 @@ index.js (DSH Host) ── NDJSON stdio ──► GlobalSelection.exe (C# 5 / WP
 - dev：新增 `dev-screenshot-key`（Enter 通过 WPF `PreviewKeyDown`→`KeyDown` 路由验证）与 `dev-screenshot-typing` 把光标放到末尾；`DevState` 增加 `textBoxWidthPx`、`textBoxExtentWidthDip`、`textBoxViewportHeightDip`、`textBoxViewportWidthDip`、`textBoxTextWrapping`、`textBoxVerticalScrollBarVisibility`、`textBoxHorizontalScrollBarVisibility`、`textBoxLineCount`；`--dev` 使用独立 mutex（`Local\DSHGlobalSelection-dev`）以便与正在运行的生产 helper 并行测试。
 - 验证（stage dev harness，150% DPI，选区 1000×500）：45/45 PASS，详见 VERIFICATION 末节。
 
-## 11. M3 贴图规划审查与细化（2026-12-20，v0.1 审查稿；M3 尚未开始）
+## 11. M3 贴图规划审查与细化（2026-12-20，v0.1 → 实施 v1.0）
 
-> 触发：用户询问下一阶段是否 M3、要求审查规划，并将贴图快捷键改为 `Alt+W`。以下在 §3.4 / §4 / §6.4 基础上修正过时点并补齐实现/验收口径；M1、M2 已完成验收，M3 需用户确认本审查稿后再实施。
+> 触发：用户询问下一阶段是否 M3、要求审查规划，并将贴图快捷键改为 `Alt+W`。以下在 §3.4 / §4 / §6.4 基础上修正过时点并补齐实现/验收口径；用户已于 2026-12-20 确认 §11.6 全部建议并实施，结果见 §11.7。
 
 ### 11.1 一句话目标
 
@@ -568,10 +568,18 @@ M3 明确不做：贴图上再次标注、文本/HTML/颜色贴图、贴图分�
 - 双击 / `Esc` / `Ctrl+W` / 右键关闭只关当前贴图；`screenshotEnabled=false` 或退出助手后无窗口/无句柄残留。
 - 150% DPI、双 3840×2160（含跨屏/负坐标）下位置与尺寸无偏移；`node --test`、dev harness、真实输入记录写入 VERIFICATION。
 
-### 11.6 需要你确认（建议值已写进上文）
+### 11.6 用户确认（2026-12-20；全部按建议）
 
 1. `screenshotEnabled` 同时管截图与贴图，不另设贴图开关（建议：是）。
 2. 右键复制/保存用「逻辑图」（旋转/翻转生效、原分辨率、不含缩放/透明度）（建议：是）。
 3. 穿透恢复 = 托盘「取消全部穿透」+ 可选全局热键（默认空）；是否要给默认键？（建议：先托盘 + 可配置空热键）。
 4. 「隐藏全部贴图」放托盘，另配全局热键与否？（建议：先托盘；全局热键可选）。
 5. 截图时是否自动隐藏已有贴图？（建议：M3 不隐藏，所见即所得）。
+
+### 11.7 实施记录（2026-12-20）
+
+- 用户确认 §11.6 全部 5 项建议：`screenshotEnabled` 同管截图与贴图；复制/保存用逻辑图；穿透恢复为托盘 + 可选全局热键（默认空）；隐藏全部放托盘；截图不自动隐藏已有贴图。
+- 新增 `native/src/PinWindow.cs` / `PinManager.cs`；`ScreenshotOverlayWindow` 启用图钉按钮并新增 `PinRequested`、`Ctrl+T`、中键处理；`ScreenshotController` 用 `CurrentCrop()` 的合成图创建贴图后 `CloseAfterSuccess()`（不改剪贴板，`lastAction=pin`）；`AppHost` 创建/销毁 PinManager 并接入托盘回调与 dev 状态；`TrayService` 新增「从剪贴板贴图」「隐藏/显示全部贴图」「取消全部贴图的鼠标穿透」；`Core.cs` 增加 `PinHotkey=Alt+W` 与 `PinClickThroughHotkey=""`。
+- 配置：`logic.js` / `index.js` / `client.js` 的 DEFAULTS/schema/normalize/helperConfig/设置页与中英文案新增两个快捷键；设置项的「启用截图与贴图功能」开关同时控制截图与贴图。
+- 实现要点：`AllowsTransparency=true` 的 WPF 分层窗口（`Window.Opacity` 管透明度）+ `WS_EX_TRANSPARENT` 才能真实点击穿透（仅加 `WS_EX_TRANSPARENT` 不行；窗口创建后再用 `SetWindowLongPtr` 加 `WS_EX_LAYERED` 会被系统忽略）。滚轮 1.1×/格（10%–400%），透明度 5%/格（10%–100%）；缩放锚点为光标、键盘为中心；旋转保持中心；中键重置 100% 大小与不透明（保留旋转/翻转）；最多 50 张；热键冲突托盘气泡提示。
+- 验证：见 VERIFICATION 末节「M3 pin windows」——dev harness 55/55、真实鼠标点击穿透测试（被覆盖窗口点击计数 0→1，取消穿透后不再增加）、真实 `Ctrl+T` 与鼠标中键贴图、像素级旋转/翻转检查、真实屏幕截图确认贴图可见。

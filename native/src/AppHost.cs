@@ -20,6 +20,7 @@ namespace DshGlobalSelection
 
         private SelectionController _controller;
         private ScreenshotController _screenshot;
+        private PinManager _pins;
         private TrayService _tray;
         private Application _app;
         private bool _started;
@@ -70,6 +71,11 @@ namespace DshGlobalSelection
                 {
                     if (_tray != null) _tray.ShowBalloon(title, text);
                 });
+                _pins = new PinManager(_bridge, _cfg, delegate(string title, string text)
+                {
+                    if (_tray != null) _tray.ShowBalloon(title, text);
+                }, delegate { return _screenshot != null && _screenshot.IsActive; });
+                _screenshot.Pins = _pins;
                 _tray = new TrayService(
                     delegate { return _controller.CurrentPalette; },
                     delegate { return _cfg; },
@@ -77,7 +83,12 @@ namespace DshGlobalSelection
                     delegate { _controller.TogglePauseLocal(); _tray.Refresh(); },
                     OpenDsh,
                     _iconPath,
-                    delegate { if (_screenshot != null) _screenshot.StartFromTray(); });
+                    delegate { if (_screenshot != null) _screenshot.StartFromTray(); },
+                    delegate { if (_pins != null) _pins.PinFromClipboard(); },
+                    delegate { return _pins != null ? _pins.Count : 0; },
+                    delegate { return _pins != null && _pins.PinsHidden; },
+                    delegate { if (_pins != null) _pins.ToggleHideAllPins(); },
+                    delegate { if (_pins != null) _pins.CancelAllClickThrough(); });
                 _controller.OutsideMouseDown = delegate { if (_tray != null) _tray.CloseMenu(); };
                 _controller.TrayMenuOpenProvider = delegate { return _tray != null && _tray.MenuHwnd != IntPtr.Zero; };
                 _controller.TrayMenuHwndProvider = delegate { return _tray != null ? _tray.MenuHwnd : IntPtr.Zero; };
@@ -206,6 +217,7 @@ namespace DshGlobalSelection
             _disposed = true;
             UnhookSystemTheme();
             try { if (_screenshot != null) _screenshot.Dispose(); } catch (Exception ex) { Log.Exception("dispose screenshot", ex); }
+            try { if (_pins != null) _pins.Dispose(); } catch (Exception ex) { Log.Exception("dispose pins", ex); }
             try { if (_controller != null) _controller.Dispose(); } catch (Exception ex) { Log.Exception("dispose controller", ex); }
             try { _bridge.Dispose(); } catch { }
             try { if (_tray != null) _tray.Dispose(); } catch (Exception ex) { Log.Exception("dispose tray", ex); }
@@ -301,6 +313,7 @@ namespace DshGlobalSelection
             Log.Info("config applied: " + _cfg.Describe());
             if (_controller != null) _controller.ApplyConfig(before);
             if (_screenshot != null) _screenshot.ApplyConfig(before);
+            if (_pins != null) _pins.ApplyConfig(before);
             if (_tray != null) _tray.Refresh();
         }
 
@@ -401,6 +414,133 @@ namespace DshGlobalSelection
                 case "dev-state":
                     SendDevState();
                     break;
+                case "dev-cursor":
+                    {
+                        int cxp = Json.Int(msg, "x") ?? 0;
+                        int cyp = Json.Int(msg, "y") ?? 0;
+                        bool cok = Native.SetCursorPos(cxp, cyp);
+                        Log.Info("dev-cursor x=" + cxp + " y=" + cyp + " ok=" + cok);
+                        SendDevState();
+                        break;
+                    }
+                case "dev-pin-create":
+                    {
+                        int w = Json.Int(msg, "w") ?? 120;
+                        int h = Json.Int(msg, "h") ?? 80;
+                        int x = Json.Int(msg, "x") ?? 100;
+                        int y = Json.Int(msg, "y") ?? 100;
+                        PinWindow pin = _pins != null ? _pins.PinBitmap(PinManager.MakeDevPattern(w, h), x, y, 1.0, "dev") : null;
+                        Log.Info("dev-pin-create ok=" + (pin != null) + " w=" + w + " h=" + h + " x=" + x + " y=" + y);
+                        SendDevState();
+                        break;
+                    }
+                case "dev-pin-clipboard":
+                    {
+                        string mode = Json.Str(msg, "mode") ?? "image";
+                        int w = Json.Int(msg, "w") ?? 120;
+                        int h = Json.Int(msg, "h") ?? 80;
+                        ClipboardSnapshot snap = ClipboardSnapshot.Capture();
+                        bool pinOk = false;
+                        try
+                        {
+                            if (mode == "empty")
+                            {
+                                try { System.Windows.Clipboard.Clear(); } catch { }
+                            }
+                            else
+                            {
+                                ScreenCaptureService.SetClipboardImage(PinManager.MakeDevPattern(w, h));
+                            }
+                            pinOk = _pins != null && _pins.PinFromClipboard();
+                        }
+                        catch (Exception ex) { Log.Exception("dev-pin-clipboard", ex); }
+                        try { if (snap.Captured) snap.Restore(); } catch (Exception ex) { Log.Exception("dev-pin-clipboard restore", ex); }
+                        Log.Info("dev-pin-clipboard mode=" + Safe(mode) + " ok=" + pinOk);
+                        SendDevState();
+                        break;
+                    }
+                case "dev-pin-drag":
+                    {
+                        int index = Json.Int(msg, "index") ?? 0;
+                        int dx = Json.Int(msg, "dx") ?? 0;
+                        int dy = Json.Int(msg, "dy") ?? 0;
+                        PinWindow pin = _pins != null ? _pins.PinByIndex(index) : null;
+                        if (pin != null)
+                        {
+                            int cx = pin.LeftPx + pin.WidthPx / 2, cy = pin.TopPx + pin.HeightPx / 2;
+                            pin.DevDragBegin(cx, cy);
+                            pin.DevDragMove(cx + dx, cy + dy);
+                            pin.DevDragEnd();
+                        }
+                        Log.Info("dev-pin-drag index=" + index + " dx=" + dx + " dy=" + dy + " ok=" + (pin != null));
+                        SendDevState();
+                        break;
+                    }
+                case "dev-pin-key":
+                    {
+                        int index = Json.Int(msg, "index") ?? 0;
+                        string key = Json.Str(msg, "key") ?? "";
+                        PinWindow pin = _pins != null ? _pins.PinByIndex(index) : null;
+                        bool ok = pin != null && pin.DevKey(key);
+                        Log.Info("dev-pin-key index=" + index + " key=" + Safe(key) + " handled=" + ok);
+                        SendDevState();
+                        break;
+                    }
+                case "dev-pin-wheel":
+                    {
+                        int index = Json.Int(msg, "index") ?? 0;
+                        int delta = Json.Int(msg, "delta") ?? 120;
+                        bool ctrl = Json.Bool(msg, "ctrl") ?? false;
+                        PinWindow pin = _pins != null ? _pins.PinByIndex(index) : null;
+                        if (pin != null)
+                        {
+                            int ax = Json.Int(msg, "x") ?? (pin.LeftPx + pin.WidthPx / 2);
+                            int ay = Json.Int(msg, "y") ?? (pin.TopPx + pin.HeightPx / 2);
+                            pin.DevWheel(delta, ctrl, ax, ay);
+                        }
+                        Log.Info("dev-pin-wheel index=" + index + " delta=" + delta + " ctrl=" + ctrl + " ok=" + (pin != null));
+                        SendDevState();
+                        break;
+                    }
+                case "dev-pin-action":
+                    {
+                        int index = Json.Int(msg, "index") ?? 0;
+                        string action = Json.Str(msg, "action") ?? "";
+                        string path = Json.Str(msg, "path") ?? "";
+                        PinWindow pin = _pins != null ? _pins.PinByIndex(index) : null;
+                        if (pin != null && _pins != null)
+                        {
+                            if (action == "copy")
+                            {
+                                ClipboardSnapshot snap = ClipboardSnapshot.Capture();
+                                _pins.CopyPin(pin);
+                                try { if (snap.Captured) snap.Restore(); } catch (Exception ex) { Log.Exception("dev pin copy restore", ex); }
+                            }
+                            else if (action == "save") _pins.SavePinTo(pin, path);
+                            else if (action == "clickthrough") pin.SetClickThrough(!pin.ClickThrough);
+                            else if (action == "close") _pins.ClosePin(pin);
+                            else if (action == "reset") pin.DevResetSizeAndOpacity();
+                        }
+                        Log.Info("dev-pin-action index=" + index + " action=" + Safe(action) + " ok=" + (pin != null));
+                        SendDevState();
+                        break;
+                    }
+                case "dev-pin-hideall":
+                    if (_pins != null) _pins.ToggleHideAllPins();
+                    SendDevState();
+                    break;
+                case "dev-pin-cancel-clickthrough":
+                    if (_pins != null) _pins.CancelAllClickThrough();
+                    SendDevState();
+                    break;
+                case "dev-pin-clickthrough-point":
+                    {
+                        int px = Json.Int(msg, "x") ?? 0;
+                        int py = Json.Int(msg, "y") ?? 0;
+                        if (_pins != null) _pins.ToggleClickThroughAtPoint(px, py);
+                        SendDevState();
+                        break;
+                    }
                 case "dev-history-hover":
                     {
                         string hid = Json.Str(msg, "id") ?? "";
@@ -515,6 +655,22 @@ namespace DshGlobalSelection
                             }
                             catch (Exception ex) { Log.Exception("dev snapshot tray", ex); }
                         }
+                        if ((target == "pins" || target == "pin" || target == "both") && _pins != null && !string.IsNullOrEmpty(dir))
+                        {
+                            try
+                            {
+                                Directory.CreateDirectory(dir);
+                                string prefix = string.IsNullOrEmpty(name) ? "" : name + "-";
+                                for (int i = 0; i < _pins.Count; i++)
+                                {
+                                    PinWindow pw = _pins.PinByIndex(i);
+                                    if (pw == null || !pw.IsVisible) continue;
+                                    string pf = Path.Combine(dir, prefix + "pin-" + i + ".png");
+                                    if (PreviewRenderer.SnapshotWindow(pw, pf)) files.Add(pf);
+                                }
+                            }
+                            catch (Exception ex) { Log.Exception("dev snapshot pins", ex); }
+                        }
                         Dictionary<string, object> res = new Dictionary<string, object>();
                         res["type"] = "dev-snapshot-done";
                         res["files"] = files.ToArray();
@@ -539,6 +695,11 @@ namespace DshGlobalSelection
                 {
                     try { d["screenshot"] = _screenshot.DevState(); } catch (Exception ex) { Log.Exception("screenshot dev state", ex); }
                 }
+                if (_pins != null)
+                {
+                    try { d["pins"] = _pins.DevState(); } catch (Exception ex) { Log.Exception("pins dev state", ex); }
+                }
+                try { Native.POINT cp; if (Native.GetCursorPos(out cp)) d["cursorPx"] = new int[] { cp.X, cp.Y }; } catch { }
                 _bridge.SendDevState(d);
             }
             catch (Exception ex) { Log.Exception("dev state", ex); }

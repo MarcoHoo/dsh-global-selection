@@ -25,6 +25,7 @@ namespace DshGlobalSelection
         private bool _busy;
         private ScreenCaptureSnapshot _snapshot;
         private ScreenshotOverlayWindow _overlay;
+        private PinManager _pins;
         private IntPtr _previousForeground = IntPtr.Zero;
 
         private int _sessionCount = 0;
@@ -54,6 +55,7 @@ namespace DshGlobalSelection
         public bool IsHotkeyRegistered { get { return _hotkey != null && _hotkey.IsRegistered; } }
         public string HotkeyError { get { return _hotkey != null ? _hotkey.LastError : ""; } }
         public Window OverlayWindow { get { return _overlay; } }
+        public PinManager Pins { get { return _pins; } set { _pins = value; } }
 
         // ------------------------------------------------------------------
         // config / hotkey
@@ -74,6 +76,7 @@ namespace DshGlobalSelection
                     if (!ok && spec.Trim().Length > 0)
                     {
                         try { _host.SendLog("warn", "screenshot hotkey unavailable: " + spec); } catch { }
+                        if (_notify != null) _notify("DSH 截图", "截图快捷键 " + spec + " 注册失败，可能被 Snipaste 或其他程序占用。");
                     }
                 }
                 if (!_cfg.ScreenshotEnabled && _overlay != null)
@@ -143,6 +146,7 @@ namespace DshGlobalSelection
                 w.CopyRequested += delegate { OnCopyRequested(); };
                 w.SaveRequested += delegate { OnSaveRequested(); };
                 w.QuickSaveRequested += delegate { OnQuickSaveRequested(); };
+                w.PinRequested += delegate { OnPinRequested(); };
                 w.CancelRequested += delegate { CancelSession("user"); };
                 w.Closed += delegate(object s, EventArgs e) { FinishSession(s as ScreenshotOverlayWindow); };
                 _overlay = w;
@@ -308,6 +312,32 @@ namespace DshGlobalSelection
             SaveAndFinish(crop, path, "quick-save");
         }
 
+        private void OnPinRequested()
+        {
+            if (_overlay == null || _busy) return;
+            if (_pins == null)
+            {
+                _overlay.SetStatus("贴图尚未就绪", true);
+                return;
+            }
+            string err;
+            BitmapSource crop = CurrentCrop(out err);
+            if (crop == null) { Fail("pin-failed", "贴图失败：选区无效", err); return; }
+            Int32Rect sel = _overlay.SelectionPx;
+            int screenX = _snapshot.Bounds.Left + sel.X;
+            int screenY = _snapshot.Bounds.Top + sel.Y;
+            PinWindow pin = _pins.PinBitmap(crop, screenX, screenY, 1.0, "screenshot");
+            if (pin == null)
+            {
+                _overlay.SetStatus("贴图失败：图片为空或数量已达上限", true);
+                return;
+            }
+            _lastAction = "pin";
+            _lastError = "";
+            Log.Info("screenshot: pin ok w=" + crop.PixelWidth + " h=" + crop.PixelHeight + " at " + screenX + "," + screenY);
+            CloseAfterSuccess();
+        }
+
         private void SaveAndFinish(BitmapSource crop, string path, string action)
         {
             if (_overlay == null || _busy) return;
@@ -411,6 +441,7 @@ namespace DshGlobalSelection
             switch (t)
             {
                 case "copy": _overlay.DevClickButton("copy"); return "ok";
+                case "pin": _overlay.DevClickButton("pin"); return "ok";
                 case "save": _overlay.DevClickButton("save"); return "ok";
                 case "quick-save": case "quicksave": _overlay.DevClickButton("quick-save"); return "ok";
                 case "cancel": _overlay.DevClickButton("cancel"); return "ok";

@@ -31,11 +31,14 @@ namespace DshGlobalSelection
         public const long WS_EX_TOPMOST = 0x00000008L;
         public const long WS_EX_NOACTIVATE = 0x08000000L;
         public const long WS_EX_APPWINDOW = 0x00040000L;
+        public const long WS_EX_TRANSPARENT = 0x00000020L;
+        public const long WS_EX_LAYERED = 0x00080000L;
         public const uint SWP_NOSIZE = 0x0001;
         public const uint SWP_NOMOVE = 0x0002;
         public const uint SWP_NOZORDER = 0x0004;
         public const uint SWP_NOACTIVATE = 0x0010;
         public const uint SWP_SHOWWINDOW = 0x0040;
+        public const uint SWP_FRAMECHANGED = 0x0020;
         public const int SW_RESTORE = 9;
         public const int SW_SHOW = 5;
         public const uint MONITOR_DEFAULTTONEAREST = 2;
@@ -181,6 +184,10 @@ namespace DshGlobalSelection
 
         [DllImport("user32.dll")]
         public static extern bool GetCursorPos(out POINT p);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        public static extern bool SetCursorPos(int x, int y);
+
 
         [DllImport("user32.dll")]
         public static extern IntPtr MonitorFromPoint(POINT pt, uint flags);
