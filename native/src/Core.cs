@@ -197,7 +197,7 @@ namespace DshGlobalSelection
         public bool ScreenshotEnabled = true;
         public string ScreenshotHotkey = "Alt+Q";
         public bool ScreenshotAutoCopy = true;
-        public string ScreenshotQuickSaveDir = "";
+        public string PinSaveDir = "";
         public string PinHotkey = "Alt+W";
         public string PinClickThroughHotkey = "";
         public string PinHistoryRetention = "7d";
@@ -215,7 +215,7 @@ namespace DshGlobalSelection
             c.ScreenshotEnabled = ScreenshotEnabled;
             c.ScreenshotHotkey = ScreenshotHotkey;
             c.ScreenshotAutoCopy = ScreenshotAutoCopy;
-            c.ScreenshotQuickSaveDir = ScreenshotQuickSaveDir;
+            c.PinSaveDir = PinSaveDir;
             c.PinHotkey = PinHotkey;
             c.PinClickThroughHotkey = PinClickThroughHotkey;
             c.PinHistoryRetention = PinHistoryRetention;
@@ -237,8 +237,8 @@ namespace DshGlobalSelection
             if (s != null) target.Hotkey = s.Trim();
             s = Json.Str(cfg, "screenshotHotkey");
             if (s != null) target.ScreenshotHotkey = s.Trim();
-            s = Json.Str(cfg, "screenshotQuickSaveDir");
-            if (s != null) target.ScreenshotQuickSaveDir = s.Trim();
+            s = Json.Str(cfg, "pinSaveDir");
+            if (s != null) target.PinSaveDir = s.Trim();
             s = Json.Str(cfg, "pinHotkey");
             if (s != null) target.PinHotkey = s.Trim();
             s = Json.Str(cfg, "pinClickThroughHotkey");
@@ -265,7 +265,7 @@ namespace DshGlobalSelection
             return "enabled=" + Enabled + " autoCapture=" + AutoCapture + " hotkey='" + Hotkey + "' appearance=" + Appearance
                 + " showSource=" + ShowSource + " skipDSH=" + SkipDSH + " targetLanguage=" + TargetLanguage
                 + " screenshotEnabled=" + ScreenshotEnabled + " screenshotHotkey='" + ScreenshotHotkey + "' screenshotAutoCopy=" + ScreenshotAutoCopy
-                + " screenshotQuickSaveDir='" + ScreenshotQuickSaveDir + "'"
+                + " pinSaveDir='" + PinSaveDir + "'"
                 + " pinHotkey='" + PinHotkey + "' pinClickThroughHotkey='" + PinClickThroughHotkey + "'"
                 + " pinHistoryRetention='" + PinHistoryRetention + "'";
         }

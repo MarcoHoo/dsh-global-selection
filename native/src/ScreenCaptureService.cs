@@ -157,7 +157,7 @@ namespace DshGlobalSelection
             return false;
         }
 
-        public static string DefaultQuickSaveDir()
+        public static string DefaultScreenshotSaveDir()
         {
             string pics = "";
             try { pics = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures); } catch { }
@@ -167,18 +167,6 @@ namespace DshGlobalSelection
             }
             if (string.IsNullOrEmpty(pics)) pics = Environment.CurrentDirectory;
             return Path.Combine(pics, "dsh-global-selection");
-        }
-
-        public static string ResolveQuickSaveDir(string configured)
-        {
-            string dir = (configured ?? "").Trim();
-            if (dir.Length == 0) return DefaultQuickSaveDir();
-            try
-            {
-                dir = Environment.ExpandEnvironmentVariables(dir);
-                return Path.GetFullPath(dir);
-            }
-            catch { return dir; }
         }
 
         public static string BuildFileName(DateTime localNow)

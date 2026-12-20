@@ -1,5 +1,5 @@
 // ScreenshotController.cs - M1 screenshot session lifecycle: Alt+Q/tray entry,
-// frozen-frame overlay, clipboard capture, PNG save/quick-save and hotkey config.
+// frozen-frame overlay, clipboard capture, PNG save and hotkey config.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -145,7 +145,6 @@ namespace DshGlobalSelection
                 ScreenshotOverlayWindow w = new ScreenshotOverlayWindow(snap.Image, snap.Bounds, p, _cfg.ScreenshotAutoCopy);
                 w.CopyRequested += delegate { OnCopyRequested(); };
                 w.SaveRequested += delegate { OnSaveRequested(); };
-                w.QuickSaveRequested += delegate { OnQuickSaveRequested(); };
                 w.PinRequested += delegate { OnPinRequested(); };
                 w.CancelRequested += delegate { CancelSession("user"); };
                 w.Closed += delegate(object s, EventArgs e) { FinishSession(s as ScreenshotOverlayWindow); };
@@ -285,7 +284,7 @@ namespace DshGlobalSelection
                 string err;
                 BitmapSource crop = CurrentCrop(out err);
                 if (crop == null) { _lastAction = "save-failed"; _lastError = err; _overlay.SetStatus("保存失败：选区无效，请重新框选", true); return; }
-                string dir = ScreenCaptureService.ResolveQuickSaveDir(_cfg.ScreenshotQuickSaveDir);
+                string dir = ScreenCaptureService.DefaultScreenshotSaveDir();
                 SaveFileDialog dlg = new SaveFileDialog();
                 dlg.Title = "保存截图";
                 dlg.Filter = "PNG 图片 (*.png)|*.png";
@@ -315,16 +314,6 @@ namespace DshGlobalSelection
             finally { _busy = false; }
         }
 
-        private void OnQuickSaveRequested()
-        {
-            if (_overlay == null || _busy) return;
-            string err;
-            BitmapSource crop = CurrentCrop(out err);
-            if (crop == null) { _lastAction = "quick-save-failed"; _lastError = err; _overlay.SetStatus("保存失败：选区无效，请重新框选", true); return; }
-            string dir = ScreenCaptureService.ResolveQuickSaveDir(_cfg.ScreenshotQuickSaveDir);
-            string path = ScreenCaptureService.UniquePath(dir, ScreenCaptureService.BuildFileName(DateTime.Now));
-            SaveAndFinish(crop, path, "quick-save");
-        }
 
         private void OnPinRequested()
         {
@@ -471,7 +460,6 @@ namespace DshGlobalSelection
                 case "copy": _overlay.DevClickButton("copy"); return "ok";
                 case "pin": _overlay.DevClickButton("pin"); return "ok";
                 case "save": _overlay.DevClickButton("save"); return "ok";
-                case "quick-save": case "quicksave": _overlay.DevClickButton("quick-save"); return "ok";
                 case "cancel": _overlay.DevClickButton("cancel"); return "ok";
                 case "undo": _overlay.DevUndo(); return "ok";
                 case "redo": _overlay.DevRedo(); return "ok";
@@ -525,7 +513,6 @@ namespace DshGlobalSelection
             d["hotkeyRegistered"] = IsHotkeyRegistered;
             d["hotkeyError"] = HotkeyError;
             d["autoCopy"] = _cfg.ScreenshotAutoCopy;
-            d["quickSaveDir"] = ScreenCaptureService.ResolveQuickSaveDir(_cfg.ScreenshotQuickSaveDir);
             d["active"] = _overlay != null;
             d["overlayVisible"] = _overlay != null && _overlay.IsVisible;
             d["phase"] = _overlay != null ? _overlay.Phase : "idle";

@@ -321,7 +321,7 @@ namespace DshGlobalSelection
         // ------------------------------------------------------------------
         // persistent screenshot history
         // ------------------------------------------------------------------
-        public static string ResolvePinHistoryDir()
+        public static string DefaultPinHistoryDir()
         {
             string dir = null;
             try
@@ -337,6 +337,18 @@ namespace DshGlobalSelection
                 dir = Path.Combine(baseDir, "dsh-global-selection");
             }
             return Path.Combine(dir, "pin-history");
+        }
+
+        private string GetPinHistoryDir()
+        {
+            string configured = _cfg != null ? (_cfg.PinSaveDir ?? "").Trim() : "";
+            if (configured.Length == 0) return DefaultPinHistoryDir();
+            try
+            {
+                configured = Environment.ExpandEnvironmentVariables(configured);
+                return Path.GetFullPath(configured);
+            }
+            catch { return configured; }
         }
 
         private static int RetentionDays(string mode)
@@ -359,7 +371,7 @@ namespace DshGlobalSelection
             {
                 int days = RetentionDays(_cfg != null ? _cfg.PinHistoryRetention : "7d");
                 if (days <= 0) return;
-                string dir = ResolvePinHistoryDir();
+                string dir = GetPinHistoryDir();
                 if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
                 DateTime cutoff = DateTime.UtcNow.AddDays(-days);
                 int removed = 0;
@@ -382,12 +394,12 @@ namespace DshGlobalSelection
             catch (Exception ex) { Log.Exception("pin history prune", ex); }
         }
 
-        private static List<string> ListScreenshotHistoryFiles()
+        private List<string> ListScreenshotHistoryFiles()
         {
             List<string> result = new List<string>();
             try
             {
-                string dir = ResolvePinHistoryDir();
+                string dir = GetPinHistoryDir();
                 if (!Directory.Exists(dir)) return result;
                 FileInfo[] files = new DirectoryInfo(dir).GetFiles("DSH_PinHistory_*.png", SearchOption.TopDirectoryOnly);
                 Array.Sort(files, delegate(FileInfo a, FileInfo b) { return string.CompareOrdinal(b.Name, a.Name); });
@@ -429,7 +441,7 @@ namespace DshGlobalSelection
             try
             {
                 PruneScreenshotHistory();
-                string dir = ResolvePinHistoryDir();
+                string dir = GetPinHistoryDir();
                 Directory.CreateDirectory(dir);
                 DateTime now = DateTime.Now;
                 string name = "DSH_PinHistory_" + now.ToString("yyyy-MM-dd_HH-mm-ss-fff") + ".png";
@@ -570,7 +582,7 @@ namespace DshGlobalSelection
                 dlg.DefaultExt = ".png";
                 dlg.AddExtension = true;
                 dlg.FileName = "DSH_Pin_" + DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss") + ".png";
-                try { string dir = ScreenCaptureService.DefaultQuickSaveDir(); Directory.CreateDirectory(dir); dlg.InitialDirectory = dir; } catch { }
+                try { string dir = GetPinHistoryDir(); Directory.CreateDirectory(dir); dlg.InitialDirectory = dir; } catch { }
                 if (dlg.ShowDialog(pin) == true) SavePinTo(pin, dlg.FileName);
             }
             catch (Exception ex) { Log.Exception("pin save dialog", ex); }
@@ -632,7 +644,7 @@ namespace DshGlobalSelection
                 List<string> hfiles = ListScreenshotHistoryFiles();
                 int unconsumed = 0;
                 for (int i = 0; i < hfiles.Count; i++) if (!_consumedHistoryFiles.Contains(hfiles[i])) unconsumed++;
-                d["historyDir"] = ResolvePinHistoryDir();
+                d["historyDir"] = GetPinHistoryDir();
                 d["historyFileCount"] = hfiles.Count;
                 d["historyUnconsumed"] = unconsumed;
                 d["lastHistorySavedPath"] = _lastHistorySavedPath;

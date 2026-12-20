@@ -21,7 +21,7 @@ test('target languages and default config stay aligned', () => {
   assert.equal(DEFAULTS.screenshotEnabled, true)
   assert.equal(DEFAULTS.screenshotHotkey, 'Alt+Q')
   assert.equal(DEFAULTS.screenshotAutoCopy, true)
-  assert.equal(DEFAULTS.screenshotQuickSaveDir, '')
+  assert.equal(DEFAULTS.pinSaveDir, '')
   assert.equal(DEFAULTS.pinHotkey, 'Alt+W')
   assert.equal(DEFAULTS.pinClickThroughHotkey, '')
   assert.equal(DEFAULTS.pinHistoryRetention, '7d')
@@ -44,7 +44,7 @@ test('normalizeConfig fills defaults and rejects bad enum values', () => {
     screenshotEnabled: 'no',
     screenshotHotkey: '  Alt+Q ',
     screenshotAutoCopy: 1,
-    screenshotQuickSaveDir: '  C:\\shots  ',
+    pinSaveDir: '  C:\\shots  ',
     pinHotkey: '  Alt+W ',
     pinClickThroughHotkey: '  Alt+F10 ',
     pinHistoryRetention: '30d',
@@ -62,7 +62,7 @@ test('normalizeConfig fills defaults and rejects bad enum values', () => {
   assert.equal(value.screenshotEnabled, true)
   assert.equal(value.screenshotHotkey, 'Alt+Q')
   assert.equal(value.screenshotAutoCopy, true)
-  assert.equal(value.screenshotQuickSaveDir, 'C:\\shots')
+  assert.equal(value.pinSaveDir, 'C:\\shots')
   assert.equal(value.pinHotkey, 'Alt+W')
   assert.equal(value.pinClickThroughHotkey, 'Alt+F10')
   assert.equal(value.pinHistoryRetention, '7d')
@@ -73,7 +73,7 @@ test('normalizeConfig fills defaults and rejects bad enum values', () => {
 
 test('helperConfig exposes only helper keys', () => {
   const helper = helperConfig({ ...DEFAULTS, model: 'x', translatePrompt: 'secret' })
-  assert.deepEqual(Object.keys(helper).sort(), ['appearance', 'autoCapture', 'enabled', 'hotkey', 'pinClickThroughHotkey', 'pinHistoryRetention', 'pinHotkey', 'screenshotAutoCopy', 'screenshotEnabled', 'screenshotHotkey', 'screenshotQuickSaveDir', 'showSource', 'skipDSH', 'targetLanguage'])
+  assert.deepEqual(Object.keys(helper).sort(), ['appearance', 'autoCapture', 'enabled', 'hotkey', 'pinClickThroughHotkey', 'pinHistoryRetention', 'pinHotkey', 'pinSaveDir', 'screenshotAutoCopy', 'screenshotEnabled', 'screenshotHotkey', 'showSource', 'skipDSH', 'targetLanguage'])
   assert.equal('model' in helper, false)
   assert.equal('translatePrompt' in helper, false)
   assert.equal(helper.screenshotHotkey, 'Alt+Q')

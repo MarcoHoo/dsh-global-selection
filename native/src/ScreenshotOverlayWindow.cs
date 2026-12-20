@@ -23,7 +23,6 @@ namespace DshGlobalSelection
         public event Action CopyRequested;
         public event Action PinRequested;
         public event Action SaveRequested;
-        public event Action QuickSaveRequested;
         public event Action CancelRequested;
 
         private enum Gesture { None, Select, Move, Resize, Annotate, TextScale, TextRotate, TextMove, AnnotateResize, AnnotateMove }
@@ -296,13 +295,13 @@ namespace DshGlobalSelection
                 _layer.Children.Add(e);
             }
 
-            // Snipaste-style handles for the last drawn (non-text) annotation: small white squares
+            // Snipaste-style handles for the last drawn (non-text) annotation: small hollow squares
             // with a blue border and slightly rounded corners.
             for (int i = 0; i < 8; i++)
             {
                 Border b = new Border();
                 b.Width = 10; b.Height = 10;
-                b.Background = Brushes.White;
+                b.Background = Brushes.Transparent;
                 b.BorderBrush = BlueBrush;
                 b.BorderThickness = new Thickness(1.4);
                 b.CornerRadius = new CornerRadius(1.5);
@@ -534,7 +533,7 @@ namespace DshGlobalSelection
             row.Children.Add(MakeSep());
             row.Children.Add(MakeToolButton("close", false, true, "取消截图（Esc）", delegate { RaiseCancel(); }));
             row.Children.Add(MakeToolButton("pin", false, true, "贴到屏幕（Ctrl+T / 中键）", delegate { RaisePin(); }));
-            row.Children.Add(MakeToolButton("save", false, true, "保存为 PNG（Ctrl+S；Shift 点击 = 快速保存）", delegate { if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0) RaiseQuickSave(); else RaiseSave(); }));
+            row.Children.Add(MakeToolButton("save", false, true, "保存为 PNG（Ctrl+S）", delegate { RaiseSave(); }));
             row.Children.Add(MakeToolButton("copy", false, true, "复制到剪贴板（Enter / Ctrl+C）", delegate { RaiseCopy(); }));
             bar.Child = row;
             return bar;
@@ -2374,7 +2373,7 @@ namespace DshGlobalSelection
             if (e.Key == Key.Escape) { e.Handled = true; RaiseCancel(); return; }
             if (e.Key == Key.Enter) { if (_hasSelection) { e.Handled = true; RaiseCopy(); } return; }
             if (e.Key == Key.C && ctrl) { if (_hasSelection) { e.Handled = true; RaiseCopy(); } return; }
-            if (e.Key == Key.S && ctrl) { if (_hasSelection) { e.Handled = true; if (shift) RaiseQuickSave(); else RaiseSave(); } return; }
+            if (e.Key == Key.S && ctrl) { if (_hasSelection) { e.Handled = true; RaiseSave(); } return; }
             if (e.Key == Key.T && ctrl) { if (_hasSelection) { e.Handled = true; RaisePin(); } return; }
             if (e.Key == Key.Z && ctrl && !shift) { Undo(); e.Handled = true; return; }
             if (e.Key == Key.Z && ctrl && shift) { ClearAllAnnotations(); e.Handled = true; return; }
@@ -2437,7 +2436,6 @@ namespace DshGlobalSelection
         private void RaiseCopy() { if (!_closing && _hasSelection && _gesture == Gesture.None) { Action a = CopyRequested; if (a != null) a(); } }
         private void RaisePin() { if (!_closing && _hasSelection && _gesture == Gesture.None && _selection.Width > 0 && _selection.Height > 0) { Action a = PinRequested; if (a != null) a(); } }
         private void RaiseSave() { if (!_closing && _hasSelection && _gesture == Gesture.None) { Action a = SaveRequested; if (a != null) a(); } }
-        private void RaiseQuickSave() { if (!_closing && _hasSelection && _gesture == Gesture.None) { Action a = QuickSaveRequested; if (a != null) a(); } }
         private void RaiseCancel() { if (!_closing) { Action a = CancelRequested; if (a != null) a(); } }
 
         /// <summary>
@@ -2474,7 +2472,6 @@ namespace DshGlobalSelection
                 case "copy": RaiseCopy(); return true;
                 case "pin": RaisePin(); return true;
                 case "save": RaiseSave(); return true;
-                case "quick-save": RaiseQuickSave(); return true;
                 case "cancel": RaiseCancel(); return true;
                 default: return false;
             }
