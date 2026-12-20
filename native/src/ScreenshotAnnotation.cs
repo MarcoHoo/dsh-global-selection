@@ -20,6 +20,7 @@ namespace DshGlobalSelection
         Pencil,
         Marker,
         Mosaic,
+        Blur,
         Text,
         Eraser
     }
@@ -60,7 +61,7 @@ namespace DshGlobalSelection
             {
                 dc.DrawImage(crop, new Rect(0, 0, sel.Width, sel.Height));
                 dc.PushTransform(new TranslateTransform(-sel.X, -sel.Y));
-                for (int i = 0; i < items.Count; i++) DrawOne(dc, items[i]);
+                for (int i = 0; i < items.Count; i++) DrawOne(dc, items[i], 1.0, snapshot);
                 dc.Pop();
             }
             RenderTargetBitmap rtb = new RenderTargetBitmap(sel.Width, sel.Height, 96, 96, PixelFormats.Pbgra32);
@@ -69,7 +70,7 @@ namespace DshGlobalSelection
             return rtb;
         }
 
-        public static void DrawOne(DrawingContext dc, ScreenshotAnnotation a, double dimFactor = 1.0)
+        public static void DrawOne(DrawingContext dc, ScreenshotAnnotation a, double dimFactor = 1.0, BitmapSource snapshot = null)
         {
             if (a == null) return;
             if (dimFactor < 0) dimFactor = 0;
@@ -106,10 +107,170 @@ namespace DshGlobalSelection
                 case ScreenshotTool.Marker:
                     DrawStroke(dc, a);
                     break;
+                case ScreenshotTool.Mosaic:
+                    DrawMosaic(dc, a, snapshot, dimFactor);
+                    break;
+                case ScreenshotTool.Blur:
+                    DrawBlur(dc, a, snapshot, dimFactor);
+                    break;
+                case ScreenshotTool.Eraser:
+                    DrawEraser(dc, a, snapshot, dimFactor);
+                    break;
                 case ScreenshotTool.Text:
                     DrawText(dc, a);
                     break;
             }
+        }
+
+
+        private static int ClampInt(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+        private static bool GetRedactionRect(ScreenshotAnnotation a, BitmapSource snapshot, out int x, out int y, out int w, out int h)
+        {
+            x = y = w = h = 0;
+            if (snapshot == null || a == null) return false;
+            double l = Math.Min(a.X1, a.X2), t = Math.Min(a.Y1, a.Y2);
+            double r = Math.Max(a.X1, a.X2), b = Math.Max(a.Y1, a.Y2);
+            int x0 = ClampInt((int)Math.Floor(l), 0, snapshot.PixelWidth);
+            int y0 = ClampInt((int)Math.Floor(t), 0, snapshot.PixelHeight);
+            int x1 = ClampInt((int)Math.Ceiling(r), 0, snapshot.PixelWidth);
+            int y1 = ClampInt((int)Math.Ceiling(b), 0, snapshot.PixelHeight);
+            x = x0; y = y0; w = x1 - x0; h = y1 - y0;
+            return w > 0 && h > 0;
+        }
+
+        private static byte[] CopyBgrBytes(BitmapSource snapshot, int x, int y, int w, int h)
+        {
+            BitmapSource source = snapshot;
+            if (source.Format != PixelFormats.Bgr32 && source.Format != PixelFormats.Bgra32)
+            {
+                FormatConvertedBitmap converted = new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
+                converted.Freeze();
+                source = converted;
+            }
+            byte[] bytes = new byte[w * h * 4];
+            source.CopyPixels(new Int32Rect(x, y, w, h), bytes, w * 4, 0);
+            return bytes;
+        }
+
+        private static void ApplyDimOverlay(DrawingContext dc, Rect area, double dimFactor)
+        {
+            if (dimFactor >= 0.9999) return;
+            dc.PushOpacity(Math.Max(0.0, 1.0 - dimFactor));
+            dc.DrawRectangle(Brushes.Black, null, area);
+            dc.Pop();
+        }
+
+        private static void DrawMosaic(DrawingContext dc, ScreenshotAnnotation a, BitmapSource snapshot, double dimFactor)
+        {
+            int x, y, w, h;
+            if (!GetRedactionRect(a, snapshot, out x, out y, out w, out h)) return;
+            int cell = Math.Max(2, Math.Min(64, (int)Math.Round(a.WidthPx)));
+            byte[] src = CopyBgrBytes(snapshot, x, y, w, h);
+            byte[] dst = new byte[src.Length];
+            for (int by = 0; by < h; by += cell)
+            {
+                for (int bx = 0; bx < w; bx += cell)
+                {
+                    int ex = Math.Min(w, bx + cell), ey = Math.Min(h, by + cell);
+                    long sb = 0, sg = 0, sr = 0; int n = 0;
+                    for (int yy = by; yy < ey; yy++)
+                    {
+                        for (int xx = bx; xx < ex; xx++)
+                        {
+                            int i = (yy * w + xx) * 4;
+                            sb += src[i]; sg += src[i + 1]; sr += src[i + 2]; n++;
+                        }
+                    }
+                    byte bb = (byte)(sb / n), gg = (byte)(sg / n), rr = (byte)(sr / n);
+                    for (int yy = by; yy < ey; yy++)
+                    {
+                        for (int xx = bx; xx < ex; xx++)
+                        {
+                            int i = (yy * w + xx) * 4;
+                            dst[i] = bb; dst[i + 1] = gg; dst[i + 2] = rr; dst[i + 3] = 255;
+                        }
+                    }
+                }
+            }
+            BitmapSource img = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, dst, w * 4);
+            img.Freeze();
+            dc.DrawImage(img, new Rect(x, y, w, h));
+            ApplyDimOverlay(dc, new Rect(x, y, w, h), dimFactor);
+        }
+
+        private static void DrawBlur(DrawingContext dc, ScreenshotAnnotation a, BitmapSource snapshot, double dimFactor)
+        {
+            int x, y, w, h;
+            if (!GetRedactionRect(a, snapshot, out x, out y, out w, out h)) return;
+            int radius = Math.Max(1, Math.Min(48, (int)Math.Round(a.WidthPx)));
+            int ex0 = Math.Max(0, x - radius), ey0 = Math.Max(0, y - radius);
+            int ex1 = Math.Min(snapshot.PixelWidth, x + w + radius), ey1 = Math.Min(snapshot.PixelHeight, y + h + radius);
+            int ew = ex1 - ex0, eh = ey1 - ey0;
+            byte[] src = CopyBgrBytes(snapshot, ex0, ey0, ew, eh);
+            double sigma = Math.Max(0.5, radius / 2.0);
+            double[] kernel = new double[radius * 2 + 1];
+            double total = 0;
+            for (int i = -radius; i <= radius; i++) { double v = Math.Exp(-(i * i) / (2.0 * sigma * sigma)); kernel[i + radius] = v; total += v; }
+            for (int i = 0; i < kernel.Length; i++) kernel[i] /= total;
+            int xoff = x - ex0, yoff = y - ey0;
+            byte[] hb = new byte[w * eh], hg = new byte[w * eh], hr = new byte[w * eh];
+            for (int yy = 0; yy < eh; yy++)
+            {
+                int row = yy * ew * 4;
+                for (int xx = 0; xx < w; xx++)
+                {
+                    int cx = xoff + xx;
+                    double bb = 0, gg = 0, rr = 0;
+                    for (int k = -radius; k <= radius; k++)
+                    {
+                        int sx = ClampInt(cx + k, 0, ew - 1);
+                        int i = row + sx * 4; double wt = kernel[k + radius];
+                        bb += src[i] * wt; gg += src[i + 1] * wt; rr += src[i + 2] * wt;
+                    }
+                    int hi = yy * w + xx;
+                    hb[hi] = (byte)ClampInt((int)Math.Round(bb), 0, 255);
+                    hg[hi] = (byte)ClampInt((int)Math.Round(gg), 0, 255);
+                    hr[hi] = (byte)ClampInt((int)Math.Round(rr), 0, 255);
+                }
+            }
+            byte[] dst = new byte[w * h * 4];
+            for (int yy = 0; yy < h; yy++)
+            {
+                int cy = yoff + yy;
+                for (int xx = 0; xx < w; xx++)
+                {
+                    double bb = 0, gg = 0, rr = 0;
+                    for (int k = -radius; k <= radius; k++)
+                    {
+                        int sy = ClampInt(cy + k, 0, eh - 1);
+                        int hi = sy * w + xx; double wt = kernel[k + radius];
+                        bb += hb[hi] * wt; gg += hg[hi] * wt; rr += hr[hi] * wt;
+                    }
+                    int di = (yy * w + xx) * 4;
+                    dst[di] = (byte)ClampInt((int)Math.Round(bb), 0, 255);
+                    dst[di + 1] = (byte)ClampInt((int)Math.Round(gg), 0, 255);
+                    dst[di + 2] = (byte)ClampInt((int)Math.Round(rr), 0, 255);
+                    dst[di + 3] = 255;
+                }
+            }
+            BitmapSource img = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, dst, w * 4);
+            img.Freeze();
+            dc.DrawImage(img, new Rect(x, y, w, h));
+            ApplyDimOverlay(dc, new Rect(x, y, w, h), dimFactor);
+        }
+
+        private static void DrawEraser(DrawingContext dc, ScreenshotAnnotation a, BitmapSource snapshot, double dimFactor)
+        {
+            if (snapshot == null || a.Points == null || a.Points.Count < 2) return;
+            Geometry line = BuildSmoothedGeometry(a.Points);
+            Pen pen = MakePen(Colors.Black, Math.Max(1.0, a.WidthPx));
+            Geometry wide = line.GetWidenedPathGeometry(pen);
+            if (wide == null) return;
+            dc.PushClip(wide);
+            dc.DrawImage(snapshot, new Rect(0, 0, snapshot.PixelWidth, snapshot.PixelHeight));
+            ApplyDimOverlay(dc, new Rect(0, 0, snapshot.PixelWidth, snapshot.PixelHeight), dimFactor);
+            dc.Pop();
         }
 
         private static Pen MakePen(Color c, double width)
@@ -261,6 +422,7 @@ namespace DshGlobalSelection
     internal sealed class ScreenshotAnnotationLayer : FrameworkElement
     {
         public List<ScreenshotAnnotation> Annotations = new List<ScreenshotAnnotation>();
+        public BitmapSource Snapshot;
         public ScreenshotAnnotation Preview;
         public int PixelWidth = 1;
         public int PixelHeight = 1;
@@ -304,9 +466,9 @@ namespace DshGlobalSelection
         {
             if (Annotations != null)
             {
-                for (int i = 0; i < Annotations.Count; i++) ScreenshotAnnotationRenderer.DrawOne(dc, Annotations[i], dimFactor);
+                for (int i = 0; i < Annotations.Count; i++) ScreenshotAnnotationRenderer.DrawOne(dc, Annotations[i], dimFactor, Snapshot);
             }
-            if (Preview != null) ScreenshotAnnotationRenderer.DrawOne(dc, Preview, dimFactor);
+            if (Preview != null) ScreenshotAnnotationRenderer.DrawOne(dc, Preview, dimFactor, Snapshot);
         }
     }
 }

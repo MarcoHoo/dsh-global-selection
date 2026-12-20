@@ -116,6 +116,7 @@ namespace DshGlobalSelection
         private ScreenshotTool _tool = ScreenshotTool.None;
         private ScreenshotTool _lastShapeTool = ScreenshotTool.Rectangle;
         private ScreenshotTool _lastLineTool = ScreenshotTool.Arrow;
+        private ScreenshotTool _lastMosaicTool = ScreenshotTool.Mosaic;
         private Color _currentColor = Swatches[3];
         private int _strokeWidth = DefaultWidthPx;
         private bool _shapeFilled;
@@ -271,6 +272,7 @@ namespace DshGlobalSelection
             _annotationLayer.Annotations = _annotations;
             _annotationLayer.PixelWidth = _snapshot.PixelWidth;
             _annotationLayer.PixelHeight = _snapshot.PixelHeight;
+            _annotationLayer.Snapshot = _snapshot;
             Panel.SetZIndex(_annotationLayer, 3);
             _root.Children.Add(_annotationLayer);
 
@@ -476,7 +478,7 @@ namespace DshGlobalSelection
             }
             _toolbarStack.Visibility = Visibility.Visible;
             _toolbarStack.Children.Add(BuildMainToolbar());
-            if (_tool != ScreenshotTool.None && _tool != ScreenshotTool.Mosaic && _tool != ScreenshotTool.Eraser)
+            if (_tool != ScreenshotTool.None)
             {
                 _stylePanel = BuildStylePanel();
                 _toolbarStack.Children.Add(_stylePanel);
@@ -546,9 +548,9 @@ namespace DshGlobalSelection
             row.Children.Add(MakeToolButton("arrow", arrowOn, true, "箭头 / 直线（Tab 切换）", delegate { ActivateToolGroup("arrow"); }));
             row.Children.Add(MakeToolButton("pencil", _tool == ScreenshotTool.Pencil, true, "铅笔（B）", delegate { ActivateToolGroup("pencil"); }));
             row.Children.Add(MakeToolButton("marker", _tool == ScreenshotTool.Marker, true, "马克笔", delegate { ActivateToolGroup("marker"); }));
-            row.Children.Add(MakeToolButton("mosaic", false, false, "马赛克 · 将在 M4 提供", null));
+            row.Children.Add(MakeToolButton("mosaic", _tool == ScreenshotTool.Mosaic || _tool == ScreenshotTool.Blur, true, "马赛克 / 高斯模糊（Tab 切换，M）", delegate { ActivateToolGroup("mosaic"); }));
             row.Children.Add(MakeToolButton("text", _tool == ScreenshotTool.Text, true, "文字（T）", delegate { ActivateToolGroup("text"); }));
-            row.Children.Add(MakeToolButton("eraser", false, false, "橡皮擦 · 将在 M4 提供", null));
+            row.Children.Add(MakeToolButton("eraser", _tool == ScreenshotTool.Eraser, true, "橡皮擦：拖动擦除标注（E）", delegate { ActivateToolGroup("eraser"); }));
             row.Children.Add(MakeSep());
             row.Children.Add(MakeToolButton("undo", false, CanUndo, "撤销（Ctrl+Z）", delegate { Undo(); }));
             row.Children.Add(MakeToolButton("redo", false, CanRedo, "重做（Ctrl+Y）", delegate { Redo(); }));
@@ -846,9 +848,75 @@ namespace DshGlobalSelection
             return b;
         }
 
+        private Border MakeTextStyleChoice(string text, bool active, string tooltip, Action onClick)
+        {
+            Border b = new Border();
+            b.Height = 31;
+            b.Padding = new Thickness(12, 0, 12, 0);
+            b.Margin = new Thickness(0, 0, 2, 0);
+            b.Background = active ? BlueBrush : Brushes.Transparent;
+            b.Cursor = Cursors.Hand;
+            b.ToolTip = tooltip;
+            b.SnapsToDevicePixels = true;
+            TextBlock t = Ui.Text(text, 12.5, FontWeights.Medium, active ? WhiteBrush : IconBrush);
+            t.HorizontalAlignment = HorizontalAlignment.Center;
+            t.VerticalAlignment = VerticalAlignment.Center;
+            b.Child = t;
+            if (!active)
+            {
+                b.MouseEnter += delegate { if (b.Background == Brushes.Transparent) b.Background = HoverBrush; };
+                b.MouseLeave += delegate { if (b.Background == HoverBrush) b.Background = Brushes.Transparent; };
+            }
+            b.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; CommitActiveText(); onClick(); };
+            return b;
+        }
+
+        private Border BuildStrengthChoice(string label)
+        {
+            Border strength = MakeTextStyleChoice(label + "：" + _strokeWidth + " px", false,
+                label + "：" + _strokeWidth + " px（1–" + MaxWidthPx + " px，步进 1 px；点击或滚轮调整）",
+                delegate { CycleWidth(1); });
+            strength.MouseWheel += delegate(object s, MouseWheelEventArgs e) { e.Handled = true; CycleWidth(e.Delta > 0 ? 1 : -1); };
+            return strength;
+        }
+
+        private Border BuildRedactionStylePanel()
+        {
+            Border panel = new Border();
+            panel.Background = BgBrush; panel.BorderBrush = BlueBrush; panel.BorderThickness = new Thickness(1);
+            panel.Height = 33; panel.Margin = new Thickness(0, 4, 0, 0);
+            panel.HorizontalAlignment = HorizontalAlignment.Left; panel.SnapsToDevicePixels = true;
+            StackPanel row = new StackPanel(); row.Orientation = Orientation.Horizontal; row.VerticalAlignment = VerticalAlignment.Center;
+            row.Children.Add(MakeTextStyleChoice("马赛克", _tool == ScreenshotTool.Mosaic, "马赛克（Tab 切换）", delegate { SetTool(ScreenshotTool.Mosaic); }));
+            row.Children.Add(MakeTextStyleChoice("高斯模糊", _tool == ScreenshotTool.Blur, "高斯模糊（Tab 切换）", delegate { SetTool(ScreenshotTool.Blur); }));
+            row.Children.Add(MakeSep());
+            row.Children.Add(BuildStrengthChoice(_tool == ScreenshotTool.Blur ? "模糊强度" : "马赛克颗粒"));
+            panel.Child = row;
+            return panel;
+        }
+
+        private Border BuildEraserStylePanel()
+        {
+            Border panel = new Border();
+            panel.Background = BgBrush; panel.BorderBrush = BlueBrush; panel.BorderThickness = new Thickness(1);
+            panel.Height = 33; panel.Margin = new Thickness(0, 4, 0, 0);
+            panel.HorizontalAlignment = HorizontalAlignment.Left; panel.SnapsToDevicePixels = true;
+            StackPanel row = new StackPanel(); row.Orientation = Orientation.Horizontal; row.VerticalAlignment = VerticalAlignment.Center;
+            row.Children.Add(BuildStrengthChoice("橡皮擦粗细"));
+            row.Children.Add(MakeSep());
+            TextBlock hint = Ui.Text("拖动擦除已有标注（不破坏原截图，可撤销）", 12, FontWeights.Medium, IconBrush);
+            hint.VerticalAlignment = VerticalAlignment.Center;
+            hint.Margin = new Thickness(4, 0, 10, 0);
+            row.Children.Add(hint);
+            panel.Child = row;
+            return panel;
+        }
+
         private Border BuildStylePanel()
         {
             if (_tool == ScreenshotTool.Text) return BuildTextStylePanel();
+            if (_tool == ScreenshotTool.Mosaic || _tool == ScreenshotTool.Blur) return BuildRedactionStylePanel();
+            if (_tool == ScreenshotTool.Eraser) return BuildEraserStylePanel();
             Border panel = new Border();
             panel.Background = BgBrush;
             panel.BorderBrush = BlueBrush;
@@ -969,6 +1037,8 @@ namespace DshGlobalSelection
             else if (group == "pencil") next = _tool == ScreenshotTool.Pencil ? ScreenshotTool.None : ScreenshotTool.Pencil;
             else if (group == "marker") next = _tool == ScreenshotTool.Marker ? ScreenshotTool.None : ScreenshotTool.Marker;
             else if (group == "text") next = _tool == ScreenshotTool.Text ? ScreenshotTool.None : ScreenshotTool.Text;
+            else if (group == "mosaic") next = (_tool == ScreenshotTool.Mosaic || _tool == ScreenshotTool.Blur) ? ScreenshotTool.None : _lastMosaicTool;
+            else if (group == "eraser") next = _tool == ScreenshotTool.Eraser ? ScreenshotTool.None : ScreenshotTool.Eraser;
             SetTool(next);
         }
 
@@ -976,6 +1046,7 @@ namespace DshGlobalSelection
         {
             if (t == ScreenshotTool.Rectangle || t == ScreenshotTool.Ellipse) _lastShapeTool = t;
             if (t == ScreenshotTool.Arrow || t == ScreenshotTool.Line) _lastLineTool = t;
+            if (t == ScreenshotTool.Mosaic || t == ScreenshotTool.Blur) _lastMosaicTool = t;
             _tool = t;
             Log.Info("screenshot: tool " + _tool);
             ResetStatus();
@@ -989,7 +1060,17 @@ namespace DshGlobalSelection
             if (_tool == ScreenshotTool.Ellipse) { _tool = ScreenshotTool.Rectangle; _lastShapeTool = _tool; RebuildToolbar(); return true; }
             if (_tool == ScreenshotTool.Arrow) { _tool = ScreenshotTool.Line; _lastLineTool = _tool; RebuildToolbar(); return true; }
             if (_tool == ScreenshotTool.Line) { _tool = ScreenshotTool.Arrow; _lastLineTool = _tool; RebuildToolbar(); return true; }
+            if (_tool == ScreenshotTool.Mosaic) { _tool = ScreenshotTool.Blur; _lastMosaicTool = _tool; RebuildToolbar(); return true; }
+            if (_tool == ScreenshotTool.Blur) { _tool = ScreenshotTool.Mosaic; _lastMosaicTool = _tool; RebuildToolbar(); return true; }
             return false;
+        }
+
+        private string WidthLabel()
+        {
+            if (_tool == ScreenshotTool.Mosaic) return "马赛克颗粒";
+            if (_tool == ScreenshotTool.Blur) return "模糊强度";
+            if (_tool == ScreenshotTool.Eraser) return "橡皮擦粗细";
+            return "笔画粗细";
         }
 
         private void CycleWidth(int delta)
@@ -999,12 +1080,12 @@ namespace DshGlobalSelection
             if (next < MinWidthPx) next = MinWidthPx;
             if (next == _strokeWidth)
             {
-                SetStatus("笔画粗细：" + _strokeWidth + " px（范围 " + MinWidthPx + "–" + MaxWidthPx + " px）", false);
+                SetStatus(WidthLabel() + "：" + _strokeWidth + " px（范围 " + MinWidthPx + "–" + MaxWidthPx + " px）", false);
                 return;
             }
             _strokeWidth = next;
             Log.Info("screenshot: width " + _strokeWidth + "px");
-            SetStatus("笔画粗细：" + _strokeWidth + " px", false);
+            SetStatus(WidthLabel() + "：" + _strokeWidth + " px", false);
             RebuildToolbar();
         }
 
@@ -1218,14 +1299,14 @@ namespace DshGlobalSelection
             {
                 if (_textEditing || _preview != null || _annotations.Count == 0) return null;
                 ScreenshotAnnotation last = _annotations[_annotations.Count - 1];
-                return last.Kind == ScreenshotTool.Text ? null : last;
+                return (last.Kind == ScreenshotTool.Text || last.Kind == ScreenshotTool.Eraser) ? null : last;
             }
         }
 
         private static Rect GetAnnotationBounds(ScreenshotAnnotation a)
         {
             if (a == null) return Rect.Empty;
-            if (a.Kind == ScreenshotTool.Pencil || a.Kind == ScreenshotTool.Marker)
+            if (a.Kind == ScreenshotTool.Pencil || a.Kind == ScreenshotTool.Marker || a.Kind == ScreenshotTool.Eraser)
             {
                 if (a.Points == null || a.Points.Count == 0) return new Rect(a.X1, a.Y1, 0, 0);
                 double pl = a.Points[0].X, pr = pl, pt = a.Points[0].Y, pb = pt;
@@ -1411,11 +1492,11 @@ namespace DshGlobalSelection
                     case 6: l = Math.Max(0, Math.Min(l + dx, r - minSpan)); bm = Math.Max(t + minSpan, Math.Min(sh, bm + dy)); break;
                     case 7: l = Math.Max(0, Math.Min(l + dx, r - minSpan)); break;
                 }
-                if (a.Kind == ScreenshotTool.Rectangle || a.Kind == ScreenshotTool.Ellipse)
+                if (a.Kind == ScreenshotTool.Rectangle || a.Kind == ScreenshotTool.Ellipse || a.Kind == ScreenshotTool.Mosaic || a.Kind == ScreenshotTool.Blur)
                 {
                     a.X1 = l; a.Y1 = t; a.X2 = r; a.Y2 = bm;
                 }
-                else if (a.Kind == ScreenshotTool.Pencil || a.Kind == ScreenshotTool.Marker)
+                else if (a.Kind == ScreenshotTool.Pencil || a.Kind == ScreenshotTool.Marker || a.Kind == ScreenshotTool.Eraser)
                 {
                     List<Point> pts = new List<Point>(st.Points.Count);
                     for (int i = 0; i < st.Points.Count; i++)
@@ -1443,7 +1524,7 @@ namespace DshGlobalSelection
             double minDy = -b.Top, maxDy = sh - b.Bottom; if (minDy > maxDy) { minDy = 0; maxDy = 0; }
             double tx = Math.Max(minDx, Math.Min(dx, maxDx));
             double ty = Math.Max(minDy, Math.Min(dy, maxDy));
-            if (a.Kind == ScreenshotTool.Pencil || a.Kind == ScreenshotTool.Marker)
+            if (a.Kind == ScreenshotTool.Pencil || a.Kind == ScreenshotTool.Marker || a.Kind == ScreenshotTool.Eraser)
             {
                 List<Point> pts = new List<Point>(st.Points.Count);
                 for (int i = 0; i < st.Points.Count; i++) pts.Add(new Point(st.Points[i].X + tx, st.Points[i].Y + ty));
@@ -1516,18 +1597,21 @@ namespace DshGlobalSelection
                 else Cursor = Cursors.IBeam;
                 return;
             }
-            int ah = HitAnnotationHandle(px, py);
-            if (ah >= 0)
+            if (_tool != ScreenshotTool.Eraser)
             {
-                ScreenshotAnnotation active = ActiveAnnotation;
-                if (active != null && (active.Kind == ScreenshotTool.Arrow || active.Kind == ScreenshotTool.Line)) Cursor = Cursors.SizeAll;
-                else Cursor = HandleCursor((ScreenshotHandle)(ah + 1));
-                return;
+                int ah = HitAnnotationHandle(px, py);
+                if (ah >= 0)
+                {
+                    ScreenshotAnnotation active = ActiveAnnotation;
+                    if (active != null && (active.Kind == ScreenshotTool.Arrow || active.Kind == ScreenshotTool.Line)) Cursor = Cursors.SizeAll;
+                    else Cursor = HandleCursor((ScreenshotHandle)(ah + 1));
+                    return;
+                }
             }
             ScreenshotHandle h = HitHandle(px, py);
             if (h != ScreenshotHandle.None) { Cursor = HandleCursor(h); return; }
             if ((_tool == ScreenshotTool.Text || _tool == ScreenshotTool.None) && HitTextAnnotation(px, py) != null) { Cursor = Cursors.IBeam; return; }
-            if (ActiveAnnotation != null && _tool != ScreenshotTool.Text && HitAnnotationBody(ActiveAnnotation, px, py)) { Cursor = Cursors.SizeAll; return; }
+            if (ActiveAnnotation != null && _tool != ScreenshotTool.Text && _tool != ScreenshotTool.Eraser && HitAnnotationBody(ActiveAnnotation, px, py)) { Cursor = Cursors.SizeAll; return; }
             if (_hasSelection && _tool == ScreenshotTool.None && PointInSelection(px, py)) { Cursor = Cursors.SizeAll; return; }
             if (_tool == ScreenshotTool.Text) { Cursor = Cursors.IBeam; return; }
             if (_tool != ScreenshotTool.None) { Cursor = Cursors.Cross; return; }
@@ -1643,7 +1727,7 @@ namespace DshGlobalSelection
         {
             if (_closing || _textEditing) return;
             if (IsInToolbar(e.OriginalSource)) return;
-            if (_tool != ScreenshotTool.None && _tool != ScreenshotTool.Mosaic && _tool != ScreenshotTool.Eraser)
+            if (_tool != ScreenshotTool.None)
             {
                 e.Handled = true;
                 CycleWidth(e.Delta > 0 ? 1 : -1);
@@ -1683,7 +1767,7 @@ namespace DshGlobalSelection
             }
             // The last non-text annotation has Snipaste-style handles; handles and selection-box
             // handles take priority over moving the annotation body or starting a new stroke.
-            if (TryBeginAnnotationHandleGesture(cx, cy)) return true;
+            if (_tool != ScreenshotTool.Eraser && TryBeginAnnotationHandleGesture(cx, cy)) return true;
             if (_hasSelection)
             {
                 ScreenshotHandle h = HitHandle(cx, cy);
@@ -1694,10 +1778,10 @@ namespace DshGlobalSelection
                     return true;
                 }
             }
-            if (_tool != ScreenshotTool.Text && TryBeginAnnotationMoveGesture(cx, cy)) return true;
+            if (_tool != ScreenshotTool.Text && _tool != ScreenshotTool.Eraser && TryBeginAnnotationMoveGesture(cx, cy)) return true;
             if (_hasSelection)
             {
-                if (_tool != ScreenshotTool.None && _tool != ScreenshotTool.Mosaic && _tool != ScreenshotTool.Eraser)
+                if (_tool != ScreenshotTool.None)
                 {
                     if (_tool == ScreenshotTool.Text) { BeginTextEdit(cx, cy); return true; }
                     BeginAnnotation(cx, cy);
@@ -1859,7 +1943,7 @@ namespace DshGlobalSelection
         {
             if (_preview == null) return;
             bool shift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
-            if (_preview.Kind == ScreenshotTool.Pencil || _preview.Kind == ScreenshotTool.Marker)
+            if (_preview.Kind == ScreenshotTool.Pencil || _preview.Kind == ScreenshotTool.Marker || _preview.Kind == ScreenshotTool.Eraser)
             {
                 Point last = _preview.Points[_preview.Points.Count - 1];
                 double dx = px - last.X, dy = py - last.Y;
@@ -1868,7 +1952,7 @@ namespace DshGlobalSelection
             else
             {
                 double x2 = px, y2 = py;
-                if (shift && (_preview.Kind == ScreenshotTool.Rectangle || _preview.Kind == ScreenshotTool.Ellipse))
+                if (shift && (_preview.Kind == ScreenshotTool.Rectangle || _preview.Kind == ScreenshotTool.Ellipse || _preview.Kind == ScreenshotTool.Mosaic || _preview.Kind == ScreenshotTool.Blur))
                 {
                     double dx = px - _preview.X1, dy = py - _preview.Y1;
                     double side = Math.Max(Math.Abs(dx), Math.Abs(dy));
@@ -1895,14 +1979,14 @@ namespace DshGlobalSelection
             if (_preview == null) return;
             ScreenshotAnnotation a = _preview;
             bool keep = false;
-            if (a.Kind == ScreenshotTool.Pencil || a.Kind == ScreenshotTool.Marker)
+            if (a.Kind == ScreenshotTool.Pencil || a.Kind == ScreenshotTool.Marker || a.Kind == ScreenshotTool.Eraser)
             {
                 Point last = a.Points[a.Points.Count - 1];
                 double dx = px - last.X, dy = py - last.Y;
                 if (dx * dx + dy * dy >= 4.0) a.Points.Add(new Point(px, py));
                 keep = a.Points.Count >= 2;
             }
-            else if (a.Kind == ScreenshotTool.Rectangle || a.Kind == ScreenshotTool.Ellipse)
+            else if (a.Kind == ScreenshotTool.Rectangle || a.Kind == ScreenshotTool.Ellipse || a.Kind == ScreenshotTool.Mosaic || a.Kind == ScreenshotTool.Blur)
             {
                 a.X2 = px; a.Y2 = py;
                 keep = Math.Abs(a.X2 - a.X1) >= 2.0 && Math.Abs(a.Y2 - a.Y1) >= 2.0;
@@ -2420,8 +2504,8 @@ namespace DshGlobalSelection
                 else if (e.Key == Key.A) { SetTool(ScreenshotTool.Arrow); e.Handled = true; }
                 else if (e.Key == Key.B) { SetTool(ScreenshotTool.Pencil); e.Handled = true; }
                 else if (e.Key == Key.T) { SetTool(ScreenshotTool.Text); e.Handled = true; }
-                else if (e.Key == Key.M) { SetStatus("马赛克将在 M4 提供", false); e.Handled = true; }
-                else if (e.Key == Key.E) { SetStatus("橡皮擦将在 M4 提供", false); e.Handled = true; }
+                else if (e.Key == Key.M) { ActivateToolGroup("mosaic"); e.Handled = true; }
+                else if (e.Key == Key.E) { ActivateToolGroup("eraser"); e.Handled = true; }
             }
         }
 
@@ -2508,12 +2592,15 @@ namespace DshGlobalSelection
         public bool DevActivateTool(string name)
         {
             string n = (name ?? "").ToLowerInvariant();
-            if (n == "mosaic" || n == "eraser" || n == "pin") return false;
+            if (n == "pin") return false;
             if (n == "shape") { ActivateToolGroup("shape"); return true; }
             if (n == "arrow") { ActivateToolGroup("arrow"); return true; }
             if (n == "pencil") { ActivateToolGroup("pencil"); return true; }
             if (n == "marker") { ActivateToolGroup("marker"); return true; }
             if (n == "text") { ActivateToolGroup("text"); return true; }
+            if (n == "mosaic") { ActivateToolGroup("mosaic"); return true; }
+            if (n == "blur") { SetTool(ScreenshotTool.Blur); return true; }
+            if (n == "eraser") { ActivateToolGroup("eraser"); return true; }
             if (n == "rectangle") { SetTool(ScreenshotTool.Rectangle); return true; }
             if (n == "ellipse") { SetTool(ScreenshotTool.Ellipse); return true; }
             if (n == "line") { SetTool(ScreenshotTool.Line); return true; }
@@ -2631,7 +2718,7 @@ namespace DshGlobalSelection
                         double th = Math.Max(1.0, 2.0 * (a.CenterY - a.Y));
                         parts.Add("Text[" + (a.Text ?? "").Replace("\n", "\\n") + "]{x=" + FmtNum(a.X) + ",y=" + FmtNum(a.Y) + ",w=" + FmtNum(a.TextWidthPx) + ",h=" + FmtNum(th) + ",cx=" + FmtNum(a.CenterX) + ",cy=" + FmtNum(a.CenterY) + ",ang=" + FmtNum(a.AngleDeg) + ",font=" + a.FontFamily + ",size=" + FmtNum(a.FontSizePx) + ",bold=" + a.Bold + ",italic=" + a.Italic + ",stroke=" + a.TextStroke + "}");
                     }
-                    else if (a.Kind == ScreenshotTool.Pencil || a.Kind == ScreenshotTool.Marker)
+                    else if (a.Kind == ScreenshotTool.Pencil || a.Kind == ScreenshotTool.Marker || a.Kind == ScreenshotTool.Eraser)
                     {
                         Rect b = GetAnnotationBounds(a);
                         parts.Add(a.Kind + "{x1=" + FmtNum(b.Left) + ",y1=" + FmtNum(b.Top) + ",x2=" + FmtNum(b.Right) + ",y2=" + FmtNum(b.Bottom) + ",n=" + a.Points.Count + "}");

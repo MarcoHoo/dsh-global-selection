@@ -1,6 +1,6 @@
 # 截图与贴图功能规划（Snipaste 基础能力）
 
-> 状态：规划稿 v0.6 · 2026-12-20 · **M1、M2 已实现并经用户验收；M3 贴图已按 §11 实施并验证（§11.7–§11.12）；M4–M5 尚未开始**
+> 状态：规划稿 v0.6 · 2026-12-20 · **M1、M2 已实现并经用户验收；M3 贴图已按 §11 实施并验证（§11.7–§11.12）；M4.1 隐私标注已实现，M4.2–M5 尚未开始**
 > 基线版本：v1.1.0 及 2026-12-20 的文字不换行修复（main，`222ded4`）；截图功能早期在 `feat/screenshot` 开发后已合入 main
 > 用户已确认的六项决策见 §0；M1 的实现与验证见 `docs/VERIFICATION.md`。
 > 对 Snipaste 的参考：除官方资料外，2026-12-19 已在本机 Snipaste（exe 版本 2.11.3）上实际触发截图覆盖层并核对运行日志（见 §1.4）。
@@ -683,3 +683,24 @@ M3 明确不做：贴图上再次标注、文本/HTML/颜色贴图、贴图分�
 - 用户反馈初始字体的下拉只显示 Microsoft YaHei UI 一项。原因是上一版使用了 HTML `<datalist>`：Chromium 会按输入框当前值过滤候选（当前值为 Microsoft YaHei UI），所以只看得到自身匹配项，并不是字体列表丢失。
 - 修复：初始字体改用现有 `SelectRow`；用 WPF `Fonts.SystemFontFamilies` 枚举的本机字体（403 项，去重）静态嵌入 `client.js` 的 `SCREENSHOT_TEXT_FONT_FAMILIES`，并构造 `SCREENSHOT_TEXT_FONT_FAMILY_OPTIONS`。如果已保存的值不在列表里仍临时把它加在选项最前避免空白。删除 `<datalist>`、`DraftRow.inputList`、`commitScreenshotTextFontFamily`、screenshotTextFontFamilyInvalid/Placeholder 及 is-font 样式。提示文字改为「从系统已安装的字体列表中选择」。
 - 验证：只改客户端与文档，通过 plugin_manager 重载；DSH 设置页 accessibility tree 中初始字体从可写 ComboBox/date list 变为 Select（ComboBox value=Microsoft YaHei UI）；展开后 403 个 ListItem（如 AcadEref、Adobe Arabic、Arial、Microsoft YaHei UI 等），随后折叠且值保持。初始字号 30、初始笔画 6 和默认字体未变。
+
+
+## 12. M4 规划调整与 M4.1 隐私标注（2026-12-20）
+
+### 12.1 规划调整（用户已确认）
+
+- 原 §4 的 M4 清单里，**方向键 1px 微调（选区）已在 M1/M2 实现**（普通方向键移动，`Ctrl`/`Shift` 改单边），不再列 M4。**快速保存/自动保存**已按用户前面的要求取消（成功截图自动落盘属于历史，不是快速保存）；**截图历史回放**已由 Alt+W 的关闭贴图/磁盘历史召回覆盖。§6.5 的旧 `screenshotQuickSaveDir`/`screenshotSaveFormat`/`screenshotIncludeCursor` 属过时草案，以本节为准。
+- 原 M4 拆分：**M4.1 隐私标注**（已完成）、**M4.2 精确定位**（放大镜 + 取色器 + 像素坐标，未开始）、**M4.3 窗口识别 + 混合 DPI 多屏收尾**（未开始）。jpg 格式、复制为文件、独立历史浏览器继续可选延后；M5（OCR/翻译、文本/颜色贴图、贴图分组）不提前。
+
+### 12.2 M4.1 范围与实现
+
+- 范围：马赛克、高斯模糊、橡皮擦；用户于 2026-12-20 说「全部按你的建议来做，先做 M4.1」。一级工具栏的 `mosaic`、`eraser` 由灰显占位启用。
+- 工具组：新增 `ScreenshotTool.Blur`；`M` 激活/退出马赛克组，组内 `Tab` 切换马赛克 ↔ 高斯模糊，`E` 激活/退出橡皮擦。`BuildRedactionStylePanel` 用文字按钮「马赛克 / 高斯模糊」+ 强度块「马赛克颗粒 / 模糊强度」；`BuildEraserStylePanel` 用「橡皮擦粗细」块 + 提示。强度/粗细共用 `_strokeWidth`（1–24 px，默认 6，点击、滚轮、1/2、[ ] 均可调；提示/日志按工具显示颗粒、模糊强度或橡皮擦粗细）。
+- 渲染：`ScreenshotAnnotationRenderer.DrawOne` 增加可选 `snapshot` 参数（导出传原快照，`ScreenshotAnnotationLayer` 增加 `Snapshot` 属性供实时层使用）。**马赛克**：拖矩形（Shift 约束正方形），对原快照按 `WidthPx` 为块大小（2–64）逐块求 BGR 平均并铺成 Bgra32，矩形可移动/8 手柄缩放、撤销/重做。**高斯模糊**：拖矩形，对带 radius 的边缘扩展区域做可分离高斯卷积（sigma=radius/2，radius 取 WidthPx 1–48），取中间矩形绘制。两者从原截图采样，支持在选区外绘制并按现有 outside dim 处理。
+- **橡皮擦**：拖出平滑点路径（Points+WidthPx），用 `GetWidenedPathGeometry` 做 clip 后在该处重绘原快照——只擦除先前标注（含马赛克/模糊/文字等）的显示，不改原截图；撤销/重做走现有标注列表。橡皮擦作为最后标注不出 resize handles（`ActiveAnnotation` 返回 null），工具为 Eraser 时跳过标注 handle/移动命中，直接擦除。Mosaic/Blur 进 ActiveAnnotation 的矩形分支，可移动/缩放，未改其他工具行为。
+
+### 12.3 验证（2026-12-20）
+
+- 像素级 `RenderExport` 测试：Mosaic 的 16px 块颜色等于源块平均 (82,137,129) 且块内一致、块外未改；Blur 在 0→255 边缘的 x=150 输出 138、远处 0/255 保留；Eraser 的路径中心恢复原快照 (200,100,0)，路径外仍是红 (0,0,255)，全部 PASS。
+- `ScreenshotOverlayWindow` WPF harness：选区 460×360 → `DevActivateTool(mosaic)` 返回 true → 画矩形（annotation=1, active=Mosaic）→ `DevToggleVariant` 切 Blur → 画第二个矩形（2, active=Blur）→ wheel 6→7 → `DevActivateTool(eraser)` 画擦除路径（3）→ Undo 后 2、Redo 后 3；OK=True。
+- 最终构建：native/GlobalSelection.exe 401,408 bytes，SHA-256 `4CA9190D86AE9C4B52B6A3AFB76C55153C86EE577C14FE0AC0E1883BC8825B82`，pid 83928；helper.log startup/config/hotkey 正常（screenshotStrokeWidth=6 screenshotTextFontSize=30 screenshotTextFontFamily='Microsoft YaHei UI' 不变）。
