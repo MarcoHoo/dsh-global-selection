@@ -56,7 +56,9 @@ namespace DshGlobalSelection
                     AddStroke(canvas, "M2 3 H9.2 V10.2 H2 Z M14 9.9 A4 4 0 1 1 6 9.9 A4 4 0 1 1 14 9.9 Z", brush, 1.35);
                     break;
                 case "arrow":
-                    AddStroke(canvas, "M2.2 10.8 L5.8 6.3 L8.4 8.9 L12.4 3.6 M9.2 3.6 H12.4 V6.8", brush, 1.5);
+                    // Slightly larger than the original zigzag so it balances with the other toolbar icons.
+                    ScaleTransform arrowScale = new ScaleTransform(1.10, 1.10, 8, 8);
+                    AddStroke(canvas, "M2.2 10.8 L5.8 6.3 L8.4 8.9 L12.4 3.6 M9.2 3.6 H12.4 V6.8", brush, 1.5).RenderTransform = arrowScale;
                     break;
                 case "rectangle":
                     AddStroke(canvas, "M2.7 3.3 H13.3 V12.7 H2.7 Z", brush, 1.55);

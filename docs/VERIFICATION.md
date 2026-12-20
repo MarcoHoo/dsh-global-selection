@@ -637,3 +637,8 @@ User request: stroke size should be **1 to 24 with a step of 1 px** (replacing t
 
 - Requested a slightly larger marker icon. Added an optional scale parameter to AddAlphaMask and gave only the marker Rectangle a ScaleTransform(1.08,1.08,8,8). 96px WPF preview bbox 73×74 -> 79×80; mosaic72×72, pencil72×72, pin75×75, shape80×74 unchanged.
 - Rebuilt: native/GlobalSelection.exe 401,920 bytes, SHA-256 8A344F2661BA9EDB822A4DDA96741983AA45304D6C81AF2F4396089D361D95FB, helper pid 80268; startup/config logs healthy.
+
+## M4.1 icon polish: slightly larger arrow toolbar icon (2026-12-20 20:05)
+
+- Added ScaleTransform(1.10,1.10,8,8) to the AddStroke path of the arrow icon only. 96px WPF preview: arrow bbox 70×53 -> 77×58; shape80×74, marker79×80, mosaic72×72, line74×58 unchanged. The arrow icon shared by the secondary arrow button scales identically.
+- Rebuilt: native/GlobalSelection.exe 401,920 bytes SHA-256 4AEEFEE391423AE4C27BBEEB1C9E4C49D2190C9FCF06FB1643FD22D3A42C46BA, helper pid 79364; startup/config logs healthy.

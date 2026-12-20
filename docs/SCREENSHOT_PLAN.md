@@ -733,3 +733,8 @@ M3 明确不做：贴图上再次标注、文本/HTML/颜色贴图、贴图分�
 
 - 用户要求把一级面板的马克笔 icon 微微调大。`ScreenshotToolbarIcons.cs` 的 `marker` 分支给 alpha mask 的 Rectangle 加 `ScaleTransform(1.08,1.08,8,8)`（`AddAlphaMask` 新增可选 scale 参数，仅此分支传 1.08），其余图标/布局不变。96px WPF 预览包围盒 73×74 → 79×80；mosaic 72×72、pencil 72×72、pin 75×75、shape 80×74 均未变。
 - 构建：exe 401,920 bytes，SHA-256 `8A344F2661BA9EDB822A4DDA96741983AA45304D6C81AF2F4396089D361D95FB`，pid 80268；helper 启动/config 正常。
+
+### 12.9 箭头图标微调（2026-12-20 20:05）
+
+- 用户要求把一级面板的箭头 icon 也微微放大。`ScreenshotToolbarIcons.cs` 的 `arrow` case 给 AddStroke 返回的路径加 `ScaleTransform(1.10, 1.10, 8, 8)`；与 arrow 共用的二级面板箭头图标也同比例变大；其它图标/布局未动。96px WPF 预览包围盒 70×53 → 77×58（shape 80×74、marker 79×80、mosaic 72×72）；直线 icon（74×58）未动。
+- 构建：exe 401,920 bytes，SHA-256 `4AEEFEE391423AE4C27BBEEB1C9E4C49D2190C9FCF06FB1643FD22D3A42C46BA`，pid 79364；helper startup/config 正常。
