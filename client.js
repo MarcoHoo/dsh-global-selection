@@ -28,6 +28,7 @@ window.__ModuleLoader__.load({
       screenshotAutoCopy: true,
       screenshotStrokeWidth: 6,
       screenshotTextFontSize: 30,
+      screenshotTextFontFamily: 'Microsoft YaHei UI',
       pinSaveDir: '',
       pinHotkey: 'Alt+W',
       pinClickThroughHotkey: '',
@@ -45,6 +46,7 @@ window.__ModuleLoader__.load({
     const SCREENSHOT_STROKE_WIDTH_MAX = 24
     const SCREENSHOT_TEXT_FONT_SIZE_MIN = 6
     const SCREENSHOT_TEXT_FONT_SIZE_MAX = 300
+    const SCREENSHOT_TEXT_FONT_FAMILY_SUGGESTIONS = ['Microsoft YaHei UI', 'Microsoft YaHei', 'Segoe UI', 'DengXian', 'SimSun', 'SimHei', 'KaiTi', 'FangSong', 'Arial', 'Calibri', 'Consolas', 'Georgia', 'Times New Roman']
 
     const ZH = {
       heroTitle: '选中文字，即刻翻译或复制',
@@ -113,6 +115,10 @@ window.__ModuleLoader__.load({
       screenshotTextFontSizeHint: '新输入文字时的初始字体大小（6–300 px，默认 30 px）。输入文字期间仍可从字号下拉临时调整本次字号。移出输入框或按 Enter 保存。',
       screenshotTextFontSizePlaceholder: '30',
       screenshotTextFontSizeInvalid: '请输入 6–300 的整数像素值。',
+      screenshotTextFontFamilyLabel: '初始字体',
+      screenshotTextFontFamilyHint: '新输入文字时的初始字体名称（例如 Microsoft YaHei UI、Segoe UI）。可从候选列表选择，也可直接填写系统已安装的字体名称；留空或找不到该字体时使用默认字体。移出输入框或按 Enter 保存。',
+      screenshotTextFontFamilyPlaceholder: 'Microsoft YaHei UI',
+      screenshotTextFontFamilyInvalid: '字体名称不能超过 100 个字符。',
       pinSaveDirLabel: '贴图默认保存路径',
       pinSaveDirHint: '成功截图会自动保存到这里，贴图的「另存为 PNG…」也默认从这里开始。默认路径为 %LOCALAPPDATA%\\dsh-global-selection\\pin-history；可直接修改为其他绝对路径。',
       pinSaveDirPlaceholder: '例如 D:\\Pins',
@@ -208,6 +214,10 @@ window.__ModuleLoader__.load({
       screenshotTextFontSizeHint: 'Initial font size for new text (6–300 px, default 30 px). You can still change the size for the current text from the font-size dropdown. Leave the field or press Enter to save.',
       screenshotTextFontSizePlaceholder: '30',
       screenshotTextFontSizeInvalid: 'Enter a whole number from 6 to 300 px.',
+      screenshotTextFontFamilyLabel: 'Initial font',
+      screenshotTextFontFamilyHint: 'Font for new text (for example Microsoft YaHei UI or Segoe UI). Pick from the suggestions or type an installed font name; an empty or unavailable font falls back to the default. Leave the field or press Enter to save.',
+      screenshotTextFontFamilyPlaceholder: 'Microsoft YaHei UI',
+      screenshotTextFontFamilyInvalid: 'The font name cannot exceed 100 characters.',
       pinSaveDirLabel: 'Pin default save path',
       pinSaveDirHint: 'Successful screenshots are saved here automatically, and “Save pin as PNG…” starts here by default. The default is %LOCALAPPDATA%\\dsh-global-selection\\pin-history; change it to another absolute path if you like.',
       pinSaveDirPlaceholder: 'For example D:\\Pins',
@@ -422,6 +432,7 @@ window.__ModuleLoader__.load({
 .dgs-input.is-model { width: 220px; }
 .dgs-input.is-path { width: 260px; }
 .dgs-input.is-number { width: 96px; text-align: right; }
+.dgs-input.is-font { width: 200px; }
 .dgs-input::placeholder, .dgs-textarea::placeholder { color: var(--dsw-alias-label-secondary); opacity: 0.72; }
 .dgs-openDir {
   flex: 0 0 auto;
@@ -653,6 +664,9 @@ window.__ModuleLoader__.load({
         screenshotTextFontSize: Number.isInteger(input.screenshotTextFontSize) && input.screenshotTextFontSize >= SCREENSHOT_TEXT_FONT_SIZE_MIN && input.screenshotTextFontSize <= SCREENSHOT_TEXT_FONT_SIZE_MAX
           ? input.screenshotTextFontSize
           : DEFAULTS.screenshotTextFontSize,
+        screenshotTextFontFamily: typeof input.screenshotTextFontFamily === 'string'
+          ? (input.screenshotTextFontFamily.trim().slice(0,100) || DEFAULTS.screenshotTextFontFamily)
+          : DEFAULTS.screenshotTextFontFamily,
         pinSaveDir: typeof input.pinSaveDir === 'string' ? input.pinSaveDir : DEFAULTS.pinSaveDir,
         pinHotkey: typeof input.pinHotkey === 'string' ? input.pinHotkey : DEFAULTS.pinHotkey,
         pinClickThroughHotkey: typeof input.pinClickThroughHotkey === 'string' ? input.pinClickThroughHotkey : DEFAULTS.pinClickThroughHotkey,
@@ -841,7 +855,7 @@ window.__ModuleLoader__.load({
     function DraftRow({
       label, hint, value, placeholder, onCommit, disabled,
       multiline = false, maxLength = 200, inputClass = '', stacked = false,
-      ariaLabel, actionLabel, actionBusy = false, onAction,
+      ariaLabel, actionLabel, actionBusy = false, onAction, inputList,
     }) {
       const [draft, setDraft] = useState(value)
       const focusedRef = useRef(false)
@@ -908,7 +922,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'dgs-label' }, label),
           hint ? h('div', { className: 'dgs-hint' }, hint) : null),
         h('div', { className: 'dgs-control' },
-          h('input', { ...commonProps, type: 'text', className: `dgs-input ${inputClass}` }),
+          h('input', { ...commonProps, type: 'text', className: `dgs-input ${inputClass}`, list: inputList || undefined }),
           actionLabel ? h('button', {
             type: 'button',
             className: 'dgs-openDir',
@@ -1029,6 +1043,14 @@ window.__ModuleLoader__.load({
         }
         return setField('screenshotTextFontSize', px)
       }
+      const commitScreenshotTextFontFamily = (draft) => {
+        const next = String(draft ?? '').trim()
+        if (next.length > 100) {
+          setError(t('screenshotTextFontFamilyInvalid'))
+          return Promise.resolve(false)
+        }
+        return setField('screenshotTextFontFamily', next)
+      }
       const validatePinSaveDir = (draft) => {
         const next = String(draft ?? '').trim()
         if (!next) return { path: '', error: t('pinSaveDirEmpty') }
@@ -1077,6 +1099,8 @@ window.__ModuleLoader__.load({
 
       return h('div', { className: 'dgs-root', 'data-plugin': PACKAGE_NAME },
         h('style', null, CSS),
+        h('datalist', { id: 'dgs-text-font-family-options' },
+          SCREENSHOT_TEXT_FONT_FAMILY_SUGGESTIONS.map((family) => h('option', { key: family, value: family }))),
         h('div', { className: 'dgs-hero' },
           h('div', { className: 'dgs-heroIcon' }, h(SparkleMark)),
           h('div', { className: 'dgs-heroText' },
@@ -1223,6 +1247,13 @@ window.__ModuleLoader__.load({
               value: String(value.screenshotTextFontSize), placeholder: t('screenshotTextFontSizePlaceholder'),
               disabled, maxLength: 3, inputClass: 'is-number', ariaLabel: t('screenshotTextFontSizeLabel'),
               onCommit: commitScreenshotTextFontSize,
+            }),
+            h(DraftRow, {
+              label: t('screenshotTextFontFamilyLabel'), hint: t('screenshotTextFontFamilyHint'),
+              value: value.screenshotTextFontFamily, placeholder: t('screenshotTextFontFamilyPlaceholder'),
+              disabled, maxLength: 100, inputClass: 'is-font', ariaLabel: t('screenshotTextFontFamilyLabel'),
+              inputList: 'dgs-text-font-family-options',
+              onCommit: commitScreenshotTextFontFamily,
             }),
             h(DraftRow, {
               label: t('pinSaveDirLabel'), hint: t('pinSaveDirHint'), value: value.pinSaveDir,

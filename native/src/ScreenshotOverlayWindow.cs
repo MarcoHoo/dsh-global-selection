@@ -139,7 +139,7 @@ namespace DshGlobalSelection
         private static readonly Brush ToastErr = Sb(0xFFFF9A9A);
         private static readonly Brush ToastOk = Sb(0xFFFFFFFF);
 
-        public ScreenshotOverlayWindow(BitmapSource snapshot, Native.RECT bounds, Palette palette, bool autoCopy, int initialStrokeWidth = DefaultWidthPx, double initialTextFontSizePx = DefaultTextFontSizePx)
+        public ScreenshotOverlayWindow(BitmapSource snapshot, Native.RECT bounds, Palette palette, bool autoCopy, int initialStrokeWidth = DefaultWidthPx, double initialTextFontSizePx = DefaultTextFontSizePx, string initialTextFontFamily = null)
         {
             _snapshot = snapshot;
             _bounds = bounds;
@@ -174,7 +174,7 @@ namespace DshGlobalSelection
             Width = bounds.Width / _dpiScale;
             Height = bounds.Height / _dpiScale;
 
-            _textFontFamily = PickDefaultFontFamily();
+            _textFontFamily = ResolveInitialFontFamily(initialTextFontFamily);
             BuildVisualTree();
             SourceInitialized += OnSourceInitialized;
             Loaded += OnLoaded;
@@ -431,6 +431,24 @@ namespace DshGlobalSelection
             _textFontSizePx = _initialTextFontSizePx;
             _textBoxWidthPx = TextMinWidthDip * PxPerDip;
             _textDefaultsReady = true;
+        }
+
+        private static string ResolveInitialFontFamily(string requested)
+        {
+            string wanted = (requested ?? "").Trim();
+            if (wanted.Length > 0)
+            {
+                try
+                {
+                    foreach (FontFamily ff in Fonts.SystemFontFamilies)
+                    {
+                        if (string.Equals(ff.Source, wanted, StringComparison.OrdinalIgnoreCase)) return ff.Source;
+                    }
+                }
+                catch { }
+                Log.Info("screenshot: configured initial text font unavailable, using default: " + wanted);
+            }
+            return PickDefaultFontFamily();
         }
 
         private static string PickDefaultFontFamily()

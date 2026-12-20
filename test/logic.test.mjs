@@ -32,6 +32,7 @@ test('target languages and default config stay aligned', () => {
   assert.equal(SCREENSHOT_STROKE_WIDTH_MIN, 1)
   assert.equal(SCREENSHOT_STROKE_WIDTH_MAX, 24)
   assert.equal(DEFAULTS.screenshotTextFontSize, 30)
+  assert.equal(DEFAULTS.screenshotTextFontFamily, 'Microsoft YaHei UI')
   assert.equal(SCREENSHOT_TEXT_FONT_SIZE_DEFAULT, 30)
   assert.equal(SCREENSHOT_TEXT_FONT_SIZE_MIN, 6)
   assert.equal(SCREENSHOT_TEXT_FONT_SIZE_MAX, 300)
@@ -60,6 +61,7 @@ test('normalizeConfig fills defaults and rejects bad enum values', () => {
     screenshotAutoCopy: 1,
     screenshotStrokeWidth: 0,
     screenshotTextFontSize: 5,
+    screenshotTextFontFamily: 123,
     pinSaveDir: '  C:\\shots  ',
     pinHotkey: '  Alt+W ',
     pinClickThroughHotkey: '  Alt+F10 ',
@@ -88,6 +90,10 @@ test('normalizeConfig fills defaults and rejects bad enum values', () => {
   assert.equal(normalizeConfig({ ...DEFAULTS, screenshotTextFontSize: 300 }).screenshotTextFontSize, 300)
   assert.equal(normalizeConfig({ ...DEFAULTS, screenshotTextFontSize: 301 }).screenshotTextFontSize, 30)
   assert.equal(normalizeConfig({ ...DEFAULTS, screenshotTextFontSize: 30.5 }).screenshotTextFontSize, 30)
+  assert.equal(value.screenshotTextFontFamily, 'Microsoft YaHei UI')
+  assert.equal(normalizeConfig({ ...DEFAULTS, screenshotTextFontFamily: '  Segoe UI  ' }).screenshotTextFontFamily, 'Segoe UI')
+  assert.equal(normalizeConfig({ ...DEFAULTS, screenshotTextFontFamily: '   ' }).screenshotTextFontFamily, 'Microsoft YaHei UI')
+  assert.equal(normalizeConfig({ ...DEFAULTS, screenshotTextFontFamily: 'x'.repeat(150) }).screenshotTextFontFamily.length, 100)
   assert.equal(value.pinSaveDir, 'C:\\shots')
   assert.equal(value.pinHotkey, 'Alt+W')
   assert.equal(value.pinClickThroughHotkey, 'Alt+F10')
@@ -99,7 +105,7 @@ test('normalizeConfig fills defaults and rejects bad enum values', () => {
 
 test('helperConfig exposes only helper keys', () => {
   const helper = helperConfig({ ...DEFAULTS, model: 'x', translatePrompt: 'secret' })
-  assert.deepEqual(Object.keys(helper).sort(), ['appearance', 'autoCapture', 'enabled', 'hotkey', 'pinClickThroughHotkey', 'pinHistoryRetention', 'pinHotkey', 'pinSaveDir', 'screenshotAutoCopy', 'screenshotEnabled', 'screenshotHotkey', 'screenshotStrokeWidth', 'screenshotTextFontSize', 'showSource', 'skipDSH', 'targetLanguage'])
+  assert.deepEqual(Object.keys(helper).sort(), ['appearance', 'autoCapture', 'enabled', 'hotkey', 'pinClickThroughHotkey', 'pinHistoryRetention', 'pinHotkey', 'pinSaveDir', 'screenshotAutoCopy', 'screenshotEnabled', 'screenshotHotkey', 'screenshotStrokeWidth', 'screenshotTextFontFamily', 'screenshotTextFontSize', 'showSource', 'skipDSH', 'targetLanguage'])
   assert.equal('model' in helper, false)
   assert.equal('translatePrompt' in helper, false)
   assert.equal(helper.screenshotHotkey, 'Alt+Q')
@@ -108,6 +114,7 @@ test('helperConfig exposes only helper keys', () => {
   assert.equal(helper.pinHistoryRetention, '7d')
   assert.equal(helper.screenshotStrokeWidth, 6)
   assert.equal(helper.screenshotTextFontSize, 30)
+  assert.equal(helper.screenshotTextFontFamily, 'Microsoft YaHei UI')
 })
 
 test('auto target: Chinese to English, other languages to Chinese', () => {

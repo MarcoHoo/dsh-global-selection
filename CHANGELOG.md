@@ -67,6 +67,11 @@
 - 设置 → 截图新增「初始字体大小」（`screenshotTextFontSize`，6–300 px 的整数，默认 30 px）：新输入文字时的初始字号；输入文字时仍可通过字号下拉临时调整。初始字体大小默认由 24 px 改为 30 px。
 
 
+### 初始字体设置（2026-12-20）
+
+- 设置 → 截图新增「初始字体」（`screenshotTextFontFamily`，默认 `Microsoft YaHei UI`）：新输入文字时的初始字体；可从候选列表选或直接填写系统已安装字体名，留空或找不到时回退默认字体。
+
+
 ## v1.1.0 — 2026-12-19
 
 插件更名为 **划词翻译与截图**（English: **Translate & Screenshot**）；包名 `dsh-global-selection` 保持不变。

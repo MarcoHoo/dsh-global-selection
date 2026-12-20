@@ -44,6 +44,7 @@ export const DEFAULTS = Object.freeze({
   screenshotAutoCopy: true,
   screenshotStrokeWidth: SCREENSHOT_STROKE_WIDTH_DEFAULT,
   screenshotTextFontSize: SCREENSHOT_TEXT_FONT_SIZE_DEFAULT,
+  screenshotTextFontFamily: 'Microsoft YaHei UI',
   pinSaveDir: '',
   pinHotkey: 'Alt+W',
   pinClickThroughHotkey: '',
@@ -88,6 +89,7 @@ export function normalizeConfig(raw) {
     screenshotTextFontSize: Number.isInteger(input.screenshotTextFontSize) && input.screenshotTextFontSize >= SCREENSHOT_TEXT_FONT_SIZE_MIN && input.screenshotTextFontSize <= SCREENSHOT_TEXT_FONT_SIZE_MAX
       ? input.screenshotTextFontSize
       : DEFAULTS.screenshotTextFontSize,
+    screenshotTextFontFamily: stringValue(input.screenshotTextFontFamily, DEFAULTS.screenshotTextFontFamily).trim().slice(0, 100) || DEFAULTS.screenshotTextFontFamily,
     pinSaveDir: stringValue(input.pinSaveDir, DEFAULTS.pinSaveDir).trim().slice(0, 500),
     pinHotkey: stringValue(input.pinHotkey, DEFAULTS.pinHotkey).trim().slice(0, 80),
     pinClickThroughHotkey: stringValue(input.pinClickThroughHotkey, DEFAULTS.pinClickThroughHotkey).trim().slice(0, 80),
@@ -116,6 +118,7 @@ export function helperConfig(config) {
     screenshotAutoCopy: c.screenshotAutoCopy,
     screenshotStrokeWidth: c.screenshotStrokeWidth,
     screenshotTextFontSize: c.screenshotTextFontSize,
+    screenshotTextFontFamily: c.screenshotTextFontFamily,
     pinSaveDir: c.pinSaveDir,
     pinHotkey: c.pinHotkey,
     pinClickThroughHotkey: c.pinClickThroughHotkey,

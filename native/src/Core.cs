@@ -199,6 +199,7 @@ namespace DshGlobalSelection
         public bool ScreenshotAutoCopy = true;
         public int ScreenshotStrokeWidth = 6;
         public int ScreenshotTextFontSize = 30;
+        public string ScreenshotTextFontFamily = "Microsoft YaHei UI";
         public string PinSaveDir = "";
         public string PinHotkey = "Alt+W";
         public string PinClickThroughHotkey = "";
@@ -219,6 +220,7 @@ namespace DshGlobalSelection
             c.ScreenshotAutoCopy = ScreenshotAutoCopy;
             c.ScreenshotStrokeWidth = ScreenshotStrokeWidth;
             c.ScreenshotTextFontSize = ScreenshotTextFontSize;
+            c.ScreenshotTextFontFamily = ScreenshotTextFontFamily;
             c.PinSaveDir = PinSaveDir;
             c.PinHotkey = PinHotkey;
             c.PinClickThroughHotkey = PinClickThroughHotkey;
@@ -243,6 +245,7 @@ namespace DshGlobalSelection
             if (s != null) target.Hotkey = s.Trim();
             s = Json.Str(cfg, "screenshotHotkey");
             if (s != null) target.ScreenshotHotkey = s.Trim();
+            s = Json.Str(cfg, "screenshotTextFontFamily"); if (s != null) target.ScreenshotTextFontFamily = s.Trim();
             s = Json.Str(cfg, "pinSaveDir");
             if (s != null) target.PinSaveDir = s.Trim();
             s = Json.Str(cfg, "pinHotkey");
@@ -270,7 +273,7 @@ namespace DshGlobalSelection
         {
             return "enabled=" + Enabled + " autoCapture=" + AutoCapture + " hotkey='" + Hotkey + "' appearance=" + Appearance
                 + " showSource=" + ShowSource + " skipDSH=" + SkipDSH + " targetLanguage=" + TargetLanguage
-                + " screenshotEnabled=" + ScreenshotEnabled + " screenshotHotkey='" + ScreenshotHotkey + "' screenshotAutoCopy=" + ScreenshotAutoCopy + " screenshotStrokeWidth=" + ScreenshotStrokeWidth + " screenshotTextFontSize=" + ScreenshotTextFontSize
+                + " screenshotEnabled=" + ScreenshotEnabled + " screenshotHotkey='" + ScreenshotHotkey + "' screenshotAutoCopy=" + ScreenshotAutoCopy + " screenshotStrokeWidth=" + ScreenshotStrokeWidth + " screenshotTextFontSize=" + ScreenshotTextFontSize + " screenshotTextFontFamily='" + ScreenshotTextFontFamily + "'"
                 + " pinSaveDir='" + PinSaveDir + "'"
                 + " pinHotkey='" + PinHotkey + "' pinClickThroughHotkey='" + PinClickThroughHotkey + "'"
                 + " pinHistoryRetention='" + PinHistoryRetention + "'";
