@@ -638,3 +638,9 @@ M3 明确不做：贴图上再次标注、文本/HTML/颜色贴图、贴图分�
 - 设置 UI：`ConfigPage` 增加 `retentionConfirm` 状态和 `changeRetention(next)`。用 `PIN_HISTORY_RETENTION_VALUES` 的顺序比较（1d<3d<7d<1m<forever）；只有新值更短时（含 forever→有限时间）改为设置 `retentionConfirm` 弹窗，否则直接 `setField('pinHistoryRetention', next)`。`ConfirmRetentionDialog`（role dialog, aria-modal, 标题/说明/新值，取消/确认并切换；打开时焦点在取消，Esc/点背景取消，Tab 焦点循环）确认才调用 `setField` 并触发 Host 清理；取消则保留原值。文案明确说明会立即删除且不进回收站。中英文 i18n + modal CSS 添加。
 - 实机验证（DSH 设置页，经 CUA 可访问性树）：原值 1 天；从下拉选 7 天 —— 无弹窗、Combo 变 7 天、helper 日志 pinHistoryRetention='7d'（更长不确认）。再选 1 天 —— 出现 Window「缩短截图保留时间？」/说明含「立即删除…不会进入回收站」/新的保留时间「1 天」/按钮「取消」「确认并切换」；点取消后 modal 消失、Combo 仍 7 天。再次选 1 天后点「确认并切换」→ modal 消失、Combo 为 1 天、helper.log 最新 config applied pinHistoryRetention='1d'（已恢复用户原值）。
 - 本次为客户端 JS 改动，生产 exe 未变（仍 7FC7F4DBF455…，pid 73088）；通过 plugin_manager set_bundle 重载了 client。node --check client.js/index.js/logic.js 通过。
+
+### 11.16 一级工具栏马克笔与贴到屏幕图标（2026-12-20）
+
+- 用户要求把截图一级工具栏的「马克笔」和「贴到屏幕」图标换成 Snipaste 风格，并提供了一张 Snipaste 工具栏截图。参考素材：放大用户截图的 16×16 图标区域，按亮度换算为透明 alpha（背景 242、最深 50），得到马克笔 64×64 alpha mask；在 Snipaste.exe 内嵌资源中找到其 16×16 图钉 SVG 的 2 条 `<path>`（4 个子路径），原样拆成 4 次 `AddFill`，保持 16×16 viewbox 位置与大小。
+- 实现（`native/src/ScreenshotToolbarIcons.cs`）：`marker` 分支改用 `AddAlphaMask(canvas, MarkerMaskBase64, brush)` —— `BitmapImage` + `ImageBrush` 作 `Rectangle.OpacityMask`，`Rectangle.Fill = brush`，因此激活/非激活/禁用状态仍可动态着色；`pin` 分支用 Snipaste 的 SVG 轮廓实心填充（无描边）。其他图标与布局未改。新增 `using System.Windows.Media.Imaging`；`System.IO.MemoryStream` 全限定命名，避免 System.IO.Path 与 Shapes.Path 的歧义。
+- 验证：csc 编译通过，exe 393,728 bytes，SHA-256 `90DA14250EF04EAD5595AEF2DFA38B24523BFC963E717CB9AD27F9EE26D6A390`，pid 40016；用临时 WPF harness 以 96 px 渲染两个图标，与 Snipaste 参考放大图对比轮廓一致（marker 的斜高光笔尖/两条内部斜线，pin 的斜图钉帽/针尖）。重载后 Alt+Q 打开了截图 overlay（helper log screenshot started），Esc 取消，日志无 ERROR。临时 harness/mask 中间文件已随 .devtest 清理。
