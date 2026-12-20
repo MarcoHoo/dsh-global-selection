@@ -84,7 +84,7 @@ To reinstall or use another profile, repeat the same steps. Disabling or uninsta
    - `Ctrl+Shift+S` / `Shift` + save icon: save directly as `DSH_Screenshot_yyyy-MM-dd_HH-mm-ss.png` into the quick-save folder (a numeric suffix is added on collision);
    - `Esc` / right-click (when not ending a stroke) / ×: cancel without changing the clipboard or writing a file.
 5. **Copy to clipboard on completion** is on by default: saving also copies. Turn it off to leave the clipboard alone when saving; explicit copy still copies. Screenshots are independent of **Enable selection actions**; use the **Screenshot** group in settings for the hotkey, auto-copy and quick-save folder. Selection hooks are suspended during a screenshot and restored afterwards.
-6. Everything is local. Pinning (`Alt+S`) and the M4 privacy tools / colour picker / window detection arrive later by plan.
+6. Everything is local. Pinning (`Alt+W`) and the M4 privacy tools / colour picker / window detection arrive later by plan.
 DSH windows are **skipped by default** because DSH already provides its own selection menu (and the installed `dsh-select-quote` bundle adds more actions there). Turn off **Skip DSH windows** in settings to use this popup inside DSH as well.
 
 Card controls: drag the title/header to move the card; drag the diagonal marks in its bottom-right corner to resize the window; move the pointer near the bottom edge of the source (**原文**) frame and drag to adjust the source height (double-click near that edge to reset it); double-click the header to reset position, size and source height.
