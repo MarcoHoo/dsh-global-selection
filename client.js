@@ -27,6 +27,7 @@ window.__ModuleLoader__.load({
       screenshotHotkey: 'Alt+Q',
       screenshotAutoCopy: true,
       screenshotStrokeWidth: 6,
+      screenshotTextFontSize: 30,
       pinSaveDir: '',
       pinHotkey: 'Alt+W',
       pinClickThroughHotkey: '',
@@ -42,6 +43,8 @@ window.__ModuleLoader__.load({
     const PIN_HISTORY_RETENTION_VALUES = ['1d', '3d', '7d', '1m', 'forever']
     const SCREENSHOT_STROKE_WIDTH_MIN = 1
     const SCREENSHOT_STROKE_WIDTH_MAX = 24
+    const SCREENSHOT_TEXT_FONT_SIZE_MIN = 6
+    const SCREENSHOT_TEXT_FONT_SIZE_MAX = 300
 
     const ZH = {
       heroTitle: '选中文字，即刻翻译或复制',
@@ -106,6 +109,10 @@ window.__ModuleLoader__.load({
       screenshotStrokeWidthHint: '新开截图时的初始笔画粗细（1–24 px，默认 6 px）。截图时仍可用滚轮、1/2、[ 或 ]、或样式面板调整本次截图的粗细。移出输入框或按 Enter 保存。',
       screenshotStrokeWidthPlaceholder: '6',
       screenshotStrokeWidthInvalid: '请输入 1–24 的整数像素值。',
+      screenshotTextFontSizeLabel: '初始字体大小',
+      screenshotTextFontSizeHint: '新输入文字时的初始字体大小（6–300 px，默认 30 px）。输入文字期间仍可从字号下拉临时调整本次字号。移出输入框或按 Enter 保存。',
+      screenshotTextFontSizePlaceholder: '30',
+      screenshotTextFontSizeInvalid: '请输入 6–300 的整数像素值。',
       pinSaveDirLabel: '贴图默认保存路径',
       pinSaveDirHint: '成功截图会自动保存到这里，贴图的「另存为 PNG…」也默认从这里开始。默认路径为 %LOCALAPPDATA%\\dsh-global-selection\\pin-history；可直接修改为其他绝对路径。',
       pinSaveDirPlaceholder: '例如 D:\\Pins',
@@ -197,6 +204,10 @@ window.__ModuleLoader__.load({
       screenshotStrokeWidthHint: 'Initial stroke width when a screenshot starts (1–24 px, default 6 px). You can still adjust it for the current capture with the mouse wheel, 1/2, [ or ], or the style panel. Leave the field or press Enter to save.',
       screenshotStrokeWidthPlaceholder: '6',
       screenshotStrokeWidthInvalid: 'Enter a whole number from 1 to 24 px.',
+      screenshotTextFontSizeLabel: 'Initial text font size',
+      screenshotTextFontSizeHint: 'Initial font size for new text (6–300 px, default 30 px). You can still change the size for the current text from the font-size dropdown. Leave the field or press Enter to save.',
+      screenshotTextFontSizePlaceholder: '30',
+      screenshotTextFontSizeInvalid: 'Enter a whole number from 6 to 300 px.',
       pinSaveDirLabel: 'Pin default save path',
       pinSaveDirHint: 'Successful screenshots are saved here automatically, and “Save pin as PNG…” starts here by default. The default is %LOCALAPPDATA%\\dsh-global-selection\\pin-history; change it to another absolute path if you like.',
       pinSaveDirPlaceholder: 'For example D:\\Pins',
@@ -639,6 +650,9 @@ window.__ModuleLoader__.load({
         screenshotStrokeWidth: Number.isInteger(input.screenshotStrokeWidth) && input.screenshotStrokeWidth >= SCREENSHOT_STROKE_WIDTH_MIN && input.screenshotStrokeWidth <= SCREENSHOT_STROKE_WIDTH_MAX
           ? input.screenshotStrokeWidth
           : DEFAULTS.screenshotStrokeWidth,
+        screenshotTextFontSize: Number.isInteger(input.screenshotTextFontSize) && input.screenshotTextFontSize >= SCREENSHOT_TEXT_FONT_SIZE_MIN && input.screenshotTextFontSize <= SCREENSHOT_TEXT_FONT_SIZE_MAX
+          ? input.screenshotTextFontSize
+          : DEFAULTS.screenshotTextFontSize,
         pinSaveDir: typeof input.pinSaveDir === 'string' ? input.pinSaveDir : DEFAULTS.pinSaveDir,
         pinHotkey: typeof input.pinHotkey === 'string' ? input.pinHotkey : DEFAULTS.pinHotkey,
         pinClickThroughHotkey: typeof input.pinClickThroughHotkey === 'string' ? input.pinClickThroughHotkey : DEFAULTS.pinClickThroughHotkey,
@@ -1006,6 +1020,15 @@ window.__ModuleLoader__.load({
         }
         return setField('screenshotStrokeWidth', px)
       }
+      const commitScreenshotTextFontSize = (draft) => {
+        const next = String(draft ?? '').trim()
+        const px = /^\d+$/.test(next) ? Number(next) : NaN
+        if (!Number.isInteger(px) || px < SCREENSHOT_TEXT_FONT_SIZE_MIN || px > SCREENSHOT_TEXT_FONT_SIZE_MAX) {
+          setError(t('screenshotTextFontSizeInvalid'))
+          return Promise.resolve(false)
+        }
+        return setField('screenshotTextFontSize', px)
+      }
       const validatePinSaveDir = (draft) => {
         const next = String(draft ?? '').trim()
         if (!next) return { path: '', error: t('pinSaveDirEmpty') }
@@ -1194,6 +1217,12 @@ window.__ModuleLoader__.load({
               value: String(value.screenshotStrokeWidth), placeholder: t('screenshotStrokeWidthPlaceholder'),
               disabled, maxLength: 3, inputClass: 'is-number', ariaLabel: t('screenshotStrokeWidthLabel'),
               onCommit: commitScreenshotStrokeWidth,
+            }),
+            h(DraftRow, {
+              label: t('screenshotTextFontSizeLabel'), hint: t('screenshotTextFontSizeHint'),
+              value: String(value.screenshotTextFontSize), placeholder: t('screenshotTextFontSizePlaceholder'),
+              disabled, maxLength: 3, inputClass: 'is-number', ariaLabel: t('screenshotTextFontSizeLabel'),
+              onCommit: commitScreenshotTextFontSize,
             }),
             h(DraftRow, {
               label: t('pinSaveDirLabel'), hint: t('pinSaveDirHint'), value: value.pinSaveDir,

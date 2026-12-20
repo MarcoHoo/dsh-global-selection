@@ -79,13 +79,14 @@ namespace DshGlobalSelection
         private Border _textRotateHandle;
         private bool _textEditing;
         private Point _textAtPx;
-        private const double TextFontDip = 16.0;
+        private const double DefaultTextFontSizePx = 30.0;
         // Persistent text style for the next/active text annotation (Snipaste text panel).
         private bool _textBold;
         private bool _textItalic;
         private bool _textStroke;
         private string _textFontFamily = "";
         private double _textFontSizePx; // physical snapshot px; dropdown and scaling use this value
+        private double _initialTextFontSizePx = DefaultTextFontSizePx;
         private double _textBoxWidthPx; // current text box width in snapshot px (auto-grows with the longest line)
         private const double TextMinWidthDip = 40.0;
         private double _textAngleDeg;
@@ -138,13 +139,15 @@ namespace DshGlobalSelection
         private static readonly Brush ToastErr = Sb(0xFFFF9A9A);
         private static readonly Brush ToastOk = Sb(0xFFFFFFFF);
 
-        public ScreenshotOverlayWindow(BitmapSource snapshot, Native.RECT bounds, Palette palette, bool autoCopy, int initialStrokeWidth = DefaultWidthPx)
+        public ScreenshotOverlayWindow(BitmapSource snapshot, Native.RECT bounds, Palette palette, bool autoCopy, int initialStrokeWidth = DefaultWidthPx, double initialTextFontSizePx = DefaultTextFontSizePx)
         {
             _snapshot = snapshot;
             _bounds = bounds;
             _p = palette;
             _autoCopy = autoCopy;
             _strokeWidth = initialStrokeWidth < MinWidthPx ? MinWidthPx : (initialStrokeWidth > MaxWidthPx ? MaxWidthPx : initialStrokeWidth);
+            _initialTextFontSizePx = initialTextFontSizePx < 6.0 ? 6.0 : (initialTextFontSizePx > 300.0 ? 300.0 : initialTextFontSizePx);
+            _textFontSizePx = _initialTextFontSizePx;
             _dpiScale = 1.0;
             try
             {
@@ -425,7 +428,7 @@ namespace DshGlobalSelection
         private void EnsureTextDefaults()
         {
             if (_textDefaultsReady || RootW <= 1) return;
-            _textFontSizePx = TextFontDip * PxPerDip;
+            _textFontSizePx = _initialTextFontSizePx;
             _textBoxWidthPx = TextMinWidthDip * PxPerDip;
             _textDefaultsReady = true;
         }
