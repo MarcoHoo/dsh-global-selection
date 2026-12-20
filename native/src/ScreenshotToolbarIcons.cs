@@ -76,7 +76,7 @@ namespace DshGlobalSelection
                     break;
                 case "marker":
                     // Snipaste screenshot-derived marker silhouette (transparent alpha mask; tinted by brush).
-                    AddAlphaMask(canvas, MarkerMaskBase64, brush);
+                    AddAlphaMask(canvas, MarkerMaskBase64, brush, 1.08);
                     break;
                 case "mosaic":
                     // Slightly smaller than the first M4.1 icon so it balances with marker/pin.
@@ -136,7 +136,7 @@ namespace DshGlobalSelection
             return vb;
         }
 
-        private static void AddAlphaMask(Canvas c, string base64, Brush brush)
+        private static void AddAlphaMask(Canvas c, string base64, Brush brush, double scale = 1.0)
         {
             byte[] bytes = Convert.FromBase64String(base64);
             using (System.IO.MemoryStream stream = new System.IO.MemoryStream(bytes))
@@ -154,6 +154,7 @@ namespace DshGlobalSelection
                 ImageBrush mask = new ImageBrush(bitmap);
                 mask.Stretch = Stretch.Fill;
                 rect.OpacityMask = mask;
+                if (Math.Abs(scale - 1.0) > 0.0001) rect.RenderTransform = new ScaleTransform(scale, scale, 8, 8);
                 c.Children.Add(rect);
             }
         }

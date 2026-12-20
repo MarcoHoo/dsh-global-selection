@@ -728,3 +728,8 @@ M3 明确不做：贴图上再次标注、文本/HTML/颜色贴图、贴图分�
 
 - 用户要求将一级面板的马赛克 icon 微微调小。`ScreenshotToolbarIcons.cs` 的 `mosaic` 三个路径共享 `ScaleTransform(0.90, 0.90, 8, 8)`（围绕 16×16 中心，不动其它图标/布局）。96px 预览暗像素包围盒由 80×80 变为 72×72（marker 73×74，pin 75×75，shape 80×74）。
 - 构建：exe 401,920 bytes，SHA-256 `3BF588F5F38657BFEA8C13DCCA0B515DBB59990B9047210390AED1761527E27A`，pid 40292；helper 启动/config 正常。
+
+### 12.8 马克笔图标微调（2026-12-20 20:03）
+
+- 用户要求把一级面板的马克笔 icon 微微调大。`ScreenshotToolbarIcons.cs` 的 `marker` 分支给 alpha mask 的 Rectangle 加 `ScaleTransform(1.08,1.08,8,8)`（`AddAlphaMask` 新增可选 scale 参数，仅此分支传 1.08），其余图标/布局不变。96px WPF 预览包围盒 73×74 → 79×80；mosaic 72×72、pencil 72×72、pin 75×75、shape 80×74 均未变。
+- 构建：exe 401,920 bytes，SHA-256 `8A344F2661BA9EDB822A4DDA96741983AA45304D6C81AF2F4396089D361D95FB`，pid 80268；helper 启动/config 正常。

@@ -632,3 +632,8 @@ User request: stroke size should be **1 to 24 with a step of 1 px** (replacing t
 
 - Requested a slightly smaller mosaic icon in the main toolbar. Applied a shared ScaleTransform(0.90,0.90,8,8) to the three mosaic paths in ScreenshotToolbarIcons.cs (mosaic fill 1, fill 2 and border), leaving other icons/layout unmodified. 96px WPF preview: mosaic bbox 80×80 -> 72×72 (marker 73×74, pin 75×75, shape 80×74).
 - Rebuilt and deployed: native/GlobalSelection.exe 401,920 bytes, SHA-256 3BF588F5F38657BFEA8C13DCCA0B515DBB59990B9047210390AED1761527E27A, helper pid 40292; startup/config logs healthy.
+
+## M4.1 icon polish: slightly larger marker toolbar icon (2026-12-20 20:03)
+
+- Requested a slightly larger marker icon. Added an optional scale parameter to AddAlphaMask and gave only the marker Rectangle a ScaleTransform(1.08,1.08,8,8). 96px WPF preview bbox 73×74 -> 79×80; mosaic72×72, pencil72×72, pin75×75, shape80×74 unchanged.
+- Rebuilt: native/GlobalSelection.exe 401,920 bytes, SHA-256 8A344F2661BA9EDB822A4DDA96741983AA45304D6C81AF2F4396089D361D95FB, helper pid 80268; startup/config logs healthy.
