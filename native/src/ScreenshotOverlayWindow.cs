@@ -628,7 +628,7 @@ namespace DshGlobalSelection
             row.Children.Add(MakeSep());
 
             ComboBox sizeCombo = new ComboBox();
-            StyleTextCombo(sizeCombo, 64);
+            StyleTextCombo(sizeCombo, 50);
             sizeCombo.IsEditable = true;
             sizeCombo.IsTextSearchEnabled = false;
             sizeCombo.ToolTip = "字体大小（6–300 px，可直接输入数值）";
@@ -641,7 +641,13 @@ namespace DshGlobalSelection
                 string v = sizeCombo.SelectedItem as string;
                 double n;
                 if (v != null && double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out n))
-                { SetTextFontSize(n); RefocusTextEditorSoft(); }
+                {
+                    SetTextFontSize(n); RefocusTextEditorSoft();
+                    // With IsTextSearchEnabled=false, resetting SelectedIndex=-1 inside SelectionChanged
+                    // leaves an editable ComboBox blank once the selection transaction returns (when no
+                    // text editor is active to take focus). Re-apply the numeric text after it settles.
+                    Dispatcher.BeginInvoke(new Action(SetTextSizeComboText), DispatcherPriority.Background);
+                }
             };
             sizeCombo.KeyDown += delegate(object s, KeyEventArgs e)
             {
