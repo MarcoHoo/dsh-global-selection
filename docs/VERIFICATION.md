@@ -642,3 +642,8 @@ User request: stroke size should be **1 to 24 with a step of 1 px** (replacing t
 
 - Added ScaleTransform(1.10,1.10,8,8) to the AddStroke path of the arrow icon only. 96px WPF preview: arrow bbox 70×53 -> 77×58; shape80×74, marker79×80, mosaic72×72, line74×58 unchanged. The arrow icon shared by the secondary arrow button scales identically.
 - Rebuilt: native/GlobalSelection.exe 401,920 bytes SHA-256 4AEEFEE391423AE4C27BBEEB1C9E4C49D2190C9FCF06FB1643FD22D3A42C46BA, helper pid 79364; startup/config logs healthy.
+
+## M4.1 icon polish: arrow icon changed to straight arrow (2026-12-20 20:06)
+
+- Replaced the zigzag arrow path with a single straight diagonal shaft plus the same arrowhead: M2.4 12.8 L12.4 3.6 M9.2 3.6 H12.4 V6.8, keeping the 1.10 center ScaleTransform. The secondary arrow choice shares the path; line icon unchanged. 96px WPF preview: new arrow bbox 76×71 (straight shaft, no bend); line 74×58, shape 80×74, marker 79×80, pin 75×75 unchanged.
+- Rebuilt: native/GlobalSelection.exe 401,920 bytes SHA-256 E7B4AAE2451E7A792A8386E728DCF0D4B9F313AEE88AD77E9F0BD24758E317E3, helper pid 81420; startup/config logs healthy.

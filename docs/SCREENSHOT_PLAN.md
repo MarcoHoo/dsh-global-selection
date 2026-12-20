@@ -738,3 +738,8 @@ M3 明确不做：贴图上再次标注、文本/HTML/颜色贴图、贴图分�
 
 - 用户要求把一级面板的箭头 icon 也微微放大。`ScreenshotToolbarIcons.cs` 的 `arrow` case 给 AddStroke 返回的路径加 `ScaleTransform(1.10, 1.10, 8, 8)`；与 arrow 共用的二级面板箭头图标也同比例变大；其它图标/布局未动。96px WPF 预览包围盒 70×53 → 77×58（shape 80×74、marker 79×80、mosaic 72×72）；直线 icon（74×58）未动。
 - 构建：exe 401,920 bytes，SHA-256 `4AEEFEE391423AE4C27BBEEB1C9E4C49D2190C9FCF06FB1643FD22D3A42C46BA`，pid 79364；helper startup/config 正常。
+
+### 12.10 箭头图标改为直线箭头（2026-12-20 20:06）
+
+- 用户要求箭头 icon 不要折线箭头，要改成直线箭头（实际画出的箭头本来没有折线）。`ScreenshotToolbarIcons.cs` 的 `arrow` case 将折线 `M2.2 10.8 L5.8 6.3 L8.4 8.9 L12.4 3.6 ...` 改为单段直斜线 `M2.4 12.8 L12.4 3.6 M9.2 3.6 H12.4 V6.8`（+箭头两臂），仍保留 1.10 的 arrowScale；Secondary arrow 图标共用同一路径。line 图标不变。
+- 验证 96px WPF 预览：新 arrow 为直斜线+箭头（bbox 76×71，旧折线 77×58）；line 74×58、shape 80×74、marker 79×80、pin 75×75 未改。构建 exe 401,920 bytes SHA-256 `E7B4AAE2451E7A792A8386E728DCF0D4B9F313AEE88AD77E9F0BD24758E317E3`，pid 81420；helper startup/config 正常。
