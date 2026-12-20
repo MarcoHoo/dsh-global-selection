@@ -79,9 +79,11 @@ namespace DshGlobalSelection
                     AddAlphaMask(canvas, MarkerMaskBase64, brush);
                     break;
                 case "mosaic":
-                    AddFill(canvas, "M2 2 H7.2 V7.2 H2 Z", brush);
-                    AddFill(canvas, "M8.8 8.8 H14 V14 H8.8 Z", brush);
-                    AddStroke(canvas, "M2 2 H14 V14 H2 Z", brush, 1.25);
+                    // Slightly smaller than the first M4.1 icon so it balances with marker/pin.
+                    ScaleTransform mosaicScale = new ScaleTransform(0.90, 0.90, 8, 8);
+                    AddFill(canvas, "M2 2 H7.2 V7.2 H2 Z", brush).RenderTransform = mosaicScale;
+                    AddFill(canvas, "M8.8 8.8 H14 V14 H8.8 Z", brush).RenderTransform = mosaicScale;
+                    AddStroke(canvas, "M2 2 H14 V14 H2 Z", brush, 1.25).RenderTransform = mosaicScale;
                     break;
                 case "text":
                     AddStroke(canvas, "M3.0 3.5 H13.0 M8 3.5 V13.2", brush, 1.8);

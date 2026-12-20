@@ -627,3 +627,8 @@ User request: stroke size should be **1 to 24 with a step of 1 px** (replacing t
 
 - User asked that switching from mosaic to Gaussian blur (and vice versa) also change the currently active box's type. SetTool stores previousTool; when previous and new are both in the Mosaic/Blur group and differ it calls ConvertActiveRedactionKind(target). The helper takes _preview or ActiveAnnotation, and only when its Kind is Mosaic/Blur sets Kind=target, logs and invalidates the layer. ToggleVariant's Mosaic/Blur branches now call SetTool, so Tab, the 马赛克/高斯模糊 panel buttons and dev activation all convert; entering/leaving the group via M does not. Older boxes keep their kind; strength stays active-only via SyncActiveRedactionStrength.
 - Verification (real ScreenshotOverlayWindow harness): draw Mosaic1 → Tab => Kind Blur, tool Blur → draw Blur2 → Tab => [Blur, Mosaic] (only active second box changes) → DevActivateTool(blur) => [Blur, Blur] → draw Blur3 → Tab => [Blur, Blur, Mosaic]; afterToggle/afterDevBlur/after3 all true, OK=True. Final exe 401,920 bytes SHA-256 27289382D12FF243F05963A48C553C7D5D470B67D9AAC86C5BD77559E83E6D61, helper pid 83712.
+
+## M4.1 icon polish: slightly smaller mosaic toolbar icon (2026-12-20 19:59)
+
+- Requested a slightly smaller mosaic icon in the main toolbar. Applied a shared ScaleTransform(0.90,0.90,8,8) to the three mosaic paths in ScreenshotToolbarIcons.cs (mosaic fill 1, fill 2 and border), leaving other icons/layout unmodified. 96px WPF preview: mosaic bbox 80×80 -> 72×72 (marker 73×74, pin 75×75, shape 80×74).
+- Rebuilt and deployed: native/GlobalSelection.exe 401,920 bytes, SHA-256 3BF588F5F38657BFEA8C13DCCA0B515DBB59990B9047210390AED1761527E27A, helper pid 40292; startup/config logs healthy.

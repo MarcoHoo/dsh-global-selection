@@ -723,3 +723,8 @@ M3 明确不做：贴图上再次标注、文本/HTML/颜色贴图、贴图分�
 - 用户补充：从马赛克切到高斯模糊时，激活的那个马赛克框也要跟着切换为高斯模糊，反之亦然。
 - 实现：`SetTool` 记住 `previousTool`，当旧/新工具都在 Mosaic/Blur 组且不同，就调用 `ConvertActiveRedactionKind(target)`；该 helper 取 `_preview ?? ActiveAnnotation`，仅当其 Kind 为 Mosaic/Blur 时改为目标 Kind、写日志并 invalidate。`ToggleVariant` 的 Mosaic/Blur 分支改走 `SetTool(...)`，因此 `Tab`、面板里「马赛克 / 高斯模糊」按钮、`DevActivateTool` 都能触发；`M` 组退出/进入不触发。旧方框 Kind 不变，强度仍只由 §12.5 的 active-only sync 调整。
 - 验证：真实 ScreenshotOverlayWindow harness：画 Mosaic1 → Tab 后 Kind=Blur、tool=Blur → 画 Blur2 → Tab 后 [Blur,Mosaic]（只改激活第二个）→ DevActivateTool(blur) 后 [Blur,Blur] → 画 Blur3 → Tab 后 [Blur,Blur,Mosaic]；afterToggle/afterDevBlur/after3 全 true，OK=True。最终 exe 401,920 bytes SHA-256 `27289382D12FF243F05963A48C553C7D5D470B67D9AAC86C5BD77559E83E6D61`，pid 83712。
+
+### 12.7 马赛克图标微调（2026-12-20 19:59）
+
+- 用户要求将一级面板的马赛克 icon 微微调小。`ScreenshotToolbarIcons.cs` 的 `mosaic` 三个路径共享 `ScaleTransform(0.90, 0.90, 8, 8)`（围绕 16×16 中心，不动其它图标/布局）。96px 预览暗像素包围盒由 80×80 变为 72×72（marker 73×74，pin 75×75，shape 80×74）。
+- 构建：exe 401,920 bytes，SHA-256 `3BF588F5F38657BFEA8C13DCCA0B515DBB59990B9047210390AED1761527E27A`，pid 40292；helper 启动/config 正常。
