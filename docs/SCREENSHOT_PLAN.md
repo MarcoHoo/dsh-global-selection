@@ -644,3 +644,8 @@ M3 明确不做：贴图上再次标注、文本/HTML/颜色贴图、贴图分�
 - 用户要求把截图一级工具栏的「马克笔」和「贴到屏幕」图标换成 Snipaste 风格，并提供了一张 Snipaste 工具栏截图。参考素材：放大用户截图的 16×16 图标区域，按亮度换算为透明 alpha（背景 242、最深 50），得到马克笔 64×64 alpha mask；在 Snipaste.exe 内嵌资源中找到其 16×16 图钉 SVG 的 2 条 `<path>`（4 个子路径），原样拆成 4 次 `AddFill`，保持 16×16 viewbox 位置与大小。
 - 实现（`native/src/ScreenshotToolbarIcons.cs`）：`marker` 分支改用 `AddAlphaMask(canvas, MarkerMaskBase64, brush)` —— `BitmapImage` + `ImageBrush` 作 `Rectangle.OpacityMask`，`Rectangle.Fill = brush`，因此激活/非激活/禁用状态仍可动态着色；`pin` 分支用 Snipaste 的 SVG 轮廓实心填充（无描边）。其他图标与布局未改。新增 `using System.Windows.Media.Imaging`；`System.IO.MemoryStream` 全限定命名，避免 System.IO.Path 与 Shapes.Path 的歧义。
 - 验证：csc 编译通过，exe 393,728 bytes，SHA-256 `90DA14250EF04EAD5595AEF2DFA38B24523BFC963E717CB9AD27F9EE26D6A390`，pid 40016；用临时 WPF harness 以 96 px 渲染两个图标，与 Snipaste 参考放大图对比轮廓一致（marker 的斜高光笔尖/两条内部斜线，pin 的斜图钉帽/针尖）。重载后 Alt+Q 打开了截图 overlay（helper log screenshot started），Esc 取消，日志无 ERROR。临时 harness/mask 中间文件已随 .devtest 清理。
+
+### 11.17 图钉图标缩小（2026-12-20 18:12）
+
+- 用户反馈 11.16 的贴到屏幕图钉太大、与其他 icon 不协调。量测 96px 预览的暗像素包围盒：其他 12 个一级图标为 58–80px（marker 73×74，pencil 72×72，shape 80×74），而 Snipaste 原版图钉是 16×16 viewbox 的满幅斜向形状 → 96×96px，确实偏大。
+- 仅对 pin 的 4 个填充子路径加 `ScaleTransform(0.78, 0.78, 8, 8)`（围绕 16×16 中心，共用同一 transform），不改变 viewbox、布局、其他图标；缩放后量测为 75×75px（bbox 27,26–101,100），与 marker/pencil 等同一量级。重新构建 exe 393,728 bytes，SHA-256 `CAB6E5FA30D7CF7C034E9659B882C3D3DF052D33CE4CC650BBBBD00990228E59`，pid 74472，helper startup 正常。

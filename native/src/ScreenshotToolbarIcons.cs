@@ -100,10 +100,12 @@ namespace DshGlobalSelection
                     break;
                 case "pin":
                     // Snipaste's embedded 16x16 SVG pin silhouette (four filled subpaths).
-                    AddFill(canvas, "M9.3444993 1.3429301L10.762575-.07514536 16 5.1622799l-1.418075 1.4180754z", brush);
-                    AddFill(canvas, "M1.2915186 5.8052367L2.709594 4.3871612l8.827519 8.8275198-1.418075 1.418075z", brush);
-                    AddFill(canvas, "M14.038365 4.6155544l-1.367069-1.3637269-1.363727-1.3670694-7.5372652 5.0304142 2.6438921 2.5937551 2.593755 2.6438916z", brush);
-                    AddFill(canvas, "M0 16l4.15803-5.337921 1.0395076-1.2667955 1.3303022 1.3303025-1.2534255 1.052877z", brush);
+                    // The pin fills the whole 16-unit viewbox; scale to 78% so it matches our other ~12-unit icons.
+                    ScaleTransform pinScale = new ScaleTransform(0.78, 0.78, 8, 8);
+                    AddFill(canvas, "M9.3444993 1.3429301L10.762575-.07514536 16 5.1622799l-1.418075 1.4180754z", brush).RenderTransform = pinScale;
+                    AddFill(canvas, "M1.2915186 5.8052367L2.709594 4.3871612l8.827519 8.8275198-1.418075 1.418075z", brush).RenderTransform = pinScale;
+                    AddFill(canvas, "M14.038365 4.6155544l-1.367069-1.3637269-1.363727-1.3670694-7.5372652 5.0304142 2.6438921 2.5937551 2.593755 2.6438916z", brush).RenderTransform = pinScale;
+                    AddFill(canvas, "M0 16l4.15803-5.337921 1.0395076-1.2667955 1.3303022 1.3303025-1.2534255 1.052877z", brush).RenderTransform = pinScale;
                     break;
                 case "save":
                     AddStroke(canvas, "M2.8 2.8 H10.8 L13.2 5.2 V13.2 H2.8 Z M5.2 2.8 V6.5 H10.2 V2.8 M5.2 8.6 H10.8 V12.6 H5.2 Z", brush, 1.35);
