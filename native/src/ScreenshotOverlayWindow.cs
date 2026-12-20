@@ -1073,24 +1073,17 @@ namespace DshGlobalSelection
             return "笔画粗细";
         }
 
-        private void SyncRedactionStrength()
+        private void SyncActiveRedactionStrength()
         {
-            bool changed = false;
-            for (int i = 0; i < _annotations.Count; i++)
-            {
-                ScreenshotAnnotation a = _annotations[i];
-                if ((a.Kind == ScreenshotTool.Mosaic || a.Kind == ScreenshotTool.Blur) && Math.Abs(a.WidthPx - _strokeWidth) > 0.001)
-                { a.WidthPx = _strokeWidth; changed = true; }
-            }
-            // Undo/redo keep the same annotation objects; keep their strength in sync too.
-            foreach (ScreenshotAnnotation a in _redo)
-            {
-                if ((a.Kind == ScreenshotTool.Mosaic || a.Kind == ScreenshotTool.Blur) && Math.Abs(a.WidthPx - _strokeWidth) > 0.001)
-                { a.WidthPx = _strokeWidth; changed = true; }
-            }
-            if (_preview != null && (_preview.Kind == ScreenshotTool.Mosaic || _preview.Kind == ScreenshotTool.Blur) && Math.Abs(_preview.WidthPx - _strokeWidth) > 0.001)
-            { _preview.WidthPx = _strokeWidth; changed = true; }
-            if (changed) _annotationLayer.InvalidateVisual();
+            // Only the currently active mosaic/blur box (or the one being dragged) follows the strength.
+            ScreenshotAnnotation active = _preview != null ? _preview : ActiveAnnotation;
+            if (active == null || (active.Kind != ScreenshotTool.Mosaic && active.Kind != ScreenshotTool.Blur)) return;
+            // The strength label/panel only exists in the mosaic/blur tool group; do not alter an active
+            // redaction box when the user is adjusting another tool's stroke width.
+            if (_preview == null && _tool != ScreenshotTool.Mosaic && _tool != ScreenshotTool.Blur) return;
+            if (Math.Abs(active.WidthPx - _strokeWidth) <= 0.001) return;
+            active.WidthPx = _strokeWidth;
+            _annotationLayer.InvalidateVisual();
         }
 
         private void CycleWidth(int delta)
@@ -1104,7 +1097,7 @@ namespace DshGlobalSelection
                 return;
             }
             _strokeWidth = next;
-            SyncRedactionStrength();
+            SyncActiveRedactionStrength();
             Log.Info("screenshot: width " + _strokeWidth + "px");
             SetStatus(WidthLabel() + "：" + _strokeWidth + " px", false);
             RebuildToolbar();

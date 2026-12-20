@@ -705,9 +705,15 @@ M3 明确不做：贴图上再次标注、文本/HTML/颜色贴图、贴图分�
 - `ScreenshotOverlayWindow` WPF harness：选区 460×360 → `DevActivateTool(mosaic)` 返回 true → 画矩形（annotation=1, active=Mosaic）→ `DevToggleVariant` 切 Blur → 画第二个矩形（2, active=Blur）→ wheel 6→7 → `DevActivateTool(eraser)` 画擦除路径（3）→ Undo 后 2、Redo 后 3；OK=True。
 - 最终构建：native/GlobalSelection.exe 401,408 bytes，SHA-256 `4CA9190D86AE9C4B52B6A3AFB76C55153C86EE577C14FE0AC0E1883BC8825B82`，pid 83928；helper.log startup/config/hotkey 正常（screenshotStrokeWidth=6 screenshotTextFontSize=30 screenshotTextFontFamily='Microsoft YaHei UI' 不变）。
 
-### 12.4 强度共享修正（2026-12-20 19:50）
+### 12.4 强度共享修正（2026-12-20 19:50；全量同步方案已被 §12.5 取代）
 
 - 用户反馈：拉出马赛克/高斯模糊方框后再实时调整模糊强度，当前方框强度不变；并希望「初始笔画粗细」与马赛克/高斯模糊强度共用一个变量一起调。
 - 原因：`ScreenshotAnnotation.WidthPx` 是绘制时从 `_strokeWidth` 拍下的快照；`CycleWidth` 只改 `_strokeWidth` 供后续标注，已提交的方框仍用旧 `WidthPx`。
 - 修正：`CycleWidth` 改完 `_strokeWidth` 后调用 `SyncRedactionStrength()`，把 `_annotations` 与 `_redo` 里所有 Mosaic/Blur 标注的 `WidthPx` 设成 `_strokeWidth`，并同步正在拖的 `_preview`，再 invalidate 图层立即重绘。这样同一张截图内所有马赛克/高斯模糊方框共用一个当前强度；撤销/重做后的对象也保持同步。其他工具（矩形/箭头/铅笔等）仍保留自己的已提交笔画粗细，不受影响。设置里的「初始笔画粗细」（`screenshotStrokeWidth`）仍是新截图时形状、马赛克颗粒、高斯模糊强度、橡皮擦粗细的共同初值；设置提示已写明。
 - 验证：真实 ScreenshotOverlayWindow harness：Mosaic6 → DevCycleWidth(2) → Mosaic8 → Tab 切 Blur 画第二个（8）→ 再 +2 → Mosaic10/Blur10 → Undo（仅 Mosaic10）→ +1 → Mosaic11 → Redo → Mosaic11/Blur11，OK=True。最终 exe 401,920 bytes SHA-256 `670E45C0ACEDCA618E28A9A7AEF6BEA8E0C4A314781A522D2ABFD29993AFA374`，pid 79024；client hint 更新并已重载，helper config 正常（screenshotStrokeWidth=6）。
+
+### 12.5 强度只作用于当前激活方框（2026-12-20 19:55）
+
+- 用户纠正：实时调整的马赛克/高斯模糊强度只想作用于当前激活的那个方框（带 8 个手柄的「最后标注」）；之前画好的马赛克/高斯模糊不要受影响。因此撤回 §12.4 的全量同步。
+- 实现：`SyncRedactionStrength` 改为 `SyncActiveRedactionStrength`。`CycleWidth` 改完 `_strokeWidth` 后，只在（a）当前正处于 Mosaic/Blur 工具组，或（b）正在拖拽的 `_preview` 时，取 `_preview != null ? _preview : ActiveAnnotation`；仅当该对象 Kind 为 Mosaic/Blur 时把它的 `WidthPx` 更新为 `_strokeWidth` 并 invalidate 图层。不再遍历 `_annotations` 或 `_redo`。其他工具调整笔画粗细时不会改动已画的隐私方框；每个方框保留自己被画出/上次被调整后的强度。设置页「初始笔画粗细」仍是新截图四类工具的共同初值；提示文字改为「只作用于当前激活（带手柄）的马赛克/高斯模糊方框」。
+- 验证：真实 ScreenshotOverlayWindow harness：Mosaic6→+2 得 Mosaic8（旧无其他）→Tab 到 Blur 画在 8 → +2 得 Mosaic8/Blur10（旧 Mosaic 保持 8）→Undo 后 Mosaic8→+1 得 Mosaic11（此时激活）→Redo 得 Mosaic11/Blur10（Blur 保留自己的 10）→+1 得 Mosaic11/Blur12 → 切 Rectangle 画在12 → +1 后 CurrentWidthPx13 而 Mosaic11/Blur12/Rectangle12 不变，OK=True。最终 exe 401,408 bytes SHA-256 `F93BE04FF64BB5B469EF3BC02852C2C3FD0768D4BD57AB85AD25526B2571A98D`，pid 69052；config/hotkey 正常。

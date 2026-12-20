@@ -610,7 +610,7 @@ window.__ModuleLoader__.load({
       screenshotAutoCopyLabel: 'Copy to clipboard on completion',
       screenshotAutoCopyHint: 'Also copies the PNG when you save (Ctrl+S) or complete with Enter.',
       screenshotStrokeWidthLabel: 'Initial stroke width',
-      screenshotStrokeWidthHint: 'Initial stroke width for a new screenshot (1–24 px, default 6 px). Shapes, arrows, pencil, marker and text strokes, plus mosaic grain, Gaussian blur strength and eraser width share this starting value. Inside a screenshot the wheel, 1/2, [ ], or the style panel adjust it and sync all mosaic/blur boxes in that screenshot. Leave the field or press Enter to save.',
+      screenshotStrokeWidthHint: 'Initial stroke width for a new screenshot (1–24 px, default 6 px). Shapes, arrows, pencil, marker and text strokes, plus mosaic grain, Gaussian blur strength and eraser width share this starting value. Inside a screenshot the wheel, 1/2, [ ], or the style panel adjust it; changes apply only to the currently active (handle-bearing) mosaic/blur box, while older boxes keep their own strength. Leave the field or press Enter to save.',
       screenshotStrokeWidthPlaceholder: '6',
       screenshotStrokeWidthInvalid: 'Enter a whole number from 1 to 24 px.',
       screenshotTextFontSizeLabel: 'Initial text font size',
