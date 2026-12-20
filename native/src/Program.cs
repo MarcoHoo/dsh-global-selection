@@ -113,7 +113,9 @@ namespace DshGlobalSelection
             bool createdNew = true;
             try
             {
-                mutex = new Mutex(true, "Local\\DSHGlobalSelection", out createdNew);
+                // --dev runs an isolated test helper alongside the installed one.
+                string mutexName = a.Dev ? "Local\\DSHGlobalSelection-dev" : "Local\\DSHGlobalSelection";
+                mutex = new Mutex(true, mutexName, out createdNew);
             }
             catch (Exception ex)
             {

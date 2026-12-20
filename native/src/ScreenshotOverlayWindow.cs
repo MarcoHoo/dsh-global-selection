@@ -80,15 +80,13 @@ namespace DshGlobalSelection
         private bool _textEditing;
         private Point _textAtPx;
         private const double TextFontDip = 16.0;
-        private const double TextWrapDip = 240.0;
         // Persistent text style for the next/active text annotation (Snipaste text panel).
         private bool _textBold;
         private bool _textItalic;
         private bool _textStroke;
         private string _textFontFamily = "";
         private double _textFontSizePx; // physical snapshot px; dropdown and scaling use this value
-        private double _textWrapWidthPx; // current box width in physical px (auto-grows with text)
-        private double _textMaxWrapWidthPx; // max wrap width in physical px, scales with font size
+        private double _textBoxWidthPx; // current text box width in snapshot px (auto-grows with the longest line)
         private const double TextMinWidthDip = 40.0;
         private double _textAngleDeg;
         private double _textMeasuredHeightDip;
@@ -99,15 +97,12 @@ namespace DshGlobalSelection
         private List<string> _fontNames;
         // Text handle gesture state
         private double _textGestureStartFont;
-        private double _textGestureStartWrap;
         private double _textGestureCenterX, _textGestureCenterY;
         private double _textGestureStartDist = 1.0;
         private double _textGestureStartPointerAngle;
         private double _textGestureStartAngle;
         private double _textGestureStartX, _textGestureStartY;
         private double _textMoveStartX, _textMoveStartY;
-        private double _textScaleLastLogFont = -1;
-        private double _textScaleLastLogWrap = -1;
 
         private Gesture _gesture = Gesture.None;
         private ScreenshotHandle _handle = ScreenshotHandle.None;
@@ -429,8 +424,7 @@ namespace DshGlobalSelection
         {
             if (_textDefaultsReady || RootW <= 1) return;
             _textFontSizePx = TextFontDip * PxPerDip;
-            _textMaxWrapWidthPx = TextWrapDip * PxPerDip;
-            _textWrapWidthPx = TextMinWidthDip * PxPerDip;
+            _textBoxWidthPx = TextMinWidthDip * PxPerDip;
             _textDefaultsReady = true;
         }
 
@@ -1236,8 +1230,8 @@ namespace DshGlobalSelection
             ScreenshotAnnotation c = new ScreenshotAnnotation();
             c.Kind = a.Kind; c.X1 = a.X1; c.Y1 = a.Y1; c.X2 = a.X2; c.Y2 = a.Y2;
             c.Points = a.Points != null ? new List<Point>(a.Points) : new List<Point>();
-            c.Text = a.Text; c.X = a.X; c.Y = a.Y; c.FontSizePx = a.FontSizePx; c.WrapWidthPx = a.WrapWidthPx;
-            c.MaxWrapWidthPx = a.MaxWrapWidthPx; c.FontFamily = a.FontFamily; c.Bold = a.Bold; c.Italic = a.Italic;
+            c.Text = a.Text; c.X = a.X; c.Y = a.Y; c.FontSizePx = a.FontSizePx; c.TextWidthPx = a.TextWidthPx;
+            c.FontFamily = a.FontFamily; c.Bold = a.Bold; c.Italic = a.Italic;
             c.TextStroke = a.TextStroke; c.AngleDeg = a.AngleDeg; c.CenterX = a.CenterX; c.CenterY = a.CenterY;
             c.Color = a.Color; c.WidthPx = a.WidthPx; c.Filled = a.Filled;
             return c;
@@ -1308,7 +1302,7 @@ namespace DshGlobalSelection
         private bool PointInTextAnnotation(ScreenshotAnnotation a, int px, int py)
         {
             if (a == null || a.Kind != ScreenshotTool.Text) return false;
-            double W = Math.Max(1.0, a.WrapWidthPx);
+            double W = Math.Max(1.0, a.TextWidthPx);
             double H = 2.0 * (a.CenterY - a.Y);
             if (H < 1.0) H = Math.Max(a.FontSizePx * 1.3, 20.0 * PxPerDip);
             double cx = a.CenterX, cy = a.CenterY;
@@ -1708,7 +1702,7 @@ namespace DshGlobalSelection
             if (_gesture == Gesture.TextScale)
             {
                 _gesture = Gesture.None;
-                Log.Info("screenshot: text scaled font=" + FormatFontSize(_textFontSizePx) + "px wrap=" + (int)Math.Round(_textWrapWidthPx) + "px");
+                Log.Info("screenshot: text scaled font=" + FormatFontSize(_textFontSizePx) + "px box=" + (int)Math.Round(_textBoxWidthPx) + "px");
                 RefocusTextEditorSoft();
                 return;
             }
@@ -1922,15 +1916,14 @@ namespace DshGlobalSelection
             _textEditing = true;
             _editingExistingText = existing;
             _editingExistingTextIndex = existingIndex;
-            double dipX, dipY, wrapDip;
+            double dipX, dipY, boxWidthDip;
             if (existing == null)
             {
                 _textAngleDeg = 0;
-                _textWrapWidthPx = TextMinWidthDip * PxPerDip;
+                _textBoxWidthPx = TextMinWidthDip * PxPerDip;
                 _textAtPx = new Point(px, py);
-                double maxBoxDip = Math.Max(TextMinWidthDip, _textMaxWrapWidthPx / PxPerDip);
                 dipX = px / PxPerDip; dipY = py / PxPerDip;
-                double minX = 7.0, maxX = Math.Max(minX, RootW - maxBoxDip - 7.0);
+                double minX = 7.0, maxX = Math.Max(minX, RootW - TextMinWidthDip - 7.0);
                 dipX = Math.Max(minX, Math.Min(dipX, maxX));
                 dipY = Math.Max(30.0, Math.Min(dipY, Math.Max(30.0, RootH - 40.0)));
                 _textAtPx = new Point(dipX * PxPerDip, dipY * PxPerDip);
@@ -1940,14 +1933,13 @@ namespace DshGlobalSelection
                 _textBold = existing.Bold; _textItalic = existing.Italic; _textStroke = existing.TextStroke;
                 _textFontFamily = string.IsNullOrEmpty(existing.FontFamily) ? PickDefaultFontFamily() : existing.FontFamily;
                 _textFontSizePx = Math.Max(6.0, Math.Min(300.0, existing.FontSizePx));
-                _textWrapWidthPx = Math.Max(TextMinWidthDip * PxPerDip, existing.WrapWidthPx);
-                _textMaxWrapWidthPx = existing.MaxWrapWidthPx > 1 ? existing.MaxWrapWidthPx : Math.Max(_textWrapWidthPx, TextWrapDip * PxPerDip);
+                _textBoxWidthPx = Math.Max(TextMinWidthDip * PxPerDip, existing.TextWidthPx);
                 _textAngleDeg = existing.AngleDeg;
                 _textAtPx = new Point(existing.X, existing.Y);
                 _currentColor = existing.Color;
                 dipX = existing.X / PxPerDip; dipY = existing.Y / PxPerDip;
             }
-            wrapDip = Math.Max(20.0, _textWrapWidthPx / PxPerDip);
+            boxWidthDip = Math.Max(20.0, _textBoxWidthPx / PxPerDip);
 
             TextBox tb = new TextBox();
             tb.FontFamily = Ui.Font;
@@ -1957,17 +1949,18 @@ namespace DshGlobalSelection
             tb.Background = Brushes.Transparent;
             tb.BorderThickness = new Thickness(0);
             tb.Padding = new Thickness(0);
-            tb.Width = wrapDip;
-            tb.MinHeight = 30;
-            tb.MaxHeight = 360;
+            tb.Width = boxWidthDip;
             tb.Height = 33;
             tb.AcceptsReturn = true;
-            tb.TextWrapping = TextWrapping.Wrap;
-            tb.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+            // Snipaste-style input: never auto-wrap. Only an explicit Enter / Shift+Enter
+            // starts a new line; the box grows to show every line without any scrollbar.
+            tb.TextWrapping = TextWrapping.NoWrap;
+            tb.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
+            tb.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
             tb.TextChanged += delegate { AutoSizeTextWidth(); AdjustTextHeight(tb); UpdateEditingTextPreview(); };
 
             Canvas root = new Canvas();
-            root.Width = wrapDip + 14.0;
+            root.Width = boxWidthDip + 14.0;
             root.Height = 30.0 + tb.Height + 7.0;
             _textEditRoot = root;
             Panel.SetZIndex(root, 10); // below toolbar (30), above selection visuals
@@ -2038,33 +2031,33 @@ namespace DshGlobalSelection
         private void LayoutTextEditChrome()
         {
             if (_textEditRoot == null || _textBox == null) return;
-            double wrapDip = Math.Max(20.0, _textWrapWidthPx / PxPerDip);
+            double boxWidthDip = Math.Max(20.0, _textBoxWidthPx / PxPerDip);
             double boxH = Math.Max(10.0, _textBox.Height);
             const double padL = 7.0, padT = 30.0, padR = 7.0, padB = 7.0;
-            _textEditRoot.Width = wrapDip + padL + padR;
+            _textEditRoot.Width = boxWidthDip + padL + padR;
             _textEditRoot.Height = boxH + padT + padB;
-            _textBox.Width = wrapDip;
+            _textBox.Width = boxWidthDip;
             Canvas.SetLeft(_textBox, padL); Canvas.SetTop(_textBox, padT);
             if (_textEditBorder != null)
             {
                 Canvas.SetLeft(_textEditBorder, padL - 2.0); Canvas.SetTop(_textEditBorder, padT - 2.0);
-                _textEditBorder.Width = wrapDip + 4.0; _textEditBorder.Height = boxH + 4.0;
+                _textEditBorder.Width = boxWidthDip + 4.0; _textEditBorder.Height = boxH + 4.0;
             }
             if (_textScaleHandles != null)
             {
                 double hs = 14.0;
-                double[] hx = new double[] { padL - hs / 2.0, padL + wrapDip - hs / 2.0, padL - hs / 2.0, padL + wrapDip - hs / 2.0 };
+                double[] hx = new double[] { padL - hs / 2.0, padL + boxWidthDip - hs / 2.0, padL - hs / 2.0, padL + boxWidthDip - hs / 2.0 };
                 double[] hy = new double[] { padT - hs / 2.0, padT - hs / 2.0, padT + boxH - hs / 2.0, padT + boxH - hs / 2.0 };
                 for (int i = 0; i < 4; i++) { Canvas.SetLeft(_textScaleHandles[i], hx[i]); Canvas.SetTop(_textScaleHandles[i], hy[i]); }
             }
             if (_textRotateHandle != null)
             {
-                Canvas.SetLeft(_textRotateHandle, padL + wrapDip / 2.0 - 10.0);
+                Canvas.SetLeft(_textRotateHandle, padL + boxWidthDip / 2.0 - 10.0);
                 Canvas.SetTop(_textRotateHandle, 1.0);
             }
             Canvas.SetLeft(_textEditRoot, _textAtPx.X / PxPerDip - padL);
             Canvas.SetTop(_textEditRoot, _textAtPx.Y / PxPerDip - padT);
-            _textEditRoot.RenderTransform = new RotateTransform(_textAngleDeg, padL + wrapDip / 2.0, padT + boxH / 2.0);
+            _textEditRoot.RenderTransform = new RotateTransform(_textAngleDeg, padL + boxWidthDip / 2.0, padT + boxH / 2.0);
             UpdateEditingTextPreview();
         }
 
@@ -2073,7 +2066,7 @@ namespace DshGlobalSelection
         private int HitTextHandle(int px, int py)
         {
             if (!_textEditing || _textBox == null || _textEditRoot == null) return TextHitNone;
-            double W = _textWrapWidthPx;
+            double W = _textBoxWidthPx;
             double H = Math.Max(1.0, _textBox.Height * PxPerDip);
             double cx = _textAtPx.X + W / 2.0, cy = _textAtPx.Y + H / 2.0;
             double rad = _textAngleDeg * Math.PI / 180.0;
@@ -2118,7 +2111,7 @@ namespace DshGlobalSelection
                 CancelActiveText();
                 return true;
             }
-            double W = _textWrapWidthPx;
+            double W = _textBoxWidthPx;
             double H = Math.Max(1.0, _textBox.Height * PxPerDip);
             double cx = _textAtPx.X + W / 2.0, cy = _textAtPx.Y + H / 2.0;
             if (hit == TextHitRotate)
@@ -2138,11 +2131,9 @@ namespace DshGlobalSelection
             }
             _gesture = Gesture.TextScale;
             _textGestureStartFont = _textFontSizePx;
-            _textGestureStartWrap = _textMaxWrapWidthPx;
             _textGestureCenterX = cx; _textGestureCenterY = cy;
             double gdx = px - cx, gdy = py - cy;
             _textGestureStartDist = Math.Max(1.0, Math.Sqrt(gdx * gdx + gdy * gdy));
-            _textScaleLastLogFont = -1; _textScaleLastLogWrap = -1;
             return true;
         }
 
@@ -2152,17 +2143,16 @@ namespace DshGlobalSelection
             double dist = Math.Max(1.0, Math.Sqrt(dx * dx + dy * dy));
             double factor = dist / _textGestureStartDist;
             double newFont = Math.Max(6.0, Math.Min(300.0, Math.Round(_textGestureStartFont * factor, 1)));
-            double newMax = Math.Max(TextMinWidthDip * PxPerDip, Math.Min(4000.0, Math.Round(_textGestureStartWrap * factor, 1)));
-            if (Math.Abs(newFont - _textFontSizePx) > 0.01 || Math.Abs(newMax - _textMaxWrapWidthPx) > 0.01)
+            if (Math.Abs(newFont - _textFontSizePx) > 0.01)
             {
-                _textFontSizePx = newFont; _textMaxWrapWidthPx = newMax;
+                _textFontSizePx = newFont;
                 if (_textBox != null)
                 {
                     _textBox.FontSize = Math.Max(1.0, newFont / PxPerDip);
                     ApplyTextStyleToEditor(); // auto width + height + live preview
                     // Scaling is centred on the input box's geometric centre: keep the centre fixed,
                     // expanding/shrinking equally on both sides instead of anchoring at the top-left.
-                    _textAtPx = new Point(_textGestureCenterX - _textWrapWidthPx / 2.0,
+                    _textAtPx = new Point(_textGestureCenterX - _textBoxWidthPx / 2.0,
                         _textGestureCenterY - (_textBox.Height * PxPerDip) / 2.0);
                     LayoutTextEditChrome();
                 }
@@ -2201,11 +2191,12 @@ namespace DshGlobalSelection
             if (!_textEditing || _textBox == null) return;
             double measured = MeasureUnwrappedTextWidthPx(_textBox.Text ?? "");
             double minPx = TextMinWidthDip * PxPerDip;
-            double maxPx = Math.Max(minPx, _textMaxWrapWidthPx);
             double padPx = 12.0 * PxPerDip;
-            double target = Math.Max(minPx, Math.Min(maxPx, measured + padPx));
-            if (Math.Abs(target - _textWrapWidthPx) < 0.3) return;
-            _textWrapWidthPx = target;
+            // No upper clamp: the longest logical line may grow arbitrarily wide, so the
+            // editor never wraps implicitly. Only user-typed newlines start a new line.
+            double target = Math.Max(minPx, measured + padPx);
+            if (Math.Abs(target - _textBoxWidthPx) < 0.3) return;
+            _textBoxWidthPx = target;
             _textBox.Width = Math.Max(1.0, target / PxPerDip);
             LayoutTextEditChrome();
         }
@@ -2214,10 +2205,10 @@ namespace DshGlobalSelection
         {
             ScreenshotAnnotation a = new ScreenshotAnnotation();
             a.Kind = ScreenshotTool.Text; a.Text = tb.Text ?? ""; a.X = _textAtPx.X; a.Y = _textAtPx.Y;
-            a.FontSizePx = _textFontSizePx; a.WrapWidthPx = _textWrapWidthPx; a.MaxWrapWidthPx = _textMaxWrapWidthPx;
+            a.FontSizePx = _textFontSizePx; a.TextWidthPx = _textBoxWidthPx;
             a.FontFamily = _textFontFamily; a.Bold = _textBold; a.Italic = _textItalic; a.TextStroke = _textStroke;
             a.AngleDeg = _textAngleDeg;
-            a.CenterX = _textAtPx.X + _textWrapWidthPx / 2.0;
+            a.CenterX = _textAtPx.X + _textBoxWidthPx / 2.0;
             a.CenterY = _textAtPx.Y + (tb.Height * PxPerDip) / 2.0;
             a.Color = _currentColor; a.WidthPx = _strokeWidth;
             return a;
@@ -2244,7 +2235,7 @@ namespace DshGlobalSelection
             LayoutTextEditChrome();
         }
 
-        private double MeasureWrappedTextHeightDip(string text)
+        private double MeasureTextHeightDip(string text)
         {
             if (string.IsNullOrEmpty(text)) text = " ";
             try
@@ -2252,8 +2243,11 @@ namespace DshGlobalSelection
                 FontFamily family = string.IsNullOrEmpty(_textFontFamily) ? Ui.Font : new FontFamily(_textFontFamily);
                 Typeface tf = new Typeface(family, _textItalic ? FontStyles.Italic : FontStyles.Normal, _textBold ? FontWeights.Bold : FontWeights.Normal, FontStretches.Normal);
                 string norm = text.Replace("\r\n", "\n").Replace('\r', '\n');
+                // FormattedText does not count the empty line after a trailing newline, while
+                // the TextBox (and its caret) does. Measure that line too so Enter at the end
+                // grows the box instead of clipping the new line.
+                if (norm.EndsWith("\n")) norm += " ";
                 FormattedText ft = new FormattedText(norm, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, tf, Math.Max(1.0, _textFontSizePx), Brushes.Black, 1.0);
-                if (_textWrapWidthPx > 1) ft.MaxTextWidth = _textWrapWidthPx;
                 return ft.Height / PxPerDip;
             }
             catch { return _textFontSizePx / PxPerDip * 1.3; }
@@ -2263,11 +2257,12 @@ namespace DshGlobalSelection
         {
             try
             {
-                // Size the input box to the real measured wrapped text height plus a small 4 DIP padding,
-                // instead of the old generous 1.45×font + 10 DIP formula which left a big bottom gap.
-                double measuredDip = MeasureWrappedTextHeightDip(tb.Text ?? "");
+                // No wrap and no maximum height: the box follows the real line count (including
+                // trailing empty lines) plus a small 4 DIP padding, so every line stays visible
+                // and the TextBox never needs an internal scrollbar.
+                double measuredDip = MeasureTextHeightDip(tb.Text ?? "");
                 _textMeasuredHeightDip = measuredDip;
-                double hDip = Math.Max(18.0, Math.Min(360.0, measuredDip + 4.0));
+                double hDip = Math.Max(18.0, measuredDip + 4.0);
                 tb.Height = hDip;
             }
             catch { }
@@ -2301,7 +2296,7 @@ namespace DshGlobalSelection
                         _annotations.Add(a);
                         Log.Info("screenshot: annotation added kind=" + a.Kind + " total=" + _annotations.Count);
                     }
-                    Log.Info("screenshot: text style font=" + _textFontFamily + " size=" + FormatFontSize(_textFontSizePx) + "px bold=" + _textBold + " italic=" + _textItalic + " stroke=" + _textStroke + " angle=" + Math.Round(_textAngleDeg, 1) + " wrap=" + Math.Round(_textWrapWidthPx, 1));
+                    Log.Info("screenshot: text style font=" + _textFontFamily + " size=" + FormatFontSize(_textFontSizePx) + "px bold=" + _textBold + " italic=" + _textItalic + " stroke=" + _textStroke + " angle=" + Math.Round(_textAngleDeg, 1) + " width=" + Math.Round(_textBoxWidthPx, 1));
                     _redo.Clear();
                     _undoShouldRestoreDeletion = false;
                     if (_annotations.Count > 100) _annotations.RemoveAt(0);
@@ -2486,7 +2481,22 @@ namespace DshGlobalSelection
         {
             if (!_textEditing || _textBox == null) return false;
             _textBox.Text = text ?? "";
+            _textBox.CaretIndex = _textBox.Text.Length; // dev typing behaves like a user typing at the end
             return true;
+        }
+        public bool DevRaiseKey(string key)
+        {
+            if (_textBox == null || !string.Equals(key, "Enter", StringComparison.OrdinalIgnoreCase)) return false;
+            PresentationSource source = PresentationSource.FromVisual(_textBox);
+            if (source == null) return false;
+            KeyEventArgs preview = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.Enter);
+            preview.RoutedEvent = Keyboard.PreviewKeyDownEvent;
+            _textBox.RaiseEvent(preview);
+            if (preview.Handled) return false;
+            KeyEventArgs down = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.Enter);
+            down.RoutedEvent = Keyboard.KeyDownEvent;
+            _textBox.RaiseEvent(down);
+            return down.Handled;
         }
         public bool DevSetTextAndCommit(string text)
         {
@@ -2518,15 +2528,21 @@ namespace DshGlobalSelection
         public bool TextStroke { get { return _textStroke; } }
         public string TextFontFamily { get { return _textFontFamily; } }
         public double TextFontSizePx { get { return _textFontSizePx; } }
-        public double TextWrapWidthPx { get { return _textWrapWidthPx; } }
+        public double TextBoxWidthPx { get { return _textBoxWidthPx; } }
         public double TextMeasuredHeightDip { get { return _textMeasuredHeightDip; } }
         public double TextBoxExtentHeightDip { get { return _textBox != null ? _textBox.ExtentHeight : 0.0; } }
+        public double TextBoxExtentWidthDip { get { return _textBox != null ? _textBox.ExtentWidth : 0.0; } }
+        public double TextBoxViewportHeightDip { get { return _textBox != null ? _textBox.ViewportHeight : 0.0; } }
+        public double TextBoxViewportWidthDip { get { return _textBox != null ? _textBox.ViewportWidth : 0.0; } }
+        public string TextBoxTextWrapping { get { return _textBox != null ? _textBox.TextWrapping.ToString() : ""; } }
+        public string TextBoxVerticalScrollBarVisibility { get { return _textBox != null ? _textBox.VerticalScrollBarVisibility.ToString() : ""; } }
+        public string TextBoxHorizontalScrollBarVisibility { get { return _textBox != null ? _textBox.HorizontalScrollBarVisibility.ToString() : ""; } }
+        public int TextBoxLineCount { get { return _textBox != null ? _textBox.LineCount : 0; } }
         public double ToolbarLeftDip { get { if (_toolbarStack == null) return 0.0; double v = Canvas.GetLeft(_toolbarStack); return double.IsNaN(v) ? 0.0 : v; } }
         public double MainToolbarWidthDip { get { return _toolbarStack != null && _toolbarStack.Children.Count > 0 ? ((FrameworkElement)_toolbarStack.Children[0]).DesiredSize.Width : 0.0; } }
-        public double TextMaxWrapWidthPx { get { return _textMaxWrapWidthPx; } }
         public double TextAngleDeg { get { return _textAngleDeg; } }
         public double TextBoxHeightPx { get { return _textBox != null ? _textBox.Height * PxPerDip : 0; } }
-        public double TextCenterX { get { return _textAtPx.X + _textWrapWidthPx / 2.0; } }
+        public double TextCenterX { get { return _textAtPx.X + _textBoxWidthPx / 2.0; } }
         public double TextCenterY { get { return _textAtPx.Y + TextBoxHeightPx / 2.0; } }
         public void DevToggleTextBold() { ToggleTextBold(); }
         public void DevToggleTextItalic() { ToggleTextItalic(); }
@@ -2556,7 +2572,7 @@ namespace DshGlobalSelection
                     if (a.Kind == ScreenshotTool.Text)
                     {
                         double th = Math.Max(1.0, 2.0 * (a.CenterY - a.Y));
-                        parts.Add("Text[" + (a.Text ?? "").Replace("\n", "\\n") + "]{x=" + FmtNum(a.X) + ",y=" + FmtNum(a.Y) + ",w=" + FmtNum(a.WrapWidthPx) + ",h=" + FmtNum(th) + ",cx=" + FmtNum(a.CenterX) + ",cy=" + FmtNum(a.CenterY) + ",ang=" + FmtNum(a.AngleDeg) + ",font=" + a.FontFamily + ",size=" + FmtNum(a.FontSizePx) + ",bold=" + a.Bold + ",italic=" + a.Italic + ",stroke=" + a.TextStroke + "}");
+                        parts.Add("Text[" + (a.Text ?? "").Replace("\n", "\\n") + "]{x=" + FmtNum(a.X) + ",y=" + FmtNum(a.Y) + ",w=" + FmtNum(a.TextWidthPx) + ",h=" + FmtNum(th) + ",cx=" + FmtNum(a.CenterX) + ",cy=" + FmtNum(a.CenterY) + ",ang=" + FmtNum(a.AngleDeg) + ",font=" + a.FontFamily + ",size=" + FmtNum(a.FontSizePx) + ",bold=" + a.Bold + ",italic=" + a.Italic + ",stroke=" + a.TextStroke + "}");
                     }
                     else if (a.Kind == ScreenshotTool.Pencil || a.Kind == ScreenshotTool.Marker)
                     {

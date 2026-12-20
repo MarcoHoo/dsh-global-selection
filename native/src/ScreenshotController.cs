@@ -440,6 +440,10 @@ namespace DshGlobalSelection
         {
             return _overlay != null && _overlay.DevSetTypingText(text);
         }
+        public bool DevScreenshotKey(string key)
+        {
+            return _overlay != null && _overlay.DevRaiseKey(key);
+        }
 
         public string DevSnapshot(string dir, string name)
         {
@@ -515,10 +519,16 @@ namespace DshGlobalSelection
                     d["textStroke"] = _overlay.TextStroke;
                     d["textFontFamily"] = _overlay.TextFontFamily;
                     d["textFontSizePx"] = _overlay.TextFontSizePx;
-                    d["textWrapWidthPx"] = _overlay.TextWrapWidthPx;
-                    d["textMaxWrapWidthPx"] = _overlay.TextMaxWrapWidthPx;
+                    d["textBoxWidthPx"] = _overlay.TextBoxWidthPx;
                     d["textMeasuredHeightDip"] = _overlay.TextMeasuredHeightDip;
                     d["textBoxExtentHeightDip"] = _overlay.TextBoxExtentHeightDip;
+                    d["textBoxExtentWidthDip"] = _overlay.TextBoxExtentWidthDip;
+                    d["textBoxViewportHeightDip"] = _overlay.TextBoxViewportHeightDip;
+                    d["textBoxViewportWidthDip"] = _overlay.TextBoxViewportWidthDip;
+                    d["textBoxTextWrapping"] = _overlay.TextBoxTextWrapping;
+                    d["textBoxVerticalScrollBarVisibility"] = _overlay.TextBoxVerticalScrollBarVisibility;
+                    d["textBoxHorizontalScrollBarVisibility"] = _overlay.TextBoxHorizontalScrollBarVisibility;
+                    d["textBoxLineCount"] = _overlay.TextBoxLineCount;
                     d["toolbarLeft"] = _overlay.ToolbarLeftDip;
                     d["mainToolbarWidth"] = _overlay.MainToolbarWidthDip;
                     d["textAngleDeg"] = _overlay.TextAngleDeg;

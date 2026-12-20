@@ -355,6 +355,14 @@ namespace DshGlobalSelection
                         SendDevState();
                         break;
                     }
+                case "dev-screenshot-key":
+                    {
+                        string key = Json.Str(msg, "key") ?? "Enter";
+                        bool ok = _screenshot != null && _screenshot.DevScreenshotKey(key);
+                        Log.Info("dev-screenshot-key key=" + Safe(key) + " handled=" + ok);
+                        SendDevState();
+                        break;
+                    }
                 case "dev-screenshot-text":
                     {
                         string text = Json.Str(msg, "text") ?? "";

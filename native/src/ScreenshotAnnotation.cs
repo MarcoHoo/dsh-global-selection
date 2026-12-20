@@ -32,8 +32,7 @@ namespace DshGlobalSelection
         public string Text = "";
         public double X, Y;
         public double FontSizePx = 24;
-        public double WrapWidthPx = 360;
-        public double MaxWrapWidthPx;
+        public double TextWidthPx = 360;
         public string FontFamily = "";
         public bool Bold;
         public bool Italic;
@@ -82,7 +81,7 @@ namespace DshGlobalSelection
                 ScreenshotAnnotation dark = new ScreenshotAnnotation();
                 dark.Kind = a.Kind; dark.X1 = a.X1; dark.Y1 = a.Y1; dark.X2 = a.X2; dark.Y2 = a.Y2;
                 dark.Points = a.Points; dark.Text = a.Text; dark.X = a.X; dark.Y = a.Y;
-                dark.FontSizePx = a.FontSizePx; dark.WrapWidthPx = a.WrapWidthPx; dark.MaxWrapWidthPx = a.MaxWrapWidthPx;
+                dark.FontSizePx = a.FontSizePx; dark.TextWidthPx = a.TextWidthPx;
                 dark.FontFamily = a.FontFamily; dark.Bold = a.Bold; dark.Italic = a.Italic; dark.TextStroke = a.TextStroke;
                 dark.AngleDeg = a.AngleDeg; dark.CenterX = a.CenterX; dark.CenterY = a.CenterY;
                 dark.RenderDimFactor = dimFactor;
@@ -218,7 +217,8 @@ namespace DshGlobalSelection
                 brush.Freeze();
                 FormattedText ft = new FormattedText(a.Text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
                     tf, Math.Max(1.0, a.FontSizePx), brush, 1.0);
-                if (a.WrapWidthPx > 1) ft.MaxTextWidth = a.WrapWidthPx;
+                // Do not set MaxTextWidth: text is never auto-wrapped. Only explicit newlines
+                // (Enter / Shift+Enter in the editor) break lines, in preview and export alike.
                 ft.TextAlignment = TextAlignment.Left;
                 bool rotated = Math.Abs(a.AngleDeg) > 0.001;
                 if (rotated)
@@ -226,7 +226,7 @@ namespace DshGlobalSelection
                     double cx = a.CenterX, cy = a.CenterY;
                     if (Math.Abs(cx) < 0.001 && Math.Abs(cy) < 0.001)
                     {
-                        cx = a.X + (a.WrapWidthPx > 1 ? a.WrapWidthPx : ft.Width) / 2.0;
+                        cx = a.X + (a.TextWidthPx > 1 ? a.TextWidthPx : ft.Width) / 2.0;
                         cy = a.Y + ft.Height / 2.0;
                     }
                     dc.PushTransform(new RotateTransform(a.AngleDeg, cx, cy));
