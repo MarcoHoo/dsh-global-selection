@@ -40,15 +40,15 @@ namespace DshGlobalSelection
         private const double ScaleStep = 1.1;
         private const double ShadowPadDip = 16.0;
         // One global factor keeps every glow state (inactive, selected, rainbow flash) in proportion.
-        private const double ShadowOpacityScale = 0.65;
+        private const double ShadowOpacityScale = 0.45;
         private const double GlowOpacity = 0.55 * ShadowOpacityScale;
         private const double SelectedGlowOpacity = 0.9 * ShadowOpacityScale;
         private const double FlashPeakOpacity = 1.0 * ShadowOpacityScale;
         private const double GlowBlurRadius = 12.0;
         private static readonly Color GlowColor = Colors.White;
-        private static readonly Color BorderGlowColor = Color.FromArgb(78, 255, 255, 255);
+        private static readonly Color BorderGlowColor = Color.FromArgb((byte)Math.Round(120 * ShadowOpacityScale), 255, 255, 255);
         private static readonly Color SelectedGlowColor = Color.FromRgb(0x2B, 0x8C, 0xFF);
-        private static readonly Color SelectedBorderColor = Color.FromArgb(153, 0x2B, 0x8C, 0xFF);
+        private static readonly Color SelectedBorderColor = Color.FromArgb((byte)Math.Round(235 * ShadowOpacityScale), 0x2B, 0x8C, 0xFF);
         private const double OpacityStep = 0.05;
         private const int MinVisiblePx = 24;
         public const double MinScale = 0.1;

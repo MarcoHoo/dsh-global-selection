@@ -533,3 +533,9 @@ User request: stroke size should be **1 to 24 with a step of 1 px** (replacing t
 - User asked to reduce the pin shadow opacity across all colors. `PinWindow` now applies `ShadowOpacityScale = 0.65` to every state: inactive glow 0.55→0.3575, selected glow 0.9→0.585, flash peak 1.0→0.65. Border alpha 120→78 (#4EFFFFFF), 235→153 (#992B8CFF); every rainbow keyframe alpha 255→166 (#A6RRGGBB). Colors and blur radius are unchanged.
 - Dev harness 9/9 PASS, no ERROR. Immediate after creation glowOpacity=0.65 (rainbow, border #A6FF0000); after 1.7 s selected state glowOpacity=0.585 / border #992B8CFF; after creating a second pin the first becomes glowOpacity=0.3575 / border #4EFFFFFF and the second settles to 0.585 / #992B8CFF. DevState now also exposes `glowOpacity`.
 - Build/deploy: 26 sources; native/GlobalSelection.exe 376,832 bytes, SHA-256 `BAAF216895C009415866AE8B3CFDAD1EB060B1279CB5C8DC55C3DC3B446239EE`, FileVersion 1.1.0.0; helper pid 69164; log confirms Alt+Shift+T, Alt+Q, Alt+W registered.
+
+## M3 follow-up: lower pin shadow opacity again to 0.45× (2026-12-20 11:42)
+
+- User: 0.65× was still too strong; lower further. `ShadowOpacityScale` 0.65→0.45 (all states), and border alphas now derive from the same factor. Inactive glow 0.2475; selected glow 0.405; rainbow flash peak 0.45; inactive border #36FFFFFF (alpha 54); selected border #6A2B8CFF (alpha 106); rainbow keyframes alpha 115 (#73RRGGBB). Colors and BlurRadius 12 unchanged.
+- Dev harness 9/9 PASS, no ERROR: creation glowOpacity 0.45 / border #73FF0000 → after 1.7 s selected 0.405 / #6A2B8CFF; after a second pin is created the first is 0.2475 / #36FFFFFF and the second settles to 0.405 / #6A2B8CFF.
+- Build/deploy: native/GlobalSelection.exe 376,832 bytes, SHA-256 `DAFF665EDD453B003D01A20D94CB98D262A8A2D938AD13F27D0CB58E6F656C82`, FileVersion 1.1.0.0; helper pid 71280; logs confirm Alt+Shift+T, Alt+Q, Alt+W registered.
