@@ -1073,6 +1073,26 @@ namespace DshGlobalSelection
             return "笔画粗细";
         }
 
+        private void SyncRedactionStrength()
+        {
+            bool changed = false;
+            for (int i = 0; i < _annotations.Count; i++)
+            {
+                ScreenshotAnnotation a = _annotations[i];
+                if ((a.Kind == ScreenshotTool.Mosaic || a.Kind == ScreenshotTool.Blur) && Math.Abs(a.WidthPx - _strokeWidth) > 0.001)
+                { a.WidthPx = _strokeWidth; changed = true; }
+            }
+            // Undo/redo keep the same annotation objects; keep their strength in sync too.
+            foreach (ScreenshotAnnotation a in _redo)
+            {
+                if ((a.Kind == ScreenshotTool.Mosaic || a.Kind == ScreenshotTool.Blur) && Math.Abs(a.WidthPx - _strokeWidth) > 0.001)
+                { a.WidthPx = _strokeWidth; changed = true; }
+            }
+            if (_preview != null && (_preview.Kind == ScreenshotTool.Mosaic || _preview.Kind == ScreenshotTool.Blur) && Math.Abs(_preview.WidthPx - _strokeWidth) > 0.001)
+            { _preview.WidthPx = _strokeWidth; changed = true; }
+            if (changed) _annotationLayer.InvalidateVisual();
+        }
+
         private void CycleWidth(int delta)
         {
             int next = _strokeWidth + delta * WidthStepPx;
@@ -1084,6 +1104,7 @@ namespace DshGlobalSelection
                 return;
             }
             _strokeWidth = next;
+            SyncRedactionStrength();
             Log.Info("screenshot: width " + _strokeWidth + "px");
             SetStatus(WidthLabel() + "：" + _strokeWidth + " px", false);
             RebuildToolbar();
