@@ -39,13 +39,16 @@ namespace DshGlobalSelection
 
         private const double ScaleStep = 1.1;
         private const double ShadowPadDip = 16.0;
-        private const double GlowOpacity = 0.55;
-        private const double SelectedGlowOpacity = 0.9;
+        // One global factor keeps every glow state (inactive, selected, rainbow flash) in proportion.
+        private const double ShadowOpacityScale = 0.65;
+        private const double GlowOpacity = 0.55 * ShadowOpacityScale;
+        private const double SelectedGlowOpacity = 0.9 * ShadowOpacityScale;
+        private const double FlashPeakOpacity = 1.0 * ShadowOpacityScale;
         private const double GlowBlurRadius = 12.0;
         private static readonly Color GlowColor = Colors.White;
-        private static readonly Color BorderGlowColor = Color.FromArgb(120, 255, 255, 255);
+        private static readonly Color BorderGlowColor = Color.FromArgb(78, 255, 255, 255);
         private static readonly Color SelectedGlowColor = Color.FromRgb(0x2B, 0x8C, 0xFF);
-        private static readonly Color SelectedBorderColor = Color.FromArgb(235, 0x2B, 0x8C, 0xFF);
+        private static readonly Color SelectedBorderColor = Color.FromArgb(153, 0x2B, 0x8C, 0xFF);
         private const double OpacityStep = 0.05;
         private const int MinVisiblePx = 24;
         public const double MinScale = 0.1;
@@ -191,7 +194,7 @@ namespace DshGlobalSelection
                 double opacityEnd = _selected ? SelectedGlowOpacity : GlowOpacity;
                 _shadow.BeginAnimation(DropShadowEffect.ColorProperty, BuildRainbow(d, glowEnd));
                 _borderBrush.BeginAnimation(SolidColorBrush.ColorProperty, BuildRainbow(d, borderEnd));
-                DoubleAnimation op = new DoubleAnimation(1.0, opacityEnd, d);
+                DoubleAnimation op = new DoubleAnimation(FlashPeakOpacity, opacityEnd, d);
                 op.EasingFunction = ease;
                 op.FillBehavior = FillBehavior.Stop;
                 _shadow.BeginAnimation(DropShadowEffect.OpacityProperty, op);
@@ -239,6 +242,8 @@ namespace DshGlobalSelection
             {
                 double t = i / (double)steps;
                 Color c = HsvToColor(t * 360.0, 1.0, 1.0);
+                // Scale the rainbow border's alpha by the same factor so its peak is dimmer too.
+                c = Color.FromArgb((byte)Math.Round(255.0 * ShadowOpacityScale), c.R, c.G, c.B);
                 a.KeyFrames.Add(new LinearColorKeyFrame(c, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(sweepMs * t))));
             }
             a.KeyFrames.Add(new LinearColorKeyFrame(endColor, KeyTime.FromTimeSpan(total.TimeSpan)));
@@ -601,6 +606,7 @@ namespace DshGlobalSelection
             d["shadowPadPx"] = ShadowPadPx;
             d["selected"] = _selected;
             d["glowColor"] = _shadow != null ? _shadow.Color.ToString() : "";
+            d["glowOpacity"] = _shadow != null ? _shadow.Opacity : 0;
             d["borderColor"] = _borderBrush != null ? _borderBrush.Color.ToString() : "";
             IntPtr hit = IntPtr.Zero;
             try { hit = Native.RootWindowAt(_leftPx + _widthPx / 2, _topPx + _heightPx / 2); } catch { }

@@ -596,3 +596,8 @@ M3 明确不做：贴图上再次标注、文本/HTML/颜色贴图、贴图分�
 - 用户补充 Snipaste 的选中态：彩虹结束后，当前选中的贴图阴影为蓝色（用户截图），未选中/未激活的贴图为灰白色；鼠标点击贴图外后，选中贴图也变为灰白。实现：`PinManager._selectedPin` + `SelectPin()` / `ClearPinSelection()`；新建贴图在 Show 前被选中（所以 1.5s 彩虹结束停在蓝色）；点击贴图（WPF 鼠标处理 + `SelectionController.MouseDownObserver` 的全局按下观察）设为选中；点击任何非贴图区域清空选择。选中时 `PinWindow` 光晕 `#2B8CFF`、不透明度 0.9，边框 `#EB2B8CFF`；未选中恢复白色光晕 0.55 与 `#78FFFFFF` 边框。DevState 增加 `selected` / `glowColor` / `borderColor` / `selectedId`。
 - 用户补充：重复按贴图快捷键应逐个出现历史贴图，而不是一直重复最近一张。实现：普通关闭（Esc / Ctrl+W / 双击 / 右键关闭）会把贴图记入 `_closedHistory`（上限 32，保留 logical image（含已旋转/翻转）、位置、缩放、透明度、source）；截图覆盖层以外的 `Alt+W` 若历史非空，则 `RestoreClosedPin()` 先弹出最后关闭的贴图（每次一个），用尽后才回到剪贴板贴图；托盘「从剪贴板贴图」保持直接读剪贴板。`CloseAllPins()`（退出/关闭截图贴图功能）不记历史并清空历史。恢复出的贴图是新 id，按顺序选择最新恢复的一张。
 - 验证：dev harness **29/29 PASS**，日志无 ERROR：新建 A 选中 → 1.7s 后 `glowColor=#FF2B8CFF`、`borderColor=#EB2B8CFF`；新建 B 后 A 变白（`#FFFFFFFF`）、B 选中蓝；点击外部两贴图都变白且 `selectedId=0`；点 A 后 A 蓝 B 白；旋转 90°+透明度 0.9+拖动后先关 A 再关 B → 历史 2；第一次 Alt+F11 恢复 B（120×80@1000,400，#3），第二次恢复 A（100×200、原拖动位置、透明度 0.9、选中蓝，#4），第三次历史用尽回退到剪贴板（`pin-clipboard`）；截图态 Alt+F11 仍贴出 300×200 选区并成为选中蓝。生产 exe 376,320 bytes，SHA-256 `C062A1BAAEFF3A87F22E284AC3A9FFC3C2995CDE2A154CAA1D08FAA7CBD1AF43`，pid 71124。
+
+### 11.10 阴影强度调低（2026-12-20 11:39–11:41）
+
+- 用户反馈阴影太强，要求所有颜色的阴影不透明度整体调低一点。以统一系数 `ShadowOpacityScale = 0.65` 缩放所有状态：未选中光晕 `0.55 → 0.3575`、选中光晕 `0.9 → 0.585`、彩虹闪现峰值 `1.0 → 0.65`；边框 alpha 120 → 78（`#4EFFFFFF`）、235 → 153（`#992B8CFF`），彩虹色环各关键帧 alpha 255 → 166（`#A6RRGGBB`）。颜色本身（白、`#2B8CFF`）与 BlurRadius 12 不变。
+- 验证：dev harness **9/9 PASS**（无 ERROR）；创建瞬间 glowOpacity 0.65、1.7s 后选中 0.585/`#992B8CFF`，新建第二张后第一张变 0.3575/`#4EFFFFFF`，第二张选中蓝 0.585/`#992B8CFF`。生产 exe 376,832 bytes，SHA-256 `BAAF216895C009415866AE8B3CFDAD1EB060B1279CB5C8DC55C3DC3B446239EE`，pid 69164。
