@@ -89,7 +89,8 @@ namespace DshGlobalSelection
                     delegate { return _pins != null && _pins.PinsHidden; },
                     delegate { if (_pins != null) _pins.ToggleHideAllPins(); },
                     delegate { if (_pins != null) _pins.CancelAllClickThrough(); });
-                _controller.OutsideMouseDown = delegate { if (_tray != null) _tray.CloseMenu(); };
+                _controller.OutsideMouseDown = delegate { if (_tray != null) _tray.CloseMenu(); if (_pins != null) _pins.ClearPinSelection(); };
+                _controller.MouseDownObserver = delegate(int mx, int my) { if (_pins != null) _pins.HandlePinMouseDown(mx, my); };
                 _controller.TrayMenuOpenProvider = delegate { return _tray != null && _tray.MenuHwnd != IntPtr.Zero; };
                 _controller.TrayMenuHwndProvider = delegate { return _tray != null ? _tray.MenuHwnd : IntPtr.Zero; };
                 HookSystemTheme();
@@ -520,6 +521,8 @@ namespace DshGlobalSelection
                             else if (action == "clickthrough") pin.SetClickThrough(!pin.ClickThrough);
                             else if (action == "close") _pins.ClosePin(pin);
                             else if (action == "reset") pin.DevResetSizeAndOpacity();
+                            else if (action == "select") _pins.SelectPin(pin);
+                            else if (action == "deselect") _pins.ClearPinSelection();
                         }
                         Log.Info("dev-pin-action index=" + index + " action=" + Safe(action) + " ok=" + (pin != null));
                         SendDevState();

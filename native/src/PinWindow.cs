@@ -35,13 +35,17 @@ namespace DshGlobalSelection
         private MenuItem _clickThroughItem;
         private DropShadowEffect _shadow;
         private bool _flashStarted;
+        private bool _selected;
 
         private const double ScaleStep = 1.1;
         private const double ShadowPadDip = 16.0;
         private const double GlowOpacity = 0.55;
+        private const double SelectedGlowOpacity = 0.9;
         private const double GlowBlurRadius = 12.0;
         private static readonly Color GlowColor = Colors.White;
         private static readonly Color BorderGlowColor = Color.FromArgb(120, 255, 255, 255);
+        private static readonly Color SelectedGlowColor = Color.FromRgb(0x2B, 0x8C, 0xFF);
+        private static readonly Color SelectedBorderColor = Color.FromArgb(235, 0x2B, 0x8C, 0xFF);
         private const double OpacityStep = 0.05;
         private const int MinVisiblePx = 24;
         public const double MinScale = 0.1;
@@ -61,6 +65,7 @@ namespace DshGlobalSelection
         public bool FlipH { get { return _flipH; } }
         public bool FlipV { get { return _flipV; } }
         public bool ClickThrough { get { return _clickThrough; } }
+        public bool Selected { get { return _selected; } }
         public BitmapSource LogicalImage { get { return _logical; } }
         public int LogicalWidth { get { return _logical != null ? _logical.PixelWidth : 0; } }
         public int LogicalHeight { get { return _logical != null ? _logical.PixelHeight : 0; } }
@@ -181,9 +186,12 @@ namespace DshGlobalSelection
                 Duration d = new Duration(TimeSpan.FromMilliseconds(1500));
                 CubicEase ease = new CubicEase();
                 ease.EasingMode = EasingMode.EaseOut;
-                _shadow.BeginAnimation(DropShadowEffect.ColorProperty, BuildRainbow(d, GlowColor));
-                _borderBrush.BeginAnimation(SolidColorBrush.ColorProperty, BuildRainbow(d, BorderGlowColor));
-                DoubleAnimation op = new DoubleAnimation(1.0, GlowOpacity, d);
+                Color glowEnd = _selected ? SelectedGlowColor : GlowColor;
+                Color borderEnd = _selected ? SelectedBorderColor : BorderGlowColor;
+                double opacityEnd = _selected ? SelectedGlowOpacity : GlowOpacity;
+                _shadow.BeginAnimation(DropShadowEffect.ColorProperty, BuildRainbow(d, glowEnd));
+                _borderBrush.BeginAnimation(SolidColorBrush.ColorProperty, BuildRainbow(d, borderEnd));
+                DoubleAnimation op = new DoubleAnimation(1.0, opacityEnd, d);
                 op.EasingFunction = ease;
                 op.FillBehavior = FillBehavior.Stop;
                 _shadow.BeginAnimation(DropShadowEffect.OpacityProperty, op);
@@ -193,6 +201,31 @@ namespace DshGlobalSelection
                 _shadow.BeginAnimation(DropShadowEffect.BlurRadiusProperty, blur);
             }
             catch { }
+        }
+
+        /// <summary>Selected pins glow blue; inactive pins have a subtle gray-white halo.</summary>
+        public void RestoreOpacity(double value)
+        {
+            _pinOpacity = Clamp(value, MinOpacity, MaxOpacity);
+            Opacity = _pinOpacity;
+        }
+
+        public void SetSelected(bool selected)
+        {
+            if (_selected == selected) return;
+            _selected = selected;
+            try
+            {
+                _shadow.BeginAnimation(DropShadowEffect.ColorProperty, null);
+                _shadow.BeginAnimation(DropShadowEffect.OpacityProperty, null);
+                _shadow.BeginAnimation(DropShadowEffect.BlurRadiusProperty, null);
+                _borderBrush.BeginAnimation(SolidColorBrush.ColorProperty, null);
+            }
+            catch { }
+            _shadow.Color = selected ? SelectedGlowColor : GlowColor;
+            _shadow.Opacity = selected ? SelectedGlowOpacity : GlowOpacity;
+            _shadow.BlurRadius = GlowBlurRadius;
+            _borderBrush.Color = selected ? SelectedBorderColor : BorderGlowColor;
         }
 
         private static ColorAnimationUsingKeyFrames BuildRainbow(Duration total, Color endColor)
@@ -266,6 +299,13 @@ namespace DshGlobalSelection
             return IsVisible && x >= _leftPx && x < _leftPx + _widthPx && y >= _topPx && y < _topPx + _heightPx;
         }
 
+        public bool ContainsWindowPoint(int x, int y)
+        {
+            if (!IsVisible) return false;
+            int pad = ShadowPadPx;
+            return x >= _leftPx - pad && x < _leftPx + _widthPx + pad && y >= _topPx - pad && y < _topPx + _heightPx + pad;
+        }
+
         public void SetClickThrough(bool on)
         {
             if (_clickThrough == on) return;
@@ -297,6 +337,7 @@ namespace DshGlobalSelection
         private void OnMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
             if (_clickThrough) return;
+            _owner.SelectPin(this);
             if (e.ClickCount == 2)
             {
                 e.Handled = true;
@@ -347,6 +388,7 @@ namespace DshGlobalSelection
         private void OnMouseDown(object sender, MouseButtonEventArgs e)
         {
             if (_clickThrough) return;
+            _owner.SelectPin(this);
             if (e.ChangedButton == MouseButton.Middle)
             {
                 e.Handled = true;
@@ -557,6 +599,9 @@ namespace DshGlobalSelection
             d["hwnd"] = _hwnd.ToInt64();
             d["logicalW"] = _logical.PixelWidth; d["logicalH"] = _logical.PixelHeight;
             d["shadowPadPx"] = ShadowPadPx;
+            d["selected"] = _selected;
+            d["glowColor"] = _shadow != null ? _shadow.Color.ToString() : "";
+            d["borderColor"] = _borderBrush != null ? _borderBrush.Color.ToString() : "";
             IntPtr hit = IntPtr.Zero;
             try { hit = Native.RootWindowAt(_leftPx + _widthPx / 2, _topPx + _heightPx / 2); } catch { }
             d["hitHwnd"] = hit.ToInt64();

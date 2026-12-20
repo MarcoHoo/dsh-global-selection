@@ -70,6 +70,8 @@ namespace DshGlobalSelection
         public string HotkeyError { get { return _hotkey != null ? _hotkey.LastError : ""; } }
         /// <summary>Invoked on a mouse-down outside all helper windows (used to dismiss the tray menu).</summary>
         public Action OutsideMouseDown;
+        /// <summary>Invoked for every mouse-button-down (after the screenshot overlay closes); used for pin selection state.</summary>
+        public Action<int, int> MouseDownObserver;
         /// <summary>Optional test/status hook: reports whether the tray menu is open.</summary>
         public Func<bool> TrayMenuOpenProvider;
         /// <summary>Returns the tray menu HWND while it is open (for own-window click detection).</summary>
@@ -207,6 +209,14 @@ namespace DshGlobalSelection
         private void OnMouseMessage(int msg, Native.POINT pt, uint time)
         {
             if (_disposed || _screenshotActive) return;
+            if (msg == Native.WM_LBUTTONDOWN || msg == Native.WM_RBUTTONDOWN || msg == Native.WM_MBUTTONDOWN || msg == Native.WM_XBUTTONDOWN)
+            {
+                Action<int, int> mo = MouseDownObserver;
+                if (mo != null)
+                {
+                    try { mo(pt.X, pt.Y); } catch (Exception ex) { Log.Exception("mouse down observer", ex); }
+                }
+            }
             switch (msg)
             {
                 case Native.WM_LBUTTONDOWN:

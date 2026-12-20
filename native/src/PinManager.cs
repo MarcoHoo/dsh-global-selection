@@ -13,7 +13,16 @@ namespace DshGlobalSelection
 {
     internal sealed class PinManager : IDisposable
     {
+        private sealed class PinHistoryEntry
+        {
+            public BitmapSource Image;
+            public int LeftPx, TopPx;
+            public double Scale, Opacity;
+            public string Source;
+        }
+
         private const int MaxPins = 50;
+        private const int MaxPinHistory = 32;
         private readonly HostBridge _host;
         private readonly HelperConfig _cfg;
         private readonly Action<string, string> _notify;
@@ -33,6 +42,9 @@ namespace DshGlobalSelection
         private string _lastSavedPath = "";
         private int _lastSavedW, _lastSavedH;
         private long _lastSavedBytes;
+        private PinWindow _selectedPin;
+        private readonly List<PinHistoryEntry> _closedHistory = new List<PinHistoryEntry>();
+        private bool _suppressHistory;
 
         public PinManager(HostBridge host, HelperConfig cfg, Action<string, string> notify, Func<bool> screenshotActive, Func<bool> screenshotPinShortcut)
         {
@@ -108,7 +120,10 @@ namespace DshGlobalSelection
                     Log.Info("pin hotkey routed to screenshot selection ok=" + pinned);
                     return;
                 }
-                PinFromClipboard();
+                // Snipaste-like: while any recently closed pins are recoverable, repeated
+                // presses of the pin hotkey bring them back one by one before the clipboard.
+                if (_closedHistory.Count > 0) RestoreClosedPin();
+                else PinFromClipboard();
             }
             catch (Exception ex) { Log.Exception("pin hotkey", ex); }
         }
@@ -202,6 +217,7 @@ namespace DshGlobalSelection
                 }
                 PinWindow pin = new PinWindow(this, _nextId++, image, leftPx, topPx, scale, source);
                 _pins.Add(pin);
+                SelectPin(pin);
                 pin.Show();
                 try { pin.Activate(); } catch { }
                 Log.Info("pin: created id=" + pin.Id + " source=" + (source ?? "") + " left=" + leftPx + " top=" + topPx + " size=" + pin.WidthPx + "x" + pin.HeightPx);
@@ -215,12 +231,72 @@ namespace DshGlobalSelection
             }
         }
 
+        /// <summary>Selects one pin (blue glow); all other pins become inactive (gray-white glow).</summary>
+        public void SelectPin(PinWindow pin)
+        {
+            if (pin == null || !_pins.Contains(pin)) return;
+            if (ReferenceEquals(_selectedPin, pin)) return;
+            _selectedPin = pin;
+            for (int i = 0; i < _pins.Count; i++) _pins[i].SetSelected(ReferenceEquals(_pins[i], pin));
+        }
+
+        /// <summary>Global mouse-down: the pin under the cursor is selected, any other click clears selection.</summary>
+        public void HandlePinMouseDown(int x, int y)
+        {
+            for (int i = _pins.Count - 1; i >= 0; i--)
+            {
+                PinWindow pin = _pins[i];
+                if (!pin.ClickThrough && pin.ContainsWindowPoint(x, y)) { SelectPin(pin); return; }
+            }
+            ClearPinSelection();
+        }
+
+        /// <summary>Clicking outside every pin clears the selected state of all pins.</summary>
+        public void ClearPinSelection()
+        {
+            if (_selectedPin == null) return;
+            _selectedPin = null;
+            for (int i = 0; i < _pins.Count; i++) _pins[i].SetSelected(false);
+        }
+
         public void OnPinClosed(PinWindow pin)
         {
             if (pin == null) return;
             _pins.Remove(pin);
+            if (ReferenceEquals(_selectedPin, pin)) _selectedPin = null;
+            if (!_suppressHistory) AddClosedHistory(pin);
             if (_pins.Count == 0) _allHidden = false;
             Log.Info("pin: closed id=" + pin.Id + " remaining=" + _pins.Count);
+        }
+
+        private void AddClosedHistory(PinWindow pin)
+        {
+            try
+            {
+                if (pin == null || pin.LogicalImage == null) return;
+                PinHistoryEntry e = new PinHistoryEntry();
+                e.Image = pin.LogicalImage;
+                e.LeftPx = pin.LeftPx; e.TopPx = pin.TopPx;
+                e.Scale = pin.ScaleFactor; e.Opacity = pin.PinOpacity;
+                e.Source = pin.PinSource;
+                _closedHistory.Add(e);
+                while (_closedHistory.Count > MaxPinHistory) _closedHistory.RemoveAt(0);
+                Log.Info("pin: history push count=" + _closedHistory.Count);
+            }
+            catch (Exception ex) { Log.Exception("pin history push", ex); }
+        }
+
+        private bool RestoreClosedPin()
+        {
+            if (_closedHistory.Count == 0) return PinFromClipboard();
+            PinHistoryEntry rec = _closedHistory[_closedHistory.Count - 1];
+            PinWindow pin = PinBitmap(rec.Image, rec.LeftPx, rec.TopPx, rec.Scale, rec.Source);
+            if (pin == null) return false;
+            _closedHistory.RemoveAt(_closedHistory.Count - 1);
+            if (rec.Opacity > 0) pin.RestoreOpacity(rec.Opacity);
+            _lastAction = "pin-history"; _lastError = "";
+            Log.Info("pin: restored history id=" + pin.Id + " remaining=" + _closedHistory.Count + " source=" + (rec.Source ?? ""));
+            return true;
         }
 
         public void ClosePin(PinWindow pin)
@@ -233,11 +309,19 @@ namespace DshGlobalSelection
         {
             PinWindow[] copy = _pins.ToArray();
             _allHidden = false;
-            for (int i = 0; i < copy.Length; i++)
+            _selectedPin = null;
+            bool previousSuppress = _suppressHistory;
+            _suppressHistory = true;
+            try
             {
-                try { copy[i].Close(); } catch { }
+                for (int i = 0; i < copy.Length; i++)
+                {
+                    try { copy[i].Close(); } catch { }
+                }
             }
+            finally { _suppressHistory = previousSuppress; }
             _pins.Clear();
+            _closedHistory.Clear();
         }
 
         // ------------------------------------------------------------------
@@ -371,6 +455,8 @@ namespace DshGlobalSelection
             d["lastSavedW"] = _lastSavedW;
             d["lastSavedH"] = _lastSavedH;
             d["lastSavedBytes"] = _lastSavedBytes;
+            d["historyCount"] = _closedHistory.Count;
+            d["selectedId"] = _selectedPin != null ? _selectedPin.Id : 0;
             List<object> arr = new List<object>();
             for (int i = 0; i < _pins.Count; i++) arr.Add(_pins[i].DevState());
             d["items"] = arr;
