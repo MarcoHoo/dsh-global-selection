@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Translate & Screenshot",
-    "description": "Select text in any Windows app to translate, copy or view history; press Alt+Q for local screenshots with annotations: eight selection handles, a Snipaste-style toolbar, rectangle/ellipse/arrow/line/pencil/marker/text (bold, italic, outline, font, size, rotation and scaling), undo/redo, and copy/save PNG. Translation uses the model configured in DeepSeek Harness and keeps local history. Settings live under Plugins → Translate & Screenshot. Windows 10/11 only; default hotkeys Alt+Shift+T / Alt+Q."
+    "description": "Translate selected text with your DeepSeek Harness model, copy it or revisit local history. Press Alt+Q to capture and annotate a region, then Alt+W to pin it or recall earlier screenshots. Zoom and compare multiple pins or let clicks pass through. Search 66 languages and regional variants for the interface and translation target. Windows 10/11 x64."
   }
 }

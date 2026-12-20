@@ -11,7 +11,7 @@ namespace DshGlobalSelection
 {
     internal sealed class HostBridge : IDisposable
     {
-        public const string Version = "1.1.0";
+        public const string Version = "1.2.0";
 
         private readonly Stream _input;
         private readonly Stream _output;

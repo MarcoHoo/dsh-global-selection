@@ -148,7 +148,7 @@ namespace DshGlobalSelection
                 Log.Warn("translation timed out after " + TranslationTimeoutSeconds + "s");
                 _active = false;
                 try { _host.SendCancel(_requestId); } catch { }
-                _view.ApplyError("翻译超时，请重试。");
+                _view.ApplyError(null, "timeout");
             };
 
             // Reset shrinks the card in place; moving it back to the anchor waits
@@ -184,7 +184,8 @@ namespace DshGlobalSelection
             if (e.Key == Key.Escape)
             {
                 e.Handled = true;
-                CloseByUser();
+                if (_view.LanguageMenuOpen) _view.CloseLanguageMenu();
+                else CloseByUser();
             }
         }
 
@@ -269,7 +270,7 @@ namespace DshGlobalSelection
             {
                 _historyId = "";
                 _sourceText = "";
-                string initialTarget = _config.TargetLanguage;
+                string initialTarget = _lastTargetChoice ?? _config.TargetLanguage;
                 _targetLanguage = CardView.IsTargetLanguage(initialTarget) ? initialTarget : "auto";
                 _view.SetSource("");
                 _view.SetSourceHeight(_savedSourceHeight);
@@ -388,7 +389,7 @@ namespace DshGlobalSelection
         private void OnTargetLanguageChanged(string code)
         {
             if (!_open || !CardView.IsTargetLanguage(code)) return;
-            if (string.Equals(code, _targetLanguage, StringComparison.Ordinal)) return;
+            // The same auto choice can resolve to a different language on an older result.
             _targetLanguage = code;
             _lastTargetChoice = code;
             Log.Info("target language selected: " + code);
@@ -545,7 +546,7 @@ namespace DshGlobalSelection
             if (_view.State == CardView.CardState.Done)
             {
                 HistoryEntry entry = HistoryStore.Record(_historyId, _sourceText, _view.ResultText,
-                    _targetLanguage, _view.TargetLabel, _view.RouteText);
+                    _targetLanguage, _view.TargetLabel, _view.RouteText, _view.ResolvedTarget);
                 if (entry != null)
                 {
                     _historyId = entry.Id;
@@ -561,9 +562,11 @@ namespace DshGlobalSelection
             if (!IsCurrent(msg)) return;
             _active = false;
             _timeoutTimer.Stop();
-            _view.ApplyError(Json.Str(msg, "message"));
+            _view.ApplyError(Json.Str(msg, "message"), Json.Str(msg, "errorKey"));
             Log.Info("translation error id=" + _requestId.Substring(0, 8) + " (message not logged)");
         }
+
+        public static void ResetSessionTarget() { _lastTargetChoice = null; }
 
         public void ApplyConfig(HelperConfig cfg)
         {

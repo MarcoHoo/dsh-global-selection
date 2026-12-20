@@ -33,6 +33,7 @@ namespace DshGlobalSelection
         public ToolbarView(Palette palette)
         {
             _palette = palette;
+            FlowDirection = UiText.Direction;
             Focusable = false;
             SnapsToDevicePixels = true;
             UseLayoutRounding = true;
@@ -49,9 +50,9 @@ namespace DshGlobalSelection
             sp.Orientation = Orientation.Horizontal;
             sp.VerticalAlignment = VerticalAlignment.Center;
 
-            _translateBtn = new DshButton(palette, ButtonVariant.ToolbarAccent, "翻译", Ui.IconSparkle, true, 15, 30, 9,
+            _translateBtn = new DshButton(palette, ButtonVariant.ToolbarAccent, UiText.T("translate"), Ui.IconSparkle, true, 15, 30, 9,
                 new Thickness(9, 0, 10, 0), IconTone.Accent, false);
-            System.Windows.Automation.AutomationProperties.SetName(_translateBtn, "翻译");
+            System.Windows.Automation.AutomationProperties.SetName(_translateBtn, UiText.T("translate"));
 
             _divider = new Border();
             _divider.Width = 1;
@@ -59,9 +60,9 @@ namespace DshGlobalSelection
             _divider.Margin = new Thickness(2, 0, 2, 0);
             _divider.VerticalAlignment = VerticalAlignment.Center;
 
-            _copyBtn = new DshButton(palette, ButtonVariant.Toolbar, "复制", Ui.IconCopy, false, 15, 30, 9,
+            _copyBtn = new DshButton(palette, ButtonVariant.Toolbar, UiText.T("copy"), Ui.IconCopy, false, 15, 30, 9,
                 new Thickness(9, 0, 11, 0), IconTone.MatchText, false);
-            System.Windows.Automation.AutomationProperties.SetName(_copyBtn, "复制");
+            System.Windows.Automation.AutomationProperties.SetName(_copyBtn, UiText.T("copy"));
 
             _divider2 = new Border();
             _divider2.Width = 1;
@@ -69,10 +70,10 @@ namespace DshGlobalSelection
             _divider2.Margin = new Thickness(2, 0, 2, 0);
             _divider2.VerticalAlignment = VerticalAlignment.Center;
 
-            _historyBtn = new DshButton(palette, ButtonVariant.Toolbar, "历史", Ui.IconHistory, false, 15, 30, 9,
+            _historyBtn = new DshButton(palette, ButtonVariant.Toolbar, UiText.T("history"), Ui.IconHistory, false, 15, 30, 9,
                 new Thickness(9, 0, 11, 0), IconTone.MatchText, false);
-            System.Windows.Automation.AutomationProperties.SetName(_historyBtn, "历史");
-            ToolTipService.SetToolTip(_historyBtn, "查看最近一次翻译");
+            System.Windows.Automation.AutomationProperties.SetName(_historyBtn, UiText.T("history"));
+            ToolTipService.SetToolTip(_historyBtn, UiText.T("viewLast"));
 
             _translateBtn.Click += delegate
             {
@@ -119,6 +120,18 @@ namespace DshGlobalSelection
             ApplyFeedbackVisual();
         }
 
+        public void RefreshLanguage()
+        {
+            FlowDirection = UiText.Direction;
+            _translateBtn.SetLabel(UiText.T("translate"), Ui.IconSparkle, true);
+            _historyBtn.SetLabel(UiText.T("history"), Ui.IconHistory, false);
+            System.Windows.Automation.AutomationProperties.SetName(_translateBtn, UiText.T("translate"));
+            System.Windows.Automation.AutomationProperties.SetName(_copyBtn, UiText.T("copy"));
+            System.Windows.Automation.AutomationProperties.SetName(_historyBtn, UiText.T("history"));
+            ToolTipService.SetToolTip(_historyBtn, UiText.T("viewLast"));
+            ApplyFeedbackVisual();
+        }
+
         public void SetFeedback(ToolbarFeedback f)
         {
             _feedback = f;
@@ -132,19 +145,19 @@ namespace DshGlobalSelection
             {
                 _copyBtn.SetVariant(ButtonVariant.Toolbar);
                 _copyBtn.SetTone(ButtonTone.Success);
-                _copyBtn.SetLabel("已复制", Ui.IconCheck, false);
+                _copyBtn.SetLabel(UiText.T("copied"), Ui.IconCheck, false);
             }
             else if (_feedback == ToolbarFeedback.CopyFailed)
             {
                 _copyBtn.SetVariant(ButtonVariant.Toolbar);
                 _copyBtn.SetTone(ButtonTone.Error);
-                _copyBtn.SetLabel("复制失败", Ui.IconError, false);
+                _copyBtn.SetLabel(UiText.T("copyFailed"), Ui.IconError, false);
             }
             else
             {
                 _copyBtn.SetVariant(ButtonVariant.Toolbar);
                 _copyBtn.SetTone(ButtonTone.None);
-                _copyBtn.SetLabel("复制", Ui.IconCopy, false);
+                _copyBtn.SetLabel(UiText.T("copy"), Ui.IconCopy, false);
             }
         }
     }

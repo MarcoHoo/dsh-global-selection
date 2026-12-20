@@ -17,15 +17,17 @@ namespace DshGlobalSelection
         public string Source = "";
         public string Translation = "";
         public string TargetChoice = "auto";
+        public string TargetCode = "";
         public string TargetLabel = "";
         public string Route = "";
+        public string ResolvedTarget { get { return string.IsNullOrEmpty(TargetCode) ? TargetChoice : TargetCode; } }
         public long UpdatedAt;
 
         public HistoryEntry Clone()
         {
             HistoryEntry e = new HistoryEntry();
             e.Id = Id; e.Title = Title; e.Source = Source; e.Translation = Translation;
-            e.TargetChoice = TargetChoice; e.TargetLabel = TargetLabel; e.Route = Route;
+            e.TargetChoice = TargetChoice; e.TargetCode = TargetCode; e.TargetLabel = TargetLabel; e.Route = Route;
             e.UpdatedAt = UpdatedAt;
             return e;
         }
@@ -94,8 +96,8 @@ namespace DshGlobalSelection
                     e.Translation = translation;
                     e.Title = Json.Str(d, "title") ?? "";
                     if (e.Title.Length == 0) e.Title = MakeTitle(source);
-                    e.TargetChoice = Json.Str(d, "targetChoice") ?? "auto";
-                    if (e.TargetChoice.Length == 0) e.TargetChoice = "auto";
+                    e.TargetChoice = UiText.TargetCode(Json.Str(d, "targetChoice")) ?? "auto";
+                    e.TargetCode = Json.Str(d, "targetCode") ?? "";
                     e.TargetLabel = Json.Str(d, "targetLabel") ?? "";
                     e.Route = Json.Str(d, "route") ?? "";
                     object u;
@@ -158,7 +160,7 @@ namespace DshGlobalSelection
         /// and repeated selections of the same passage don't duplicate titles).
         /// New/updated entries move to the top; the list is capped at MaxEntries.
         /// </summary>
-        public static HistoryEntry Record(string id, string source, string translation, string targetChoice, string targetLabel, string route)
+        public static HistoryEntry Record(string id, string source, string translation, string targetChoice, string targetLabel, string route, string targetCode = null)
         {
             source = source ?? "";
             translation = translation ?? "";
@@ -190,7 +192,8 @@ namespace DshGlobalSelection
                 e.Source = source;
                 e.Translation = translation;
                 e.Title = MakeTitle(source);
-                e.TargetChoice = string.IsNullOrEmpty(targetChoice) ? "auto" : targetChoice;
+                e.TargetChoice = UiText.TargetCode(targetChoice) ?? "auto";
+                e.TargetCode = UiText.ResolvedCode(targetCode ?? targetChoice, targetLabel) ?? "";
                 e.TargetLabel = targetLabel ?? "";
                 e.Route = route ?? "";
                 e.UpdatedAt = (long)(DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds;
@@ -268,7 +271,7 @@ namespace DshGlobalSelection
                     HistoryEntry e = _entries[i];
                     Dictionary<string, object> d = new Dictionary<string, object>();
                     d["id"] = e.Id; d["title"] = e.Title; d["source"] = e.Source; d["translation"] = e.Translation;
-                    d["targetChoice"] = e.TargetChoice; d["targetLabel"] = e.TargetLabel; d["route"] = e.Route; d["updatedAt"] = e.UpdatedAt;
+                    d["targetChoice"] = e.TargetChoice; d["targetCode"] = e.TargetCode; d["targetLabel"] = e.TargetLabel; d["route"] = e.Route; d["updatedAt"] = e.UpdatedAt;
                     items.Add(d);
                 }
                 Dictionary<string, object> root = new Dictionary<string, object>();
@@ -322,8 +325,7 @@ namespace DshGlobalSelection
                 DateTime t = DateTimeOffset.FromUnixTimeMilliseconds(ms).LocalDateTime;
                 DateTime now = DateTime.Now;
                 if (t.Date == now.Date) return t.ToString("HH:mm");
-                if (t.Year == now.Year) return t.ToString("M月d日 HH:mm");
-                return t.ToString("yyyy年M月d日");
+                return t.ToString(t.Year == now.Year ? "g" : "d", UiText.Culture);
             }
             catch { return ""; }
         }

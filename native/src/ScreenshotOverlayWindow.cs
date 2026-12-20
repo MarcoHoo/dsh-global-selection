@@ -48,8 +48,10 @@ namespace DshGlobalSelection
         private readonly double _dpiScale;
         private readonly Grid _root = new Grid();
         private readonly Image _fullImage = new Image();
-        private readonly Image _brightImage = new Image();
-        private readonly Rectangle _dim = new Rectangle();
+        private readonly SelectionMask _mask = new SelectionMask();
+        private bool _selectionDirty, _watchingFrames;
+        private int _lastDragTick;
+        private int _labelWidth, _labelHeight;
         private readonly Canvas _layer = new Canvas();
         private readonly Border _outline = new Border();
         private readonly Ellipse[] _handleEls = new Ellipse[8];
@@ -62,7 +64,6 @@ namespace DshGlobalSelection
         private TextBlock _toastText;
         private StackPanel _toolbarStack;
         private Border _stylePanel;
-        private RectangleGeometry _brightClip;
         private readonly List<ScreenshotAnnotation> _annotations = new List<ScreenshotAnnotation>();
         private readonly Stack<ScreenshotAnnotation> _redo = new Stack<ScreenshotAnnotation>();
         private ScreenshotAnnotation _preview;
@@ -84,7 +85,8 @@ namespace DshGlobalSelection
         private bool _textBold;
         private bool _textItalic;
         private bool _textStroke;
-        private string _textFontFamily = "";
+        private readonly string _initialTextFontFamily;
+        private string _textFontFamily;
         private double _textFontSizePx; // physical snapshot px; dropdown and scaling use this value
         private double _initialTextFontSizePx = DefaultTextFontSizePx;
         private double _textBoxWidthPx; // current text box width in snapshot px (auto-grows with the longest line)
@@ -157,10 +159,12 @@ namespace DshGlobalSelection
             }
             catch { }
 
-            Title = "DSH 截图";
+            Title = "DSH " + UiText.T("groupScreenshot");
             WindowStyle = WindowStyle.None;
-            AllowsTransparency = true;
-            Background = Brushes.Transparent;
+            // The frozen desktop already covers the whole HWND. Keep the dimming
+            // inside WPF so a dual-4K drag never needs a layered window.
+            AllowsTransparency = false;
+            Background = Brushes.Black;
             ResizeMode = ResizeMode.NoResize;
             ShowInTaskbar = false;
             Topmost = true;
@@ -175,14 +179,14 @@ namespace DshGlobalSelection
             Width = bounds.Width / _dpiScale;
             Height = bounds.Height / _dpiScale;
 
-            _textFontFamily = ResolveInitialFontFamily(initialTextFontFamily);
+            _initialTextFontFamily = initialTextFontFamily;
             BuildVisualTree();
             SourceInitialized += OnSourceInitialized;
             Loaded += OnLoaded;
             SizeChanged += delegate { OnRootSizeChanged(); };
             PreviewKeyDown += OnPreviewKeyDown;
             PreviewMouseWheel += OnPreviewMouseWheel;
-            Closed += delegate { _closing = true; _textEditing = false; };
+            Closed += delegate { _closing = true; CancelSelectionFrame(); _textEditing = false; };
         }
 
         // ------------------------------------------------------------------
@@ -248,33 +252,17 @@ namespace DshGlobalSelection
             Panel.SetZIndex(_fullImage, 0);
             _root.Children.Add(_fullImage);
 
-            _dim.Fill = Brushes.Black;
-            _dim.Opacity = 0.46;
-            _dim.Stretch = Stretch.Fill;
-            _dim.IsHitTestVisible = false;
-            Panel.SetZIndex(_dim, 1);
-            _root.Children.Add(_dim);
-
-            _brightImage.Source = _snapshot;
-            _brightImage.Stretch = Stretch.Fill;
-            _brightImage.HorizontalAlignment = HorizontalAlignment.Stretch;
-            _brightImage.VerticalAlignment = VerticalAlignment.Stretch;
-            _brightImage.SnapsToDevicePixels = true;
-            _brightImage.IsHitTestVisible = false;
-            _brightImage.Visibility = Visibility.Collapsed;
-            RenderOptions.SetBitmapScalingMode(_brightImage, BitmapScalingMode.HighQuality);
-            _brightClip = new RectangleGeometry();
-            _brightImage.Clip = _brightClip;
-            Panel.SetZIndex(_brightImage, 2);
-            _root.Children.Add(_brightImage);
-
             _annotationLayer = new ScreenshotAnnotationLayer();
             _annotationLayer.Annotations = _annotations;
             _annotationLayer.PixelWidth = _snapshot.PixelWidth;
             _annotationLayer.PixelHeight = _snapshot.PixelHeight;
             _annotationLayer.Snapshot = _snapshot;
-            Panel.SetZIndex(_annotationLayer, 3);
+            Panel.SetZIndex(_annotationLayer, 1);
             _root.Children.Add(_annotationLayer);
+
+            // The mask dims the composite once, including strokes outside the selection.
+            Panel.SetZIndex(_mask, 2);
+            _root.Children.Add(_mask);
 
             _layer.IsHitTestVisible = true;
             Panel.SetZIndex(_layer, 4);
@@ -336,7 +324,8 @@ namespace DshGlobalSelection
             _hint.CornerRadius = new CornerRadius(8);
             _hint.Padding = new Thickness(12, 6, 12, 6);
             _hint.IsHitTestVisible = false;
-            _hintText = Ui.Text("拖动鼠标框选截图区域  ·  右键 / Esc 取消", 12.5, FontWeights.Medium, WhiteBrush);
+            _hintText = Ui.Text(CaptureHint(), 12.5, FontWeights.Medium, WhiteBrush);
+            _hintText.FlowDirection = UiText.Direction;
             _hint.Child = _hintText;
             _layer.Children.Add(_hint);
 
@@ -372,7 +361,8 @@ namespace DshGlobalSelection
             {
                 IntPtr hwnd = new WindowInteropHelper(this).Handle;
                 long ex = Native.GetWindowLongPtr(hwnd, Native.GWL_EXSTYLE).ToInt64();
-                ex |= Native.WS_EX_TOOLWINDOW | Native.WS_EX_TOPMOST;
+                ex |= Native.WS_EX_TOOLWINDOW;
+                if (Topmost) ex |= Native.WS_EX_TOPMOST;
                 ex &= ~Native.WS_EX_APPWINDOW;
                 Native.SetWindowLongPtr(hwnd, Native.GWL_EXSTYLE, new IntPtr(ex));
             }
@@ -383,14 +373,14 @@ namespace DshGlobalSelection
         {
             try { EnforcePhysicalBounds(); } catch { }
             try { OnRootSizeChanged(); } catch { }
-            try { ActivateAndFocus(); } catch { }
+            if (ShowActivated) { try { ActivateAndFocus(); } catch { } }
         }
 
         private void EnforcePhysicalBounds()
         {
             IntPtr hwnd = new WindowInteropHelper(this).Handle;
             if (hwnd == IntPtr.Zero) return;
-            Native.SetWindowPos(hwnd, new IntPtr(-1), _bounds.Left, _bounds.Top, _bounds.Width, _bounds.Height, Native.SWP_NOACTIVATE);
+            Native.SetWindowPos(hwnd, Topmost ? new IntPtr(-1) : new IntPtr(1), _bounds.Left, _bounds.Top, _bounds.Width, _bounds.Height, Native.SWP_NOACTIVATE);
         }
 
         public void ShowForScreenshot()
@@ -435,32 +425,25 @@ namespace DshGlobalSelection
             _textDefaultsReady = true;
         }
 
-        private static string ResolveInitialFontFamily(string requested)
+        // Font enumeration belongs to the text editor, not Alt+Q.
+        private string ResolveInitialFontFamily(string requested)
         {
             string wanted = (requested ?? "").Trim();
             if (wanted.Length > 0)
             {
-                try
-                {
-                    foreach (FontFamily ff in Fonts.SystemFontFamilies)
-                    {
-                        if (string.Equals(ff.Source, wanted, StringComparison.OrdinalIgnoreCase)) return ff.Source;
-                    }
-                }
-                catch { }
+                foreach (string name in GetFontNames())
+                    if (string.Equals(name, wanted, StringComparison.OrdinalIgnoreCase)) return name;
                 Log.Info("screenshot: configured initial text font unavailable, using default: " + wanted);
             }
             return PickDefaultFontFamily();
         }
 
-        private static string PickDefaultFontFamily()
+        private string PickDefaultFontFamily()
         {
-            string[] wanted = new string[] { "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI" };
-            List<string> names = new List<string>();
-            try { foreach (FontFamily ff in Fonts.SystemFontFamilies) names.Add(ff.Source); } catch { }
-            for (int i = 0; i < wanted.Length; i++) if (names.Contains(wanted[i])) return wanted[i];
-            if (names.Count > 0) { names.Sort(StringComparer.CurrentCultureIgnoreCase); return names[0]; }
-            return "Segoe UI";
+            List<string> names = GetFontNames();
+            foreach (string name in new[] { "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI" })
+                if (names.Contains(name)) return name;
+            return names[0];
         }
 
         // ------------------------------------------------------------------
@@ -544,21 +527,21 @@ namespace DshGlobalSelection
             row.VerticalAlignment = VerticalAlignment.Center;
             bool shapeOn = _tool == ScreenshotTool.Rectangle || _tool == ScreenshotTool.Ellipse;
             bool arrowOn = _tool == ScreenshotTool.Arrow || _tool == ScreenshotTool.Line;
-            row.Children.Add(MakeToolButton("shape", shapeOn, true, "形状：矩形 / 椭圆（Tab 切换）", delegate { ActivateToolGroup("shape"); }));
-            row.Children.Add(MakeToolButton("arrow", arrowOn, true, "箭头 / 直线（Tab 切换）", delegate { ActivateToolGroup("arrow"); }));
-            row.Children.Add(MakeToolButton("pencil", _tool == ScreenshotTool.Pencil, true, "铅笔（B）", delegate { ActivateToolGroup("pencil"); }));
-            row.Children.Add(MakeToolButton("marker", _tool == ScreenshotTool.Marker, true, "马克笔", delegate { ActivateToolGroup("marker"); }));
-            row.Children.Add(MakeToolButton("mosaic", _tool == ScreenshotTool.Mosaic || _tool == ScreenshotTool.Blur, true, "马赛克 / 高斯模糊（Tab 切换，M）", delegate { ActivateToolGroup("mosaic"); }));
-            row.Children.Add(MakeToolButton("text", _tool == ScreenshotTool.Text, true, "文字（T）", delegate { ActivateToolGroup("text"); }));
-            row.Children.Add(MakeToolButton("eraser", _tool == ScreenshotTool.Eraser, true, "橡皮擦：拖动擦除标注（E）", delegate { ActivateToolGroup("eraser"); }));
+            row.Children.Add(MakeToolButton("shape", shapeOn, true, UiText.T("rectangle") + " / " + UiText.Shortcut("ellipse", "Tab"), delegate { ActivateToolGroup("shape"); }));
+            row.Children.Add(MakeToolButton("arrow", arrowOn, true, UiText.T("arrow") + " / " + UiText.Shortcut("line", "Tab"), delegate { ActivateToolGroup("arrow"); }));
+            row.Children.Add(MakeToolButton("pencil", _tool == ScreenshotTool.Pencil, true, UiText.Shortcut("pencil", "B"), delegate { ActivateToolGroup("pencil"); }));
+            row.Children.Add(MakeToolButton("marker", _tool == ScreenshotTool.Marker, true, UiText.T("marker"), delegate { ActivateToolGroup("marker"); }));
+            row.Children.Add(MakeToolButton("mosaic", _tool == ScreenshotTool.Mosaic || _tool == ScreenshotTool.Blur, true, UiText.T("mosaic") + " / " + UiText.Shortcut("blur", "Tab, M"), delegate { ActivateToolGroup("mosaic"); }));
+            row.Children.Add(MakeToolButton("text", _tool == ScreenshotTool.Text, true, UiText.Shortcut("text", "T"), delegate { ActivateToolGroup("text"); }));
+            row.Children.Add(MakeToolButton("eraser", _tool == ScreenshotTool.Eraser, true, UiText.Shortcut("eraser", "E"), delegate { ActivateToolGroup("eraser"); }));
             row.Children.Add(MakeSep());
-            row.Children.Add(MakeToolButton("undo", false, CanUndo, "撤销（Ctrl+Z）", delegate { Undo(); }));
-            row.Children.Add(MakeToolButton("redo", false, CanRedo, "重做（Ctrl+Y）", delegate { Redo(); }));
+            row.Children.Add(MakeToolButton("undo", false, CanUndo, UiText.Shortcut("undo", "Ctrl+Z"), delegate { Undo(); }));
+            row.Children.Add(MakeToolButton("redo", false, CanRedo, UiText.Shortcut("redo", "Ctrl+Y"), delegate { Redo(); }));
             row.Children.Add(MakeSep());
-            row.Children.Add(MakeToolButton("close", false, true, "取消截图（Esc）", delegate { RaiseCancel(); }));
-            row.Children.Add(MakeToolButton("pin", false, true, "贴到屏幕（Ctrl+T / 中键）", delegate { RaisePin(); }));
-            row.Children.Add(MakeToolButton("save", false, true, "保存为 PNG（Ctrl+S）", delegate { RaiseSave(); }));
-            row.Children.Add(MakeToolButton("copy", false, true, "复制到剪贴板（Enter / Ctrl+C）", delegate { RaiseCopy(); }));
+            row.Children.Add(MakeToolButton("close", false, true, UiText.Shortcut("pinHistoryShortenCancel", "Esc"), delegate { RaiseCancel(); }));
+            row.Children.Add(MakeToolButton("pin", false, true, UiText.Shortcut("pinImage", "Ctrl+T / MMB"), delegate { RaisePin(); }));
+            row.Children.Add(MakeToolButton("save", false, true, UiText.Shortcut("saveScreenshot", "Ctrl+S"), delegate { RaiseSave(); }));
+            row.Children.Add(MakeToolButton("copy", false, true, UiText.Shortcut("copy", "Enter / Ctrl+C"), delegate { RaiseCopy(); }));
             bar.Child = row;
             return bar;
         }
@@ -623,17 +606,17 @@ namespace DshGlobalSelection
             panel.Height = 33; panel.Margin = new Thickness(0, 4, 0, 0);
             panel.HorizontalAlignment = HorizontalAlignment.Left; panel.SnapsToDevicePixels = true;
             StackPanel row = new StackPanel(); row.Orientation = Orientation.Horizontal; row.VerticalAlignment = VerticalAlignment.Center;
-            row.Children.Add(MakeTextToggleButton("B", _textBold, "加粗（Ctrl+B）", delegate { ToggleTextBold(); }, true, false, "Segoe UI"));
-            row.Children.Add(MakeTextToggleButton("I", _textItalic, "斜体（Ctrl+I）", delegate { ToggleTextItalic(); }, false, true, "Georgia"));
-            row.Children.Add(MakeTextToggleButton("A", _textStroke, "文字描边（白色外描边）", delegate { ToggleTextStroke(); }, true, false, "Segoe UI"));
+            row.Children.Add(MakeTextToggleButton("B", _textBold, UiText.Shortcut("bold", "Ctrl+B"), delegate { ToggleTextBold(); }, true, false, "Segoe UI"));
+            row.Children.Add(MakeTextToggleButton("I", _textItalic, UiText.Shortcut("italic", "Ctrl+I"), delegate { ToggleTextItalic(); }, false, true, "Georgia"));
+            row.Children.Add(MakeTextToggleButton("A", _textStroke, UiText.T("outline"), delegate { ToggleTextStroke(); }, true, false, "Segoe UI"));
             row.Children.Add(MakeSep());
 
             ComboBox fontCombo = new ComboBox();
             StyleTextCombo(fontCombo, 168);
-            fontCombo.ToolTip = "字体";
+            fontCombo.ToolTip = UiText.T("font");
             fontCombo.IsTextSearchEnabled = true;
             fontCombo.ItemsSource = GetFontNames();
-            object selectedFont = fontCombo.Items.Contains(_textFontFamily) ? (object)_textFontFamily : null;
+            object selectedFont = fontCombo.Items.Contains(TextFontFamily) ? (object)TextFontFamily : null;
             fontCombo.SelectedItem = selectedFont;
             if (fontCombo.SelectedItem == null)
             {
@@ -654,7 +637,7 @@ namespace DshGlobalSelection
             StyleTextCombo(sizeCombo, 50);
             sizeCombo.IsEditable = true;
             sizeCombo.IsTextSearchEnabled = false;
-            sizeCombo.ToolTip = "字体大小（6–300 px，可直接输入数值）";
+            sizeCombo.ToolTip = UiText.Shortcut("fontSize", "6–300 px");
             sizeCombo.ItemsSource = new string[] { "8", "9", "10", "11", "12", "14", "16", "18", "20", "24", "28", "32", "36", "40", "48", "56", "64", "72", "96" };
             sizeCombo.Text = FormatFontSize(_textFontSizePx);
             _textSizeCombo = sizeCombo;
@@ -687,7 +670,7 @@ namespace DshGlobalSelection
             current.BorderThickness = new Thickness(1);
             current.Margin = new Thickness(2, 0, 4, 0);
             current.VerticalAlignment = VerticalAlignment.Center;
-            current.ToolTip = "当前颜色" + (IsInSwatches(_currentColor) ? "" : " · 自定义（后续可调）");
+            current.ToolTip = UiText.T("color") + (IsInSwatches(_currentColor) ? "" : " · " + UiText.T("custom"));
             row.Children.Add(current);
 
             UniformGrid grid = new UniformGrid();
@@ -859,6 +842,7 @@ namespace DshGlobalSelection
             b.ToolTip = tooltip;
             b.SnapsToDevicePixels = true;
             TextBlock t = Ui.Text(text, 12.5, FontWeights.Medium, active ? WhiteBrush : IconBrush);
+            t.FlowDirection = UiText.Direction;
             t.HorizontalAlignment = HorizontalAlignment.Center;
             t.VerticalAlignment = VerticalAlignment.Center;
             b.Child = t;
@@ -873,8 +857,8 @@ namespace DshGlobalSelection
 
         private Border BuildStrengthChoice(string label)
         {
-            Border strength = MakeTextStyleChoice(label + "：" + _strokeWidth + " px", false,
-                label + "：" + _strokeWidth + " px（1–" + MaxWidthPx + " px，步进 1 px；点击或滚轮调整）",
+            Border strength = MakeTextStyleChoice(label + " " + _strokeWidth + " px", false,
+                label + " " + _strokeWidth + " px (1–" + MaxWidthPx + " px) · " + UiText.T("clickAdjust"),
                 delegate { CycleWidth(1); });
             strength.MouseWheel += delegate(object s, MouseWheelEventArgs e) { e.Handled = true; CycleWidth(e.Delta > 0 ? 1 : -1); };
             return strength;
@@ -887,10 +871,10 @@ namespace DshGlobalSelection
             panel.Height = 33; panel.Margin = new Thickness(0, 4, 0, 0);
             panel.HorizontalAlignment = HorizontalAlignment.Left; panel.SnapsToDevicePixels = true;
             StackPanel row = new StackPanel(); row.Orientation = Orientation.Horizontal; row.VerticalAlignment = VerticalAlignment.Center;
-            row.Children.Add(MakeTextStyleChoice("马赛克", _tool == ScreenshotTool.Mosaic, "马赛克（Tab 切换）", delegate { SetTool(ScreenshotTool.Mosaic); }));
-            row.Children.Add(MakeTextStyleChoice("高斯模糊", _tool == ScreenshotTool.Blur, "高斯模糊（Tab 切换）", delegate { SetTool(ScreenshotTool.Blur); }));
+            row.Children.Add(MakeTextStyleChoice(UiText.T("mosaic"), _tool == ScreenshotTool.Mosaic, UiText.Shortcut("mosaic", "Tab"), delegate { SetTool(ScreenshotTool.Mosaic); }));
+            row.Children.Add(MakeTextStyleChoice(UiText.T("blur"), _tool == ScreenshotTool.Blur, UiText.Shortcut("blur", "Tab"), delegate { SetTool(ScreenshotTool.Blur); }));
             row.Children.Add(MakeSep());
-            row.Children.Add(BuildStrengthChoice(_tool == ScreenshotTool.Blur ? "模糊强度" : "马赛克颗粒"));
+            row.Children.Add(BuildStrengthChoice(_tool == ScreenshotTool.Blur ? UiText.T("blurStrength") : UiText.T("grain")));
             panel.Child = row;
             return panel;
         }
@@ -902,9 +886,10 @@ namespace DshGlobalSelection
             panel.Height = 33; panel.Margin = new Thickness(0, 4, 0, 0);
             panel.HorizontalAlignment = HorizontalAlignment.Left; panel.SnapsToDevicePixels = true;
             StackPanel row = new StackPanel(); row.Orientation = Orientation.Horizontal; row.VerticalAlignment = VerticalAlignment.Center;
-            row.Children.Add(BuildStrengthChoice("橡皮擦粗细"));
+            row.Children.Add(BuildStrengthChoice(UiText.T("eraserSize")));
             row.Children.Add(MakeSep());
-            TextBlock hint = Ui.Text("拖动擦除已有标注（不破坏原截图，可撤销）", 12, FontWeights.Medium, IconBrush);
+            TextBlock hint = Ui.Text(UiText.T("eraseHint"), 12, FontWeights.Medium, IconBrush);
+            hint.FlowDirection = UiText.Direction;
             hint.VerticalAlignment = VerticalAlignment.Center;
             hint.Margin = new Thickness(4, 0, 10, 0);
             row.Children.Add(hint);
@@ -938,8 +923,8 @@ namespace DshGlobalSelection
             thick.Background = thicknessActive ? BlueBrush : Brushes.Transparent;
             thick.Cursor = Cursors.Hand;
             thick.ToolTip = thicknessActive
-                ? ("笔画粗细：" + _strokeWidth + " px（1–" + MaxWidthPx + " px，步进 1 px；滚轮 / 点击 / 1·2 / [·] 调整）")
-                : ("当前为实心填充，点击切换回描边/笔画粗细模式");
+                ? (UiText.T("stroke") + " " + _strokeWidth + " px (1–" + MaxWidthPx + " px) · " + UiText.T("clickAdjust") + " / 1·2 / [·]")
+                : (UiText.T("stroke"));
             Canvas dotCanvas = new Canvas();
             double dot = 3.0 + (_strokeWidth - MinWidthPx) * (8.0 / (MaxWidthPx - MinWidthPx));
             Ellipse dotEl = new Ellipse();
@@ -955,7 +940,7 @@ namespace DshGlobalSelection
                 {
                     _shapeFilled = false;
                     Log.Info("screenshot: shape fill=False (thickness selected)");
-                    SetStatus("形状填充：空心", false);
+                    SetStatus(UiText.T("fill") + " · " + UiText.T("heroOff"), false);
                     RebuildToolbar();
                 }
                 else CycleWidth(1);
@@ -970,17 +955,17 @@ namespace DshGlobalSelection
 
             if (_tool == ScreenshotTool.Rectangle || _tool == ScreenshotTool.Ellipse)
             {
-                row.Children.Add(MakeStyleChoice("fill-shape", _shapeFilled, _shapeFilled ? "实心填充：开（点击切换）" : "实心填充：关（点击切换）", delegate { ToggleShapeFill(); }));
+                row.Children.Add(MakeStyleChoice("fill-shape", _shapeFilled, _shapeFilled ? UiText.T("fill") + " · " + UiText.T("heroOn") : UiText.T("fill") + " · " + UiText.T("heroOff"), delegate { ToggleShapeFill(); }));
                 row.Children.Add(MakeSep());
-                row.Children.Add(MakeStyleChoice("rectangle", _tool == ScreenshotTool.Rectangle, "矩形（Tab 切换）", delegate { SetTool(ScreenshotTool.Rectangle); }));
-                row.Children.Add(MakeStyleChoice("ellipse", _tool == ScreenshotTool.Ellipse, "椭圆（Tab 切换）", delegate { SetTool(ScreenshotTool.Ellipse); }));
+                row.Children.Add(MakeStyleChoice("rectangle", _tool == ScreenshotTool.Rectangle, UiText.Shortcut("rectangle", "Tab"), delegate { SetTool(ScreenshotTool.Rectangle); }));
+                row.Children.Add(MakeStyleChoice("ellipse", _tool == ScreenshotTool.Ellipse, UiText.Shortcut("ellipse", "Tab"), delegate { SetTool(ScreenshotTool.Ellipse); }));
                 row.Children.Add(MakeSep());
             }
             else if (_tool == ScreenshotTool.Arrow || _tool == ScreenshotTool.Line)
             {
                 row.Children.Add(MakeSep());
-                row.Children.Add(MakeStyleChoice("arrow", _tool == ScreenshotTool.Arrow, "箭头（Tab 切换）", delegate { SetTool(ScreenshotTool.Arrow); }));
-                row.Children.Add(MakeStyleChoice("line", _tool == ScreenshotTool.Line, "直线（Tab 切换）", delegate { SetTool(ScreenshotTool.Line); }));
+                row.Children.Add(MakeStyleChoice("arrow", _tool == ScreenshotTool.Arrow, UiText.Shortcut("arrow", "Tab"), delegate { SetTool(ScreenshotTool.Arrow); }));
+                row.Children.Add(MakeStyleChoice("line", _tool == ScreenshotTool.Line, UiText.Shortcut("line", "Tab"), delegate { SetTool(ScreenshotTool.Line); }));
                 row.Children.Add(MakeSep());
             }
             else
@@ -995,7 +980,7 @@ namespace DshGlobalSelection
             current.BorderThickness = new Thickness(1);
             current.Margin = new Thickness(2, 0, 4, 0);
             current.VerticalAlignment = VerticalAlignment.Center;
-            current.ToolTip = "当前颜色" + (IsInSwatches(_currentColor) ? "" : " · 自定义（后续可调）");
+            current.ToolTip = UiText.T("color") + (IsInSwatches(_currentColor) ? "" : " · " + UiText.T("custom"));
             row.Children.Add(current);
 
             UniformGrid grid = new UniformGrid();
@@ -1081,10 +1066,10 @@ namespace DshGlobalSelection
 
         private string WidthLabel()
         {
-            if (_tool == ScreenshotTool.Mosaic) return "马赛克颗粒";
-            if (_tool == ScreenshotTool.Blur) return "模糊强度";
-            if (_tool == ScreenshotTool.Eraser) return "橡皮擦粗细";
-            return "笔画粗细";
+            if (_tool == ScreenshotTool.Mosaic) return UiText.T("grain");
+            if (_tool == ScreenshotTool.Blur) return UiText.T("blurStrength");
+            if (_tool == ScreenshotTool.Eraser) return UiText.T("eraserSize");
+            return UiText.T("stroke");
         }
 
         private void SyncActiveRedactionStrength()
@@ -1107,13 +1092,13 @@ namespace DshGlobalSelection
             if (next < MinWidthPx) next = MinWidthPx;
             if (next == _strokeWidth)
             {
-                SetStatus(WidthLabel() + "：" + _strokeWidth + " px（范围 " + MinWidthPx + "–" + MaxWidthPx + " px）", false);
+                SetStatus(WidthLabel() + " " + _strokeWidth + " px (" + MinWidthPx + "–" + MaxWidthPx + " px)", false);
                 return;
             }
             _strokeWidth = next;
             SyncActiveRedactionStrength();
             Log.Info("screenshot: width " + _strokeWidth + "px");
-            SetStatus(WidthLabel() + "：" + _strokeWidth + " px", false);
+            SetStatus(WidthLabel() + " " + _strokeWidth + " px", false);
             RebuildToolbar();
         }
 
@@ -1123,7 +1108,7 @@ namespace DshGlobalSelection
         {
             _shapeFilled = !_shapeFilled;
             Log.Info("screenshot: shape fill=" + _shapeFilled);
-            SetStatus(_shapeFilled ? "形状填充：实心" : "形状填充：空心", false);
+            SetStatus(_shapeFilled ? UiText.T("fill") + " · " + UiText.T("heroOn") : UiText.T("fill") + " · " + UiText.T("heroOff"), false);
             RebuildToolbar();
         }
 
@@ -1133,6 +1118,7 @@ namespace DshGlobalSelection
             ScreenshotAnnotation a = ActiveAnnotation;
             if (a == null) return;
             _annotations.RemoveAt(_annotations.Count - 1);
+            a.InvalidateDrawing();
             _redo.Push(a);
             _undoShouldRestoreDeletion = true;
             _annotationTransformStart = null; _annotationHandleIndex = -1;
@@ -1163,6 +1149,7 @@ namespace DshGlobalSelection
             _undoShouldRestoreDeletion = false;
             ScreenshotAnnotation last = _annotations[_annotations.Count - 1];
             _annotations.RemoveAt(_annotations.Count - 1);
+            last.InvalidateDrawing();
             _redo.Push(last);
             Log.Info("screenshot: undo total=" + _annotations.Count + " redo=" + _redo.Count);
             _annotationLayer.InvalidateVisual();
@@ -1204,7 +1191,8 @@ namespace DshGlobalSelection
         {
             if (_toolbarStack == null || !_hasSelection) return;
             if (_toolbarStack.Visibility != Visibility.Visible) return;
-            _toolbarStack.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            if (!_toolbarStack.IsMeasureValid)
+                _toolbarStack.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             double tw = _toolbarStack.DesiredSize.Width, th = _toolbarStack.DesiredSize.Height;
             if (tw < 1 || th < 1) return;
             // Like Snipaste: the main toolbar stays right-aligned to the selection (its position is
@@ -1231,6 +1219,21 @@ namespace DshGlobalSelection
         // ------------------------------------------------------------------
         // selection visuals, handles and measurement label
         // ------------------------------------------------------------------
+        private static string CaptureHint()
+        {
+            return UiText.T("captureHint") + "  ·  Esc " + UiText.T("pinHistoryShortenCancel");
+        }
+
+        public void RefreshLanguage()
+        {
+            Title = "DSH " + UiText.T("groupScreenshot");
+            _hintText.Text = CaptureHint();
+            _hintText.FlowDirection = UiText.Direction;
+            ResetStatus();
+            PositionHint();
+            RebuildToolbar();
+        }
+
         private void PositionHint()
         {
             if (_hint == null) return;
@@ -1260,55 +1263,84 @@ namespace DshGlobalSelection
             return false;
         }
 
+        // Mouse input may arrive much faster than the display refreshes. Retain
+        // the latest physical coordinates and lay out the selection once per frame.
+        private void QueueSelectionFrame()
+        {
+            _lastDragTick = Environment.TickCount;
+            _selectionDirty = true;
+            if (_watchingFrames) return;
+            _watchingFrames = true;
+            CompositionTarget.Rendering += OnSelectionFrame;
+        }
+
+        private void CancelSelectionFrame()
+        {
+            if (!_watchingFrames) return;
+            CompositionTarget.Rendering -= OnSelectionFrame;
+            _watchingFrames = _selectionDirty = false;
+        }
+
+        private void OnSelectionFrame(object sender, EventArgs e)
+        {
+            // WPF can raise extra callbacks during layout. A short idle grace
+            // period keeps its display clock active between pointer packets.
+            if (_closing || !_selectionDirty)
+            {
+                if (_closing || unchecked(Environment.TickCount - _lastDragTick) >= 50) CancelSelectionFrame();
+                return;
+            }
+            _selectionDirty = false;
+            UpdateSelectionVisual();
+            if (ToolbarVisible) PositionToolbar();
+        }
+
+        // NW, N, NE, E, SE, S, SW, W. Shared by rendering and hit testing.
+        private static Point HandleCenter(Rect r, int index)
+        {
+            double x = (index == 1 || index == 5) ? r.X + r.Width / 2 :
+                (index >= 2 && index <= 4 ? r.Right : r.Left);
+            double y = (index == 3 || index == 7) ? r.Y + r.Height / 2 :
+                (index >= 4 && index <= 6 ? r.Bottom : r.Top);
+            return new Point(x, y);
+        }
+
         private void UpdateSelectionVisual()
         {
             int x, y, w, h;
             bool show = CurrentRect(out x, out y, out w, out h);
+            Rect rd = show ? RectDip(x, y, w, h) : Rect.Empty;
+            _mask.SetCutout(RootW, RootH, rd);
             if (!show)
             {
-                _brightImage.Visibility = Visibility.Collapsed;
                 _outline.Visibility = Visibility.Collapsed;
                 for (int i = 0; i < 8; i++) _handleEls[i].Visibility = Visibility.Collapsed;
                 _infoChip.Visibility = Visibility.Collapsed;
-                _annotationLayer.HasSelection = false;
-                _annotationLayer.SelectionPx = new Int32Rect(0, 0, 0, 0);
-                _annotationLayer.InvalidateVisual();
                 return;
             }
-            Rect rd = RectDip(x, y, w, h);
-            if (rd.Width < 0.5 || rd.Height < 0.5)
-            {
-                _brightImage.Visibility = Visibility.Collapsed; _outline.Visibility = Visibility.Collapsed; _infoChip.Visibility = Visibility.Collapsed;
-                _annotationLayer.HasSelection = false; _annotationLayer.SelectionPx = new Int32Rect(0, 0, 0, 0);
-                _annotationLayer.InvalidateVisual();
-                return;
-            }
-            _brightClip.Rect = rd;
-            _annotationLayer.HasSelection = true;
-            _annotationLayer.SelectionPx = new Int32Rect(x, y, w, h);
-            _annotationLayer.InvalidateVisual();
-            _brightImage.Visibility = Visibility.Visible;
             Canvas.SetLeft(_outline, rd.X); Canvas.SetTop(_outline, rd.Y);
             _outline.Width = rd.Width; _outline.Height = rd.Height;
             _outline.Visibility = Visibility.Visible;
-
-            bool showHandles = _hasSelection;
-            double[] cx = new double[] { rd.Left, rd.Left + rd.Width / 2.0, rd.Right, rd.Right, rd.Right, rd.Left + rd.Width / 2.0, rd.Left, rd.Left };
-            double[] cy = new double[] { rd.Top, rd.Top, rd.Top, rd.Top + rd.Height / 2.0, rd.Bottom, rd.Bottom, rd.Bottom, rd.Top + rd.Height / 2.0 };
-            for (int i = 0; i < 8; i++)
+            if (_hasSelection)
             {
-                Ellipse e = _handleEls[i];
-                if (showHandles)
+                for (int i = 0; i < 8; i++)
                 {
-                    Canvas.SetLeft(e, cx[i] - 5); Canvas.SetTop(e, cy[i] - 5);
+                    Point center = HandleCenter(rd, i);
+                    Ellipse e = _handleEls[i];
+                    Canvas.SetLeft(e, center.X - 5); Canvas.SetTop(e, center.Y - 5);
                     e.Visibility = Visibility.Visible;
                 }
-                else e.Visibility = Visibility.Collapsed;
             }
 
-            _infoText.Text = w + " × " + h + " px";
+            if (w != _labelWidth || h != _labelHeight)
+            {
+                _labelWidth = w; _labelHeight = h;
+                _infoText.Text = w + " × " + h + " px";
+                _infoChip.InvalidateMeasure();
+            }
             _infoChip.Visibility = Visibility.Visible;
-            _infoChip.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            if (!_infoChip.IsMeasureValid)
+                _infoChip.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             double iw = _infoChip.DesiredSize.Width, ih = _infoChip.DesiredSize.Height;
             double ix = rd.Left;
             double iy = rd.Top - ih - 5;
@@ -1582,15 +1614,13 @@ namespace DshGlobalSelection
         {
             if (!_hasSelection) return ScreenshotHandle.None;
             double radius = 10.0 * PxPerDip;
-            double l = _selection.X, t = _selection.Y, r = l + _selection.Width, b = t + _selection.Height;
-            double[] cx = new double[] { l, l + _selection.Width / 2.0, r, r, r, l + _selection.Width / 2.0, l, l };
-            double[] cy = new double[] { t, t, t, t + _selection.Height / 2.0, b, b, b, t + _selection.Height / 2.0 };
-            ScreenshotHandle[] ids = new ScreenshotHandle[] { ScreenshotHandle.NW, ScreenshotHandle.N, ScreenshotHandle.NE, ScreenshotHandle.E, ScreenshotHandle.SE, ScreenshotHandle.S, ScreenshotHandle.SW, ScreenshotHandle.W };
+            Rect bounds = new Rect(_selection.X, _selection.Y, _selection.Width, _selection.Height);
             double best = radius * radius; ScreenshotHandle hit = ScreenshotHandle.None;
             for (int i = 0; i < 8; i++)
             {
-                double dx = px - cx[i], dy = py - cy[i]; double d = dx * dx + dy * dy;
-                if (d <= best) { best = d; hit = ids[i]; }
+                Point center = HandleCenter(bounds, i);
+                double dx = px - center.X, dy = py - center.Y; double d = dx * dx + dy * dy;
+                if (d <= best) { best = d; hit = (ScreenshotHandle)(i + 1); }
             }
             return hit;
         }
@@ -1765,6 +1795,7 @@ namespace DshGlobalSelection
         private void OnLostMouseCapture(object sender, MouseEventArgs e)
         {
             if (_closing || _gesture == Gesture.None) return;
+            CancelSelectionFrame();
             if (_gesture == Gesture.TextScale || _gesture == Gesture.TextRotate || _gesture == Gesture.TextMove) { _gesture = Gesture.None; return; }
             if (_gesture == Gesture.AnnotateResize || _gesture == Gesture.AnnotateMove) { RestoreAnnotationTransform(); _gesture = Gesture.None; return; }
             if (_gesture == Gesture.Move || _gesture == Gesture.Resize) _selection = _gestureStartRect;
@@ -1841,9 +1872,13 @@ namespace DshGlobalSelection
             if (_gesture == Gesture.TextMove) { UpdateTextMove(cx, cy); return; }
             if (_gesture == Gesture.AnnotateResize) { UpdateAnnotationResize(cx, cy); return; }
             if (_gesture == Gesture.AnnotateMove) { UpdateAnnotationMove(cx, cy); return; }
-            if (_gesture == Gesture.Select) { UpdateSelectionVisual(); return; }
-            if (_gesture == Gesture.Resize) { UpdateResize(cx, cy); return; }
-            if (_gesture == Gesture.Move) { UpdateMove(cx, cy); return; }
+            if (_gesture == Gesture.Select || _gesture == Gesture.Resize || _gesture == Gesture.Move)
+            {
+                if (_gesture == Gesture.Resize) UpdateResize(cx, cy);
+                if (_gesture == Gesture.Move) UpdateMove(cx, cy);
+                QueueSelectionFrame();
+                return;
+            }
             if (_gesture == Gesture.Annotate) { UpdateAnnotationPreview(cx, cy); return; }
             UpdateHoverCursor(cx, cy);
         }
@@ -1853,6 +1888,12 @@ namespace DshGlobalSelection
             if (_gesture == Gesture.None) return;
             int cx = Math.Max(0, Math.Min(_snapshot.PixelWidth, px));
             int cy = Math.Max(0, Math.Min(_snapshot.PixelHeight, py));
+            CancelSelectionFrame();
+            // Mouse-up may precede the next render or even the final MouseMove.
+            if (_gesture == Gesture.Resize) UpdateResize(cx, cy);
+            else if (_gesture == Gesture.Move) UpdateMove(cx, cy);
+            else if (_gesture == Gesture.AnnotateMove) UpdateAnnotationMove(cx, cy);
+            else if (_gesture == Gesture.AnnotateResize) UpdateAnnotationResize(cx, cy);
             _cursorX = cx; _cursorY = cy;
             if (_gesture == Gesture.TextScale)
             {
@@ -1934,8 +1975,6 @@ namespace DshGlobalSelection
                 case ScreenshotHandle.W: left = Clamp(left + dx, 0, right - 1); break;
             }
             _selection = new Int32Rect(left, top, right - left, bottom - top);
-            UpdateSelectionVisual();
-            if (ToolbarVisible) PositionToolbar();
         }
 
         private void UpdateMove(int px, int py)
@@ -1944,8 +1983,6 @@ namespace DshGlobalSelection
             int nx = Clamp(_gestureStartRect.X + dx, 0, _snapshot.PixelWidth - _gestureStartRect.Width);
             int ny = Clamp(_gestureStartRect.Y + dy, 0, _snapshot.PixelHeight - _gestureStartRect.Height);
             _selection = new Int32Rect(nx, ny, _gestureStartRect.Width, _gestureStartRect.Height);
-            UpdateSelectionVisual();
-            if (ToolbarVisible) PositionToolbar();
         }
 
         private static int Clamp(int v, int lo, int hi) { if (v < lo) return lo; if (v > hi) return hi; return v; }
@@ -2594,6 +2631,7 @@ namespace DshGlobalSelection
         public void CloseSilently()
         {
             _closing = true;
+            CancelSelectionFrame();
             try { _root.ReleaseMouseCapture(); } catch { }
             try { Close(); } catch { }
         }
@@ -2698,7 +2736,10 @@ namespace DshGlobalSelection
         public bool TextBold { get { return _textBold; } }
         public bool TextItalic { get { return _textItalic; } }
         public bool TextStroke { get { return _textStroke; } }
-        public string TextFontFamily { get { return _textFontFamily; } }
+        public string TextFontFamily
+        {
+            get { return _textFontFamily ?? (_textFontFamily = ResolveInitialFontFamily(_initialTextFontFamily)); }
+        }
         public double TextFontSizePx { get { return _textFontSizePx; } }
         public double TextBoxWidthPx { get { return _textBoxWidthPx; } }
         public double TextMeasuredHeightDip { get { return _textMeasuredHeightDip; } }

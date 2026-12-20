@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { LEGACY_TARGETS, UI_LANGUAGES, resolveUiLanguage } from '../languages.js'
 import assert from 'node:assert/strict'
 import {
   BUILTIN_TRANSLATION_PROMPT,
@@ -12,7 +13,7 @@ import {
   SCREENSHOT_TEXT_FONT_SIZE_MIN,
   TARGETS,
   buildSystemPrompt,
-  detectSourceLanguage,
+  TARGET_LANGUAGES,
   friendlyError,
   helperConfig,
   normalizeConfig,
@@ -40,7 +41,8 @@ test('target languages and default config stay aligned', () => {
   assert.equal(DEFAULTS.pinHotkey, 'Alt+W')
   assert.equal(DEFAULTS.pinClickThroughHotkey, '')
   assert.equal(DEFAULTS.pinHistoryRetention, '7d')
-  assert.deepEqual(Object.keys(TARGETS).sort(), ['de', 'en', 'es', 'fr', 'ja', 'ko', 'pt', 'ru', 'zh'])
+  assert.deepEqual(Object.keys(TARGETS), Object.keys(UI_LANGUAGES))
+  assert.deepEqual(TARGET_LANGUAGES, ['auto', ...Object.keys(UI_LANGUAGES)])
   assert.ok(MAX_TEXT_CHARS >= 8000)
 })
 
@@ -103,9 +105,22 @@ test('normalizeConfig fills defaults and rejects bad enum values', () => {
   assert.equal(value.translatePrompt, '')
 })
 
+test('selection toolbar timeout defaults to ten seconds and includes zero for no timeout', () => {
+  assert.equal(DEFAULTS.toolbarTimeoutSeconds, 10)
+  assert.equal(helperConfig({}).toolbarTimeoutSeconds, 10)
+  for (const seconds of [0, 1, 10, 45, 3600]) {
+    const config = normalizeConfig({ toolbarTimeoutSeconds: seconds, autoCapture: false })
+    assert.equal(config.toolbarTimeoutSeconds, seconds)
+    assert.equal(helperConfig(config).toolbarTimeoutSeconds, seconds)
+  }
+  for (const invalid of [null, -1, 1.5, '5', true, 3601, NaN, Infinity]) {
+    assert.equal(normalizeConfig({ toolbarTimeoutSeconds: invalid }).toolbarTimeoutSeconds, 10)
+  }
+})
+
 test('helperConfig exposes only helper keys', () => {
   const helper = helperConfig({ ...DEFAULTS, model: 'x', translatePrompt: 'secret' })
-  assert.deepEqual(Object.keys(helper).sort(), ['appearance', 'autoCapture', 'enabled', 'hotkey', 'pinClickThroughHotkey', 'pinHistoryRetention', 'pinHotkey', 'pinSaveDir', 'screenshotAutoCopy', 'screenshotEnabled', 'screenshotHotkey', 'screenshotStrokeWidth', 'screenshotTextFontFamily', 'screenshotTextFontSize', 'showSource', 'skipDSH', 'targetLanguage'])
+  assert.deepEqual(Object.keys(helper).sort(), ['appearance', 'autoCapture', 'enabled', 'hotkey', 'pinClickThroughHotkey', 'pinHistoryRetention', 'pinHotkey', 'pinSaveDir', 'screenshotAutoCopy', 'screenshotEnabled', 'screenshotHotkey', 'screenshotStrokeWidth', 'screenshotTextFontFamily', 'screenshotTextFontSize', 'showSource', 'skipDSH', 'targetLanguage', 'toolbarTimeoutSeconds', 'uiLanguage'])
   assert.equal('model' in helper, false)
   assert.equal('translatePrompt' in helper, false)
   assert.equal(helper.screenshotHotkey, 'Alt+Q')
@@ -117,17 +132,31 @@ test('helperConfig exposes only helper keys', () => {
   assert.equal(helper.screenshotTextFontFamily, 'Microsoft YaHei UI')
 })
 
-test('auto target: Chinese to English, other languages to Chinese', () => {
-  assert.equal(detectSourceLanguage('今天天气不错'), 'zh')
-  assert.equal(detectSourceLanguage('今日はいい天気です'), 'ja')
-  assert.equal(detectSourceLanguage('오늘 날씨가 좋네요'), 'ko')
-  assert.equal(detectSourceLanguage('The weather is nice today.'), 'en')
-  assert.deepEqual(resolveTarget('auto', '把这段中文翻译成英文'), { code: 'en', label: '英文', promptName: 'English' })
-  assert.deepEqual(resolveTarget('auto', 'Translate this English sentence'), { code: 'zh', label: '中文', promptName: 'Simplified Chinese (简体中文)' })
-  assert.equal(resolveTarget('auto', '今日はいい天気です').code, 'zh')
-  assert.equal(resolveTarget('auto', '오늘 날씨가 좋네요').code, 'zh')
-  assert.equal(resolveTarget('ja', 'Hello').code, 'ja')
-  assert.equal(resolveTarget('bogus', 'Hello').code, 'zh')
+test('automatic requests use the interface language and manual requests keep their region', () => {
+  for (const code of Object.keys(UI_LANGUAGES)) {
+    const target = resolveTarget('auto', code)
+    assert.equal(target.code, code)
+    assert.equal(target.label, UI_LANGUAGES[code])
+    assert.equal(resolveTarget(code, 'zh-HK').code, code)
+    assert.equal(helperConfig({ targetLanguage: code }).targetLanguage, code)
+    assert.ok(buildSystemPrompt(target.promptName, 'Into {target}').includes(code))
+    assert.ok(buildSystemPrompt(target.promptName, '').includes(target.label))
+  }
+  assert.equal(resolveTarget('auto', 'auto').code, resolveUiLanguage('auto'))
+  assert.equal(resolveTarget('invalid', 'fr-CA').code, 'fr-CA')
+  assert.match(resolveTarget('zh-TW').promptName, /Traditional Chinese.*Taiwan/)
+  assert.match(resolveTarget('zh-HK').promptName, /Traditional Chinese.*Hong Kong/)
+  assert.match(resolveTarget('hi-Latn').promptName, /Latin script/)
+})
+
+test('legacy targets keep their language instead of following the UI', () => {
+  for (const [legacy, locale] of Object.entries(LEGACY_TARGETS)) {
+    assert.equal(normalizeConfig({ targetLanguage: legacy }).targetLanguage, locale)
+    assert.equal(resolveTarget(legacy, 'ar').code, locale)
+  }
+  for (const bad of ['__proto__', 'constructor', ['ja'], 0, null, 'bogus']) {
+    assert.equal(normalizeConfig({ targetLanguage: bad }).targetLanguage, 'auto')
+  }
 })
 
 test('built-in prompt names the target and only replaces the placeholder once per occurrence', () => {

@@ -49,7 +49,8 @@ namespace DshGlobalSelection
 
             Border shell = new Border();
             shell.Margin = new Thickness(ShadowMargin);
-            shell.Width = MenuWidth;
+            shell.MinWidth = MenuWidth;
+            shell.FlowDirection = UiText.Direction;
             shell.CornerRadius = new CornerRadius(13);
             shell.BorderThickness = new Thickness(1);
             shell.Padding = new Thickness(6);
@@ -75,7 +76,7 @@ namespace DshGlobalSelection
             dot.VerticalAlignment = VerticalAlignment.Center;
             dot.Background = (!enabled || paused) ? palette.MenuMuted : palette.MenuAccent;
             statusLeft.Children.Add(dot);
-            string statusText = !enabled ? "划词翻译与截图 · 已关闭" : (paused ? "划词翻译与截图 · 已暂停" : "划词翻译与截图 · 运行中");
+            string statusText = !enabled ? UiText.Status("heroOff") : (paused ? UiText.Status("paused") : UiText.Status("running"));
             TextBlock statusLabel = Ui.Text(statusText, 12, FontWeights.Medium, palette.MenuMuted);
             statusLabel.Margin = new Thickness(7, 0, 0, 0);
             statusLeft.Children.Add(statusLabel);
@@ -85,6 +86,8 @@ namespace DshGlobalSelection
             if (!string.IsNullOrEmpty(hotkey))
             {
                 TextBlock hk = Ui.Text(hotkey, 11, FontWeights.Normal, palette.MenuMuted);
+                hk.FlowDirection = FlowDirection.LeftToRight;
+                hk.Margin = new Thickness(10, 0, 0, 0);
                 hk.Opacity = 0.85;
                 hk.VerticalAlignment = VerticalAlignment.Center;
                 Grid.SetColumn(hk, 1);
@@ -102,7 +105,7 @@ namespace DshGlobalSelection
             // ---- screenshot row ----
             Border shotRow = BuildRow(
                 "M2.5 5.4 V2.9 H5.0 M11.0 2.9 H13.5 V5.4 M13.5 10.6 V13.1 H11.0 M5.0 13.1 H2.5 V10.6",
-                false, screenshotEnabled ? "截图" : "截图 · 已关闭", false, palette,
+                false, screenshotEnabled ? UiText.T("groupScreenshot") : UiText.T("groupScreenshot") + " · " + UiText.T("heroOff"), false, palette,
                 screenshotEnabled ? (Action)delegate { CloseMenuThen(_startScreenshot); } : delegate { Close(); });
             if (!screenshotEnabled) shotRow.Opacity = 0.45;
             if (!string.IsNullOrEmpty(screenshotHotkey)) shotRow.ToolTip = screenshotHotkey;
@@ -112,7 +115,7 @@ namespace DshGlobalSelection
             bool willPause = !paused;
             Border pauseRow = BuildRow(
                 willPause ? "M4.7 3.2 H6.75 V12.8 H4.7 Z M9.25 3.2 H11.3 V12.8 H9.25 Z" : "M5.3 3.3 L12.6 8 L5.3 12.7 Z",
-                true, willPause ? "暂停划词" : "继续划词", paused, palette, delegate
+                true, willPause ? UiText.T("pauseSelection") : UiText.T("resumeSelection"), paused, palette, delegate
                 {
                     CloseMenuThen(_togglePause);
                 });
@@ -121,7 +124,7 @@ namespace DshGlobalSelection
             // ---- open DSH row ----
             Border openRow = BuildRow(
                 "M9.1 2.4 H13.6 V6.9 M13.6 2.4 L7.5 8.5 M12.5 9.3 V12.6 C12.5 13.18 12.03 13.65 11.45 13.65 H3.55 C2.97 13.65 2.5 13.18 2.5 12.6 V4.7 C2.5 4.12 2.97 3.65 3.55 3.65 H6.8",
-                false, "打开 DeepSeek Harness", false, palette, delegate
+                false, UiText.T("open") + " DeepSeek Harness", false, palette, delegate
                 {
                     CloseMenuThen(_openDsh);
                 });

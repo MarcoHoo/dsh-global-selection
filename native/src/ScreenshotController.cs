@@ -19,11 +19,13 @@ namespace DshGlobalSelection
         private readonly Dispatcher _dispatcher;
         private readonly HotkeyManager _hotkey;
         private readonly DispatcherTimer _trayTimer;
+        private readonly DesktopDuplication _duplication = new DesktopDuplication();
 
         private bool _hotkeyInitialized;
         private bool _disposed;
         private bool _busy;
         private ScreenCaptureSnapshot _snapshot;
+        private long _releasedFrameBytes;
         private ScreenshotOverlayWindow _overlay;
         private PinManager _pins;
         private IntPtr _previousForeground = IntPtr.Zero;
@@ -76,13 +78,16 @@ namespace DshGlobalSelection
                     if (!ok && spec.Trim().Length > 0)
                     {
                         try { _host.SendLog("warn", "screenshot hotkey unavailable: " + spec); } catch { }
-                        if (_notify != null) _notify("DSH 截图", "截图快捷键 " + spec + " 注册失败，可能被 Snipaste 或其他程序占用。");
+                        if (_notify != null) _notify("DSH " + UiText.T("groupScreenshot"), UiText.Shortcut("hotkeyBusy", spec));
                     }
                 }
                 if (!_cfg.ScreenshotEnabled && _overlay != null)
                 {
                     CancelSession("disabled");
                 }
+                if (_overlay != null && previous != null && previous.UiLanguage != _cfg.UiLanguage)
+                    _overlay.RefreshLanguage();
+                _duplication.SetEnabled(_cfg.ScreenshotEnabled);
             }
             catch (Exception ex) { Log.Exception("screenshot apply config", ex); }
         }
@@ -106,7 +111,7 @@ namespace DshGlobalSelection
                 if (_disposed || _busy) return;
                 if (!_cfg.ScreenshotEnabled)
                 {
-                    if (_notify != null) _notify("DSH 截图", "截图功能已在设置中关闭。");
+                    if (_notify != null) _notify("DSH " + UiText.T("groupScreenshot"), UiText.T("screenshotDisabled"));
                     return;
                 }
                 if (_overlay != null) return;
@@ -123,18 +128,19 @@ namespace DshGlobalSelection
         private void StartSession(string trigger)
         {
             if (_disposed || _busy || !_cfg.ScreenshotEnabled || _overlay != null) return;
+            var started = System.Diagnostics.Stopwatch.StartNew();
             try
             {
                 _previousForeground = Native.GetForegroundWindow();
                 _selection.BeginScreenshotSession();
-                ScreenCaptureSnapshot snap = ScreenCaptureService.CaptureVirtualScreen();
+                ScreenCaptureSnapshot snap = ScreenCaptureService.CaptureVirtualScreen(_duplication);
                 if (snap == null)
                 {
                     _lastAction = "start-failed";
                     _lastError = "capture failed";
                     _selection.EndScreenshotSession();
                     Log.Warn("screenshot: start failed (capture)");
-                    if (_notify != null) _notify("DSH 截图", "无法获取屏幕画面，请查看运行日志。");
+                    if (_notify != null) _notify("DSH " + UiText.T("groupScreenshot"), UiText.T("captureFailed"));
                     return;
                 }
                 _snapshot = snap;
@@ -147,6 +153,13 @@ namespace DshGlobalSelection
                 w.SaveRequested += delegate { OnSaveRequested(); };
                 w.PinRequested += delegate { OnPinRequested(); };
                 w.CancelRequested += delegate { CancelSession("user"); };
+                w.ContentRendered += delegate
+                {
+                    if (!started.IsRunning) return;
+                    started.Stop();
+                    Log.Info("screenshot: first render backend=" + snap.Backend + " captureMs=" + snap.CaptureMs
+                        + " totalMs=" + started.ElapsedMilliseconds);
+                };
                 w.Closed += delegate(object s, EventArgs e) { FinishSession(s as ScreenshotOverlayWindow); };
                 _overlay = w;
                 _sessionCount++;
@@ -160,7 +173,7 @@ namespace DshGlobalSelection
                 Log.Exception("screenshot start", ex);
                 try { if (_overlay != null) { ScreenshotOverlayWindow w = _overlay; w.CloseSilently(); FinishSession(w); } } catch { }
                 try { if (_overlay == null) _selection.EndScreenshotSession(); } catch { }
-                if (_notify != null) _notify("DSH 截图", "无法开始截图，请查看运行日志。");
+                if (_notify != null) _notify("DSH " + UiText.T("groupScreenshot"), UiText.T("captureFailed"));
             }
         }
 
@@ -170,8 +183,10 @@ namespace DshGlobalSelection
             _overlay = null;
             if (_snapshot != null)
             {
-                try { _snapshot.Image = null; } catch { }
+                _releasedFrameBytes += (long)_snapshot.Width * _snapshot.Height * 4;
+                _snapshot.Image = null;
                 _snapshot = null;
+                QueueFrameCleanup();
             }
             try { _selection.EndScreenshotSession(); } catch (Exception ex) { Log.Exception("screenshot end session", ex); }
             if (_lastAction == "started") _lastAction = "closed";
@@ -189,6 +204,21 @@ namespace DshGlobalSelection
                 }
                 catch { }
             }
+        }
+
+        // The managed wrapper for a dual-4K WIC image is small, but its pixels
+        // occupy 63 MiB. Batch releases, then let the window and handlers unwind.
+        // Skip cleanup if another shot started or the GC already ran in the meantime.
+        private void QueueFrameCleanup()
+        {
+            if (_disposed || _releasedFrameBytes < 64L * 1024 * 1024) return;
+            _releasedFrameBytes = 0;
+            int collections = GC.CollectionCount(0);
+            _dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(delegate
+            {
+                if (!_disposed && _overlay == null && GC.CollectionCount(0) == collections)
+                    GC.Collect(0, GCCollectionMode.Forced, false);
+            }));
         }
 
         public void CancelSession(string reason)
@@ -226,7 +256,7 @@ namespace DshGlobalSelection
         // ------------------------------------------------------------------
         // output actions
         // ------------------------------------------------------------------
-        private BitmapSource CurrentCrop(out string error)
+        private BitmapSource CurrentCrop(out string error, bool forPin = false)
         {
             error = "";
             if (_overlay == null || _snapshot == null || !_overlay.HasSelection)
@@ -242,7 +272,7 @@ namespace DshGlobalSelection
                 if (composed == null) error = "compose failed";
                 return composed;
             }
-            BitmapSource crop = ScreenCaptureService.Crop(_snapshot.Image, sel);
+            BitmapSource crop = ScreenCaptureService.Crop(_snapshot.Image, sel, forPin);
             if (crop == null) error = "empty selection";
             return crop;
         }
@@ -255,7 +285,7 @@ namespace DshGlobalSelection
             {
                 string err;
                 BitmapSource crop = CurrentCrop(out err);
-                if (crop == null) { Fail("copy-failed", "复制失败：选区无效，请重新框选", err); return; }
+                if (crop == null) { Fail("copy-failed", UiText.T("invalidSelection"), err); return; }
                 bool ok = ScreenCaptureService.SetClipboardImage(crop);
                 if (ok)
                 {
@@ -268,10 +298,10 @@ namespace DshGlobalSelection
                 }
                 else
                 {
-                    Fail("copy-failed", "复制到剪贴板失败，请重试，或按 Ctrl+S 保存为 PNG", "clipboard set failed");
+                    Fail("copy-failed", UiText.Shortcut("clipboardFailed", "Ctrl+S"), "clipboard set failed");
                 }
             }
-            catch (Exception ex) { Log.Exception("screenshot copy", ex); Fail("copy-failed", "复制到剪贴板失败，请重试，或按 Ctrl+S 保存为 PNG", ex.GetType().Name); }
+            catch (Exception ex) { Log.Exception("screenshot copy", ex); Fail("copy-failed", UiText.Shortcut("clipboardFailed", "Ctrl+S"), ex.GetType().Name); }
             finally { _busy = false; }
         }
 
@@ -283,11 +313,11 @@ namespace DshGlobalSelection
             {
                 string err;
                 BitmapSource crop = CurrentCrop(out err);
-                if (crop == null) { _lastAction = "save-failed"; _lastError = err; _overlay.SetStatus("保存失败：选区无效，请重新框选", true); return; }
+                if (crop == null) { _lastAction = "save-failed"; _lastError = err; _overlay.SetStatus(UiText.T("invalidSelection"), true); return; }
                 string dir = ScreenCaptureService.DefaultScreenshotSaveDir();
                 SaveFileDialog dlg = new SaveFileDialog();
-                dlg.Title = "保存截图";
-                dlg.Filter = "PNG 图片 (*.png)|*.png";
+                dlg.Title = UiText.T("saveScreenshot");
+                dlg.Filter = "PNG (*.png)|*.png";
                 dlg.DefaultExt = ".png";
                 dlg.AddExtension = true;
                 dlg.OverwritePrompt = true;
@@ -308,7 +338,7 @@ namespace DshGlobalSelection
             catch (Exception ex)
             {
                 Log.Exception("screenshot save dialog", ex);
-                if (_overlay != null) _overlay.SetStatus("保存失败：" + Short(ex.Message), true);
+                if (_overlay != null) _overlay.SetStatus(UiText.T("saveError") + " · " + Short(ex.Message), true);
                 _lastAction = "save-failed"; _lastError = ex.GetType().Name;
             }
             finally { _busy = false; }
@@ -320,19 +350,19 @@ namespace DshGlobalSelection
             if (_overlay == null || _busy) return;
             if (_pins == null)
             {
-                _overlay.SetStatus("贴图尚未就绪", true);
+                _overlay.SetStatus(UiText.T("pinFailed"), true);
                 return;
             }
             string err;
-            BitmapSource crop = CurrentCrop(out err);
-            if (crop == null) { Fail("pin-failed", "贴图失败：选区无效", err); return; }
+            BitmapSource crop = CurrentCrop(out err, true);
+            if (crop == null) { Fail("pin-failed", UiText.T("invalidSelection"), err); return; }
             Int32Rect sel = _overlay.SelectionPx;
             int screenX = _snapshot.Bounds.Left + sel.X;
             int screenY = _snapshot.Bounds.Top + sel.Y;
             PinWindow pin = _pins.PinBitmap(crop, screenX, screenY, 1.0, "screenshot");
             if (pin == null)
             {
-                _overlay.SetStatus("贴图失败：图片为空或数量已达上限", true);
+                _overlay.SetStatus(UiText.T("pinFailed"), true);
                 return;
             }
             _lastAction = "pin";
@@ -366,7 +396,7 @@ namespace DshGlobalSelection
                 {
                     _lastAction = action + "-failed";
                     _lastError = err;
-                    if (_overlay != null) _overlay.SetStatus("保存失败：" + Short(err), true);
+                    if (_overlay != null) _overlay.SetStatus(UiText.T("saveError") + " · " + Short(err), true);
                     Log.Warn("screenshot: save failed action=" + action + " error=" + Short(err));
                     return;
                 }
@@ -385,7 +415,7 @@ namespace DshGlobalSelection
                 if (autoCopy && !copied)
                 {
                     Log.Warn("screenshot: saved but auto copy failed");
-                    if (_notify != null) _notify("DSH 截图", "PNG 已保存，但复制到剪贴板失败。");
+                    if (_notify != null) _notify("DSH " + UiText.T("groupScreenshot"), UiText.T("savedNotCopied"));
                 }
                 CloseAfterSuccess();
             }
@@ -394,7 +424,7 @@ namespace DshGlobalSelection
                 _lastAction = action + "-failed";
                 _lastError = ex.GetType().Name;
                 Log.Exception("screenshot save finish", ex);
-                if (_overlay != null) _overlay.SetStatus("保存失败：" + Short(ex.Message), true);
+                if (_overlay != null) _overlay.SetStatus(UiText.T("saveError") + " · " + Short(ex.Message), true);
             }
             finally { _busy = false; }
         }
@@ -446,7 +476,7 @@ namespace DshGlobalSelection
             if (t.StartsWith("tool-", StringComparison.Ordinal))
             {
                 string n = t.Substring(5);
-                if (n == "mosaic" || n == "eraser" || n == "pin") return "disabled";
+                if (n == "pin") return "disabled";
                 return _overlay.DevActivateTool(n) ? "ok" : "unknown";
             }
             if (t.StartsWith("color-", StringComparison.Ordinal))
@@ -602,6 +632,7 @@ namespace DshGlobalSelection
                 d["snapshotHeight"] = _snapshot.Height;
                 d["snapshotBounds"] = new int[] { _snapshot.Bounds.Left, _snapshot.Bounds.Top, _snapshot.Bounds.Width, _snapshot.Bounds.Height };
                 d["captureMs"] = (int)_snapshot.CaptureMs;
+                d["captureBackend"] = _snapshot.Backend;
             }
             else
             {
@@ -618,6 +649,7 @@ namespace DshGlobalSelection
             try { _trayTimer.Stop(); } catch { }
             try { if (_overlay != null) { ScreenshotOverlayWindow w = _overlay; w.CloseSilently(); FinishSession(w); } } catch { }
             try { if (_hotkey != null) _hotkey.Dispose(); } catch { }
+            _duplication.Dispose();
             Log.Info("screenshot controller disposed");
         }
     }

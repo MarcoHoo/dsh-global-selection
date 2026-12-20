@@ -1,8 +1,8 @@
 {
   "name": "dsh-global-selection",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
-  "description": "Windows plugin for DeepSeek Harness: translate text selected in any app with local history, and capture or annotate screenshots with a Snipaste-style editor.",
+  "description": "Translate selected text with DeepSeek Harness, annotate screenshots and pin images on Windows. Includes local history and 66 interface and translation languages.",
   "keywords": [
     "deepseek",
     "deepseek-harness",
@@ -13,6 +13,7 @@
     "clipboard",
     "windows",
     "screenshot",
+    "pinning",
     "annotation",
     "snipaste"
   ],
@@ -36,6 +37,9 @@
   "files": [
     "index.js",
     "logic.js",
+    "languages.js",
+    "i18n/*.json",
+    "scripts/build-languages.mjs",
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",
@@ -47,6 +51,7 @@
     "native/build.ps1",
     "native/app.manifest",
     "native/app.config",
+    "native/target-languages.json",
     "native/assets",
     "native/src",
     "test",
@@ -57,6 +62,8 @@
     "LICENSE"
   ],
   "scripts": {
+    "build:languages": "node scripts/build-languages.mjs",
+    "test:languages": "node --test test/languages.test.mjs",
     "build:native": "powershell -NoProfile -ExecutionPolicy Bypass -File native/build.ps1",
     "test:logic": "node --test test/logic.test.mjs"
   },

@@ -3,13 +3,15 @@
  * Kept free of DSH imports so this file can be exercised with plain Node tests.
  */
 
+import { UI_LANGUAGES, normalizeTargetLanguage, resolveUiLanguage } from './languages.js'
+
 export const MAX_TEXT_CHARS = 8000
 export const MAX_PROMPT_CHARS = 8000
 export const TIMEOUT_MS = 90_000
+export const TOOLBAR_TIMEOUT_DEFAULT = 10
+export const TOOLBAR_TIMEOUT_MAX = 3600
 
-export const TARGET_LANGUAGES = Object.freeze([
-  'auto', 'zh', 'en', 'ja', 'ko', 'fr', 'de', 'es', 'ru', 'pt',
-])
+export const TARGET_LANGUAGES = Object.freeze(['auto', ...Object.keys(UI_LANGUAGES)])
 
 export const PIN_HISTORY_RETENTION_VALUES = Object.freeze(['1d', '3d', '7d', '1m', 'forever'])
 export const SCREENSHOT_STROKE_WIDTH_MIN = 1
@@ -19,21 +21,31 @@ export const SCREENSHOT_TEXT_FONT_SIZE_MIN = 6
 export const SCREENSHOT_TEXT_FONT_SIZE_MAX = 300
 export const SCREENSHOT_TEXT_FONT_SIZE_DEFAULT = 30
 
-export const TARGETS = Object.freeze({
-  zh: Object.freeze({ label: '中文', promptName: 'Simplified Chinese (简体中文)' }),
-  en: Object.freeze({ label: '英文', promptName: 'English' }),
-  ja: Object.freeze({ label: '日文', promptName: 'Japanese (日本語)' }),
-  ko: Object.freeze({ label: '韩文', promptName: 'Korean (한국어)' }),
-  fr: Object.freeze({ label: '法文', promptName: 'French (Français)' }),
-  de: Object.freeze({ label: '德文', promptName: 'German (Deutsch)' }),
-  es: Object.freeze({ label: '西班牙文', promptName: 'Spanish (Español)' }),
-  ru: Object.freeze({ label: '俄文', promptName: 'Russian (Русский)' }),
-  pt: Object.freeze({ label: '葡萄牙文', promptName: 'Portuguese (Português)' }),
-})
+// Give the model both the writing system and the regional variant. These
+// names are independent of the UI locale, including for custom {target} prompts.
+const englishNames = new Intl.DisplayNames(['en'], { type: 'language' })
+const specificNames = {
+  'zh-CN': 'Simplified Chinese (Mainland China)',
+  'zh-HK': 'Traditional Chinese (Hong Kong)',
+  'zh-TW': 'Traditional Chinese (Taiwan)',
+  'hi-Latn': 'Hinglish (Hindi written in Latin script)',
+  'sr-RS': 'Serbian (Cyrillic, Serbia)',
+  pa: 'Punjabi (Gurmukhi script)',
+  tl: 'Filipino (Tagalog)',
+}
+
+export const TARGETS = Object.freeze(Object.fromEntries(
+  Object.entries(UI_LANGUAGES).map(([code, label]) => {
+    const name = specificNames[code] || englishNames.of(code)
+    return [code, Object.freeze({ label, promptName: name + ' (' + label + ', ' + code + ')' })]
+  }),
+))
 
 export const DEFAULTS = Object.freeze({
+  uiLanguage: 'auto',
   enabled: true,
   autoCapture: true,
+  toolbarTimeoutSeconds: TOOLBAR_TIMEOUT_DEFAULT,
   hotkey: 'Alt+Shift+T',
   targetLanguage: 'auto',
   appearance: 'dark',
@@ -66,15 +78,18 @@ function boolValue(value, fallback) {
 /** Normalize a config object, coalescing invalid or absent values to defaults. */
 export function normalizeConfig(raw) {
   const input = raw !== null && typeof raw === 'object' ? raw : {}
-  const targetLanguage = TARGET_LANGUAGES.includes(input.targetLanguage)
-    ? input.targetLanguage
-    : DEFAULTS.targetLanguage
+  const targetLanguage = normalizeTargetLanguage(input.targetLanguage)
   const appearance = ['dark', 'light', 'system'].includes(input.appearance)
     ? input.appearance
     : DEFAULTS.appearance
   return {
+    uiLanguage: typeof input.uiLanguage === 'string' && Object.hasOwn(UI_LANGUAGES, input.uiLanguage)
+      ? input.uiLanguage : DEFAULTS.uiLanguage,
     enabled: boolValue(input.enabled, DEFAULTS.enabled),
     autoCapture: boolValue(input.autoCapture, DEFAULTS.autoCapture),
+    toolbarTimeoutSeconds: Number.isInteger(input.toolbarTimeoutSeconds) &&
+      input.toolbarTimeoutSeconds >= 0 && input.toolbarTimeoutSeconds <= TOOLBAR_TIMEOUT_MAX
+      ? input.toolbarTimeoutSeconds : DEFAULTS.toolbarTimeoutSeconds,
     hotkey: stringValue(input.hotkey, DEFAULTS.hotkey).trim().slice(0, 80),
     targetLanguage,
     appearance,
@@ -107,8 +122,10 @@ export function normalizeConfig(raw) {
 export function helperConfig(config) {
   const c = normalizeConfig(config)
   return {
+    uiLanguage: resolveUiLanguage(c.uiLanguage),
     enabled: c.enabled,
     autoCapture: c.autoCapture,
+    toolbarTimeoutSeconds: c.toolbarTimeoutSeconds,
     hotkey: c.hotkey,
     appearance: c.appearance,
     showSource: c.showSource,
@@ -127,22 +144,10 @@ export function helperConfig(config) {
   }
 }
 
-/** Detect the dominant source script just far enough to choose a direction. */
-export function detectSourceLanguage(text) {
-  const value = typeof text === 'string' ? text : ''
-  if (/[\u3040-\u30ff]/.test(value)) return 'ja'
-  if (/[\uac00-\ud7af]/.test(value)) return 'ko'
-  if (/[\u4e00-\u9fff]/.test(value)) return 'zh'
-  return 'en'
-}
-
-/**
- * Resolve auto direction: Chinese and other CJK sources go to English, all
- * other text goes to Simplified Chinese. An explicit target always wins.
- */
-export function resolveTarget(targetLanguage, text) {
-  let code = TARGET_LANGUAGES.includes(targetLanguage) ? targetLanguage : 'auto'
-  if (code === 'auto') code = detectSourceLanguage(text) === 'zh' ? 'en' : 'zh'
+/** Automatic targets follow the effective interface language for each new request. */
+export function resolveTarget(targetLanguage, uiLanguage) {
+  const choice = normalizeTargetLanguage(targetLanguage)
+  const code = choice === 'auto' ? resolveUiLanguage(uiLanguage) : choice
   return { code, ...TARGETS[code] }
 }
 
@@ -185,32 +190,32 @@ export function shortError(error, limit = 220) {
 }
 
 /** Turn provider/network failures into short, actionable messages for the popup. */
-export function friendlyError(error) {
+export function friendlyError(error, localize = (_key, message) => message) {
   const raw = errorText(error)
-  if (/timed? ?out|timeout|ETIMEDOUT/i.test(raw)) return '翻译超时，请稍后重试。'
+  if (/timed? ?out|timeout|ETIMEDOUT/i.test(raw)) return localize('timeout', '翻译超时，请稍后重试。')
   if (/no translation model|no .*model is available|model service is unavailable|未配置模型/i.test(raw)) {
-    return '未找到可用的翻译模型，请先在 DSH 的模型设置中配置模型。'
+    return localize('noModel', '未找到可用的翻译模型，请先在 DSH 的模型设置中配置模型。')
   }
-  if (/nothing to translate|empty/i.test(raw)) return '没有可翻译的文字。'
+  if (/nothing to translate|empty/i.test(raw)) return localize('noText', '没有可翻译的文字。')
   if (/too long|exceeds|too many characters/i.test(raw)) {
-    return `选区过长，最多支持 ${MAX_TEXT_CHARS} 个字符，请分段翻译。`
+    return localize('tooLong', `选区过长，最多支持 ${MAX_TEXT_CHARS} 个字符，请分段翻译。`)
   }
   if (/INVALID_API_KEY|invalid.*api.?key|unauthori[sz]ed|authentication|\b401\b|\b403\b/i.test(raw)) {
-    return '翻译失败：模型凭据无效或未配置，请检查 DSH 的模型设置。'
+    return localize('credentials', '翻译失败：模型凭据无效或未配置，请检查 DSH 的模型设置。')
   }
   if (/\b429\b|rate.?limit|too many requests|quota|insufficient balance|余额/i.test(raw)) {
-    return '翻译失败：模型请求过于频繁或额度不足，请稍后重试。'
+    return localize('rateLimit', '翻译失败：模型请求过于频繁或额度不足，请稍后重试。')
   }
   if (/context.*(length|window|limit)|too many tokens|maximum context/i.test(raw)) {
-    return '翻译失败：选中文字过长，超出模型上下文，请分段翻译。'
+    return localize('context', '翻译失败：选中文字过长，超出模型上下文，请分段翻译。')
   }
   if (/model.*(not found|does not exist|unknown)|unknown model|invalid model/i.test(raw)) {
-    return '翻译失败：配置的翻译模型不可用，请检查模型名称。'
+    return localize('modelUnavailable', '翻译失败：配置的翻译模型不可用，请检查模型名称。')
   }
   if (/network|fetch failed|ECONN|ENOTFOUND|socket|connection/i.test(raw)) {
-    return '翻译失败：网络连接异常，请检查网络或代理后重试。'
+    return localize('network', '翻译失败：网络连接异常，请检查网络或代理后重试。')
   }
-  return `翻译失败：${shortError(error)}`
+  return localize('failed', `翻译失败：${shortError(error)}`)
 }
 
 /** Pick a short model label for the result-card footer. */

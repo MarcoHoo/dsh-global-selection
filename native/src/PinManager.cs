@@ -77,7 +77,8 @@ namespace DshGlobalSelection
             try
             {
                 if (_disposed) return;
-                bool pinChanged = !_pinHotkeyInitialized || previous == null
+                bool initial = !_pinHotkeyInitialized || previous == null;
+                bool pinChanged = initial
                     || !string.Equals(previous.PinHotkey ?? "", _cfg.PinHotkey ?? "", StringComparison.Ordinal)
                     || previous.ScreenshotEnabled != _cfg.ScreenshotEnabled;
                 if (pinChanged)
@@ -88,7 +89,7 @@ namespace DshGlobalSelection
                     if (!ok && spec.Trim().Length > 0)
                     {
                         try { _host.SendLog("warn", "pin hotkey unavailable: " + spec); } catch { }
-                        if (_notify != null) _notify("DSH 贴图", "贴图快捷键 " + spec + " 注册失败，可能被 Snipaste 或其他程序占用。");
+                        if (_notify != null) _notify("DSH " + UiText.T("pinImage"), UiText.Shortcut("hotkeyBusy", spec));
                     }
                 }
                 bool ctChanged = !_ctHotkeyInitialized || previous == null
@@ -102,11 +103,14 @@ namespace DshGlobalSelection
                     if (!ok2 && spec2.Trim().Length > 0)
                     {
                         try { _host.SendLog("warn", "pin click-through hotkey unavailable: " + spec2); } catch { }
-                        if (_notify != null) _notify("DSH 贴图", "鼠标穿透快捷键 " + spec2 + " 注册失败，可能被其他程序占用。");
+                        if (_notify != null) _notify("DSH " + UiText.T("pinImage"), UiText.Shortcut("hotkeyBusy", spec2));
                     }
                 }
                 if (!_cfg.ScreenshotEnabled) CloseAllPins();
-                PruneScreenshotHistory();
+                else if (previous != null && previous.UiLanguage != _cfg.UiLanguage)
+                    foreach (PinWindow pin in _pins) pin.RefreshLanguage();
+                if (initial || previous.PinSaveDir != _cfg.PinSaveDir || previous.PinHistoryRetention != _cfg.PinHistoryRetention)
+                    PruneScreenshotHistory();
             }
             catch (Exception ex) { Log.Exception("pin apply config", ex); }
         }
@@ -166,7 +170,7 @@ namespace DshGlobalSelection
             if (_pins.Count >= MaxPins)
             {
                 _lastAction = "pin-limit"; _lastError = "max-pins";
-                if (_notify != null) _notify("DSH 贴图", "贴图数量已达上限（" + MaxPins + " 张）。");
+                if (_notify != null) _notify("DSH " + UiText.T("pinImage"), UiText.T("tooManyImages") + " (" + MaxPins + ")");
                 return false;
             }
             BitmapSource img = GetClipboardImage();
@@ -174,7 +178,7 @@ namespace DshGlobalSelection
             {
                 _lastAction = "pin-clipboard-empty"; _lastError = "no-image";
                 Log.Info("pin: clipboard has no image");
-                if (_notify != null) _notify("DSH 贴图", "剪贴板里没有图片。");
+                if (_notify != null) _notify("DSH " + UiText.T("pinImage"), UiText.T("clipboardEmpty"));
                 return false;
             }
             PinWindow pin = PinCenteredAtCursor(img, "clipboard");
@@ -214,7 +218,7 @@ namespace DshGlobalSelection
             if (_pins.Count >= MaxPins)
             {
                 _lastAction = "pin-limit"; _lastError = "max-pins";
-                if (_notify != null) _notify("DSH 贴图", "贴图数量已达上限（" + MaxPins + " 张）。");
+                if (_notify != null) _notify("DSH " + UiText.T("pinImage"), UiText.T("tooManyImages") + " (" + MaxPins + ")");
                 return null;
             }
             try
@@ -568,7 +572,7 @@ namespace DshGlobalSelection
             _lastError = ok ? "" : "clipboard";
             if (ok) { _lastCopiedW = img.PixelWidth; _lastCopiedH = img.PixelHeight; }
             Log.Info("pin: copy id=" + pin.Id + " ok=" + ok + " w=" + img.PixelWidth + " h=" + img.PixelHeight);
-            if (!ok && _notify != null) _notify("DSH 贴图", "复制贴图失败。");
+            if (!ok && _notify != null) _notify("DSH " + UiText.T("pinImage"), UiText.T("copyFailed"));
         }
 
         public void SavePin(PinWindow pin)
@@ -577,8 +581,8 @@ namespace DshGlobalSelection
             try
             {
                 SaveFileDialog dlg = new SaveFileDialog();
-                dlg.Title = "保存贴图";
-                dlg.Filter = "PNG 图片 (*.png)|*.png";
+                dlg.Title = UiText.T("saveImage");
+                dlg.Filter = "PNG (*.png)|*.png";
                 dlg.DefaultExt = ".png";
                 dlg.AddExtension = true;
                 dlg.FileName = "DSH_Pin_" + DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss") + ".png";

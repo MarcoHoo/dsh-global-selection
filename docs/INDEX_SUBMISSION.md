@@ -1,6 +1,6 @@
 # 提交到开放插件市场（dshopen.org）
 
-> **v1.1.0 状态（2026-12-19）**：本文件保留下方 2026-12-17 的 v1.0.0 初次收录记录。改名与 v1.1.0 的更新步骤见文末「v1.1.0 更新与开放插件市场同步（2026-12-19）」。
+> **v1.2.0** 延续固定 Git 提交的收录方式。使用已有的[更名与更新申请 #1205](https://github.com/polang233/dsh-plugin-index/issues/1205) 跟进名称、简介和版本，并在[原收录申请 #1153](https://github.com/polang233/dsh-plugin-index/issues/1153) 同步提交信息。[正式版本](https://github.com/MarcoHoo/dsh-global-selection/releases/tag/v1.2.0)与市场审核分别进行，收录状态以[索引源](https://github.com/polang233/dsh-plugin-index/blob/main/data/sources.json)为准。下文保留早期版本的提交记录。
 
 ## 先分清两种「标题」
 

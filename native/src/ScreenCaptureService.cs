@@ -5,7 +5,6 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
-using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
 using System.Windows.Media;
@@ -19,44 +18,32 @@ namespace DshGlobalSelection
         public BitmapSource Image;
         public Native.RECT Bounds;
         public uint CaptureMs;
+        public string Backend;
         public int Width { get { return Image != null ? Image.PixelWidth : 0; } }
         public int Height { get { return Image != null ? Image.PixelHeight : 0; } }
     }
 
     internal static class ScreenCaptureService
     {
-        /// <summary>Take one GDI snapshot of the whole virtual desktop (physical pixels).</summary>
-        public static ScreenCaptureSnapshot CaptureVirtualScreen()
+        /// <summary>Freeze one full virtual desktop in physical pixels. The capture
+        /// method is independent of cropping, rendering and PNG export.</summary>
+        public static ScreenCaptureSnapshot CaptureVirtualScreen(DesktopDuplication duplication = null)
         {
             Stopwatch sw = Stopwatch.StartNew();
             Native.RECT bounds = Native.GetVirtualScreenRect();
-            int w = bounds.Width, h = bounds.Height;
-            if (w <= 0 || h <= 0) { Log.Warn("screenshot: invalid virtual screen bounds"); return null; }
+            if (bounds.Width <= 0 || bounds.Height <= 0) { Log.Warn("screenshot: invalid virtual screen bounds"); return null; }
             try
             {
-                using (Bitmap bmp = new Bitmap(w, h, PixelFormat.Format32bppRgb))
+                BitmapSource src = duplication == null ? null : duplication.TryCapture(bounds);
+                string backend = src == null ? "gdi" : "dxgi";
+                if (src == null) src = CaptureGdi(bounds);
+                ScreenCaptureSnapshot snap = new ScreenCaptureSnapshot
                 {
-                    using (Graphics g = Graphics.FromImage(bmp))
-                    {
-                        g.CopyFromScreen(bounds.Left, bounds.Top, 0, 0, new System.Drawing.Size(w, h), CopyPixelOperation.SourceCopy);
-                    }
-                    BitmapData data = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
-                    try
-                    {
-                        int stride = data.Stride;
-                        byte[] pixels = new byte[stride * h];
-                        Marshal.Copy(data.Scan0, pixels, 0, pixels.Length);
-                        BitmapSource src = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgr32, null, pixels, stride);
-                        src.Freeze();
-                        ScreenCaptureSnapshot snap = new ScreenCaptureSnapshot();
-                        snap.Image = src;
-                        snap.Bounds = bounds;
-                        snap.CaptureMs = (uint)sw.ElapsedMilliseconds;
-                        Log.Info("screenshot: captured bounds=" + bounds.Left + "," + bounds.Top + " " + w + "x" + h + " ms=" + snap.CaptureMs);
-                        return snap;
-                    }
-                    finally { bmp.UnlockBits(data); }
-                }
+                    Image = src, Bounds = bounds, CaptureMs = (uint)sw.ElapsedMilliseconds, Backend = backend
+                };
+                Log.Info("screenshot: captured bounds=" + bounds.Left + "," + bounds.Top + " " + bounds.Width + "x"
+                    + bounds.Height + " ms=" + snap.CaptureMs + " backend=" + backend);
+                return snap;
             }
             catch (Exception ex)
             {
@@ -65,8 +52,29 @@ namespace DshGlobalSelection
             }
         }
 
+        private static BitmapSource CaptureGdi(Native.RECT bounds)
+        {
+            int w = bounds.Width, h = bounds.Height;
+            using (Bitmap bmp = new Bitmap(w, h, PixelFormat.Format32bppRgb))
+            {
+                using (Graphics g = Graphics.FromImage(bmp))
+                    g.CopyFromScreen(bounds.Left, bounds.Top, 0, 0, new System.Drawing.Size(w, h), CopyPixelOperation.SourceCopy);
+
+                BitmapData data = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
+                try
+                {
+                    // Copy straight into WPF, without a desktop-sized byte[] on the LOH.
+                    BitmapSource src = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgr32, null,
+                        data.Scan0, checked(data.Stride * h), data.Stride);
+                    src.Freeze();
+                    return src;
+                }
+                finally { bmp.UnlockBits(data); }
+            }
+        }
+
         /// <summary>Crop a snapshot in its own physical pixel coordinates.</summary>
-        public static BitmapSource Crop(BitmapSource source, Int32Rect rect)
+        public static BitmapSource Crop(BitmapSource source, Int32Rect rect, bool detach = false)
         {
             if (source == null) return null;
             int x = Math.Max(0, Math.Min(rect.X, source.PixelWidth));
@@ -77,7 +85,12 @@ namespace DshGlobalSelection
             if (x == 0 && y == 0 && w == source.PixelWidth && h == source.PixelHeight) return source;
             CroppedBitmap cropped = new CroppedBitmap(source, new Int32Rect(x, y, w, h));
             cropped.Freeze();
-            return cropped;
+            if (!detach) return cropped;
+            // A CroppedBitmap retains its entire source. Pins and their in-memory
+            // history can outlive dozens of screenshot sessions.
+            WriteableBitmap pixels = new WriteableBitmap(cropped);
+            pixels.Freeze();
+            return pixels;
         }
 
         public static byte[] EncodePng(BitmapSource image)

@@ -15,12 +15,15 @@ import path from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import z from '@deepseek-ai/schemastery'
+import { LEGACY_TARGETS, UI_LANGUAGES } from './languages.js'
 import {
   DEFAULTS,
   MAX_PROMPT_CHARS,
   MAX_TEXT_CHARS,
   TARGET_LANGUAGES,
   TIMEOUT_MS,
+  TOOLBAR_TIMEOUT_DEFAULT,
+  TOOLBAR_TIMEOUT_MAX,
   buildSystemPrompt,
   friendlyError,
   helperConfig,
@@ -35,7 +38,7 @@ const LOG_DIR = path.join(process.env.LOCALAPPDATA || path.join(homedir(), 'AppD
 const LOG_FILE = path.join(LOG_DIR, 'host.log')
 const MAX_LOG_BYTES = 256 * 1024
 const MAX_RESTART_ATTEMPTS = 6
-const HELPER_VERSION = '1.1.0'
+const HELPER_VERSION = '1.2.0'
 // Same default the native helper uses when pinSaveDir is empty; pre-filled so the UI
 // can hand an absolute Host path to desktopFiles.open for the Open-folder button.
 const DEFAULT_PIN_SAVE_DIR = path.join(LOG_DIR, 'pin-history')
@@ -43,10 +46,12 @@ const DEFAULT_PIN_SAVE_DIR = path.join(LOG_DIR, 'pin-history')
 export const name = PACKAGE_NAME
 
 export const Config = z.object({
+  uiLanguage: z.union(['auto', ...Object.keys(UI_LANGUAGES)]).default('auto').volatile(),
   enabled: z.boolean().default(true).volatile(),
   autoCapture: z.boolean().default(true).volatile(),
+  toolbarTimeoutSeconds: z.number().min(0).max(TOOLBAR_TIMEOUT_MAX).step(1).default(TOOLBAR_TIMEOUT_DEFAULT).volatile(),
   hotkey: z.string().default('Alt+Shift+T').volatile(),
-  targetLanguage: z.union(['auto', 'zh', 'en', 'ja', 'ko', 'fr', 'de', 'es', 'ru', 'pt']).default('auto').volatile(),
+  targetLanguage: z.union([...TARGET_LANGUAGES, ...Object.keys(LEGACY_TARGETS)]).default('auto').volatile(),
   appearance: z.union(['dark', 'light', 'system']).default('dark').volatile(),
   showSource: z.boolean().default(true).volatile(),
   skipDSH: z.boolean().default(true).volatile(),
@@ -263,8 +268,8 @@ function createBridge(ctx, rawConfig) {
     restartTimer.unref?.()
   }
 
-  const sendError = (id, message) => {
-    writeToHelper({ type: 'translation-error', id, message })
+  const sendError = (id, message, errorKey) => {
+    writeToHelper({ type: 'translation-error', id, message, errorKey })
   }
 
   const handleTranslate = async (message) => {
@@ -272,15 +277,15 @@ function createBridge(ctx, rawConfig) {
     if (id.length === 0) return
     const text = typeof message.text === 'string' ? message.text : ''
     if (text.trim().length === 0) {
-      sendError(id, '没有可翻译的文字。')
+      sendError(id, '没有可翻译的文字。', 'noText')
       return
     }
     if (text.length > MAX_TEXT_CHARS) {
-      sendError(id, `选区过长，最多支持 ${MAX_TEXT_CHARS} 个字符，请分段翻译。`)
+      sendError(id, `选区过长，最多支持 ${MAX_TEXT_CHARS} 个字符，请分段翻译。`, 'tooLong')
       return
     }
     if (settings.translatePrompt.length > MAX_PROMPT_CHARS) {
-      sendError(id, '自定义翻译提示词过长，请缩短后再试。')
+      sendError(id, '自定义翻译提示词过长，请缩短后再试。', 'promptLong')
       return
     }
 
@@ -307,10 +312,11 @@ function createBridge(ctx, rawConfig) {
       // The result card can override the target per translation (its language
       // dropdown is remembered by the helper for the rest of the session).
       // Invalid or absent overrides fall back to the configured default.
-      const requestedTarget = typeof message.targetLanguage === 'string' && TARGET_LANGUAGES.includes(message.targetLanguage)
+      const requestedTarget = typeof message.targetLanguage === 'string' &&
+        (TARGET_LANGUAGES.includes(message.targetLanguage) || Object.hasOwn(LEGACY_TARGETS, message.targetLanguage))
         ? message.targetLanguage
         : settings.targetLanguage
-      const target = resolveTarget(requestedTarget, text)
+      const target = resolveTarget(requestedTarget, settings.uiLanguage)
       writeToHelper({
         type: 'translation-status',
         id,
@@ -419,15 +425,13 @@ function createBridge(ctx, rawConfig) {
       log.info(`translate done ${id}: chars=${finalText.length} in ${Date.now() - startedAtMs}ms`)
     } catch (error) {
       if (timedOut) {
-        const message = friendlyError(new Error('translation timed out'))
         log.warn(`translate timeout ${id} after ${Date.now() - startedAtMs}ms`)
-        sendError(id, message)
+        sendError(id, friendlyError(new Error('translation timed out')), 'timeout')
       } else if (controller.signal.aborted) {
         log.info(`translate cancelled ${id}`)
       } else {
-        const message = friendlyError(error)
         log.warn(`translate failed ${id}: ${describeError(error)}`)
-        sendError(id, message)
+        friendlyError(error, (key, message) => sendError(id, message, key))
       }
     } finally {
       clearTimeout(timer)

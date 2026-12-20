@@ -53,7 +53,7 @@ namespace DshGlobalSelection
             try
             {
                 _notify.Icon = _icon;
-                _notify.Text = "划词翻译与截图";
+                Refresh();
                 _notify.MouseDoubleClick += OnMouseDoubleClick;
                 _notify.ContextMenuStrip = _nativeMenu;
                 _notify.Visible = true;
@@ -79,15 +79,16 @@ namespace DshGlobalSelection
                 try
                 {
                     menu.Items.Clear();
+                    menu.RightToLeft = UiText.Direction == System.Windows.FlowDirection.RightToLeft ? RightToLeft.Yes : RightToLeft.No;
                     HelperConfig cfg = _getConfig();
                     bool paused = _isPaused();
-                    string status = !cfg.Enabled ? "划词翻译与截图 · 已关闭" : (paused ? "划词翻译与截图 · 已暂停" : "划词翻译与截图 · 运行中");
+                    string status = !cfg.Enabled ? UiText.Status("heroOff") : (paused ? UiText.Status("paused") : UiText.Status("running"));
                     ToolStripMenuItem header = new ToolStripMenuItem(status);
                     header.Enabled = false;
                     menu.Items.Add(header);
                     menu.Items.Add(new ToolStripSeparator());
 
-                    ToolStripMenuItem shot = new ToolStripMenuItem(cfg.ScreenshotEnabled ? "截图" : "截图 · 已关闭");
+                    ToolStripMenuItem shot = new ToolStripMenuItem(cfg.ScreenshotEnabled ? UiText.T("groupScreenshot") : UiText.T("groupScreenshot") + " · " + UiText.T("heroOff"));
                     shot.Enabled = cfg.ScreenshotEnabled;
                     if (cfg.ScreenshotEnabled && !string.IsNullOrEmpty(cfg.ScreenshotHotkey)) shot.ShortcutKeyDisplayString = cfg.ScreenshotHotkey;
                     shot.Click += delegate
@@ -96,7 +97,7 @@ namespace DshGlobalSelection
                     };
                     menu.Items.Add(shot);
 
-                    ToolStripMenuItem pinClip = new ToolStripMenuItem(cfg.ScreenshotEnabled ? "从剪贴板贴图" : "从剪贴板贴图 · 已关闭");
+                    ToolStripMenuItem pinClip = new ToolStripMenuItem(cfg.ScreenshotEnabled ? UiText.T("pinClipboard") : UiText.T("pinClipboard") + " · " + UiText.T("heroOff"));
                     pinClip.Enabled = cfg.ScreenshotEnabled;
                     if (cfg.ScreenshotEnabled && !string.IsNullOrEmpty(cfg.PinHotkey)) pinClip.ShortcutKeyDisplayString = cfg.PinHotkey;
                     pinClip.Click += delegate
@@ -109,14 +110,14 @@ namespace DshGlobalSelection
                     if (pinCount > 0)
                     {
                         bool hidden = _pinsHidden != null && _pinsHidden();
-                        ToolStripMenuItem hidePins = new ToolStripMenuItem(hidden ? "显示全部贴图" : "隐藏全部贴图");
+                        ToolStripMenuItem hidePins = new ToolStripMenuItem(hidden ? UiText.T("showPins") : UiText.T("hidePins"));
                         hidePins.Click += delegate
                         {
                             try { if (_togglePinsHidden != null) _togglePinsHidden(); } catch (Exception ex) { Log.Exception("tray hide pins", ex); }
                         };
                         menu.Items.Add(hidePins);
 
-                        ToolStripMenuItem cancelThrough = new ToolStripMenuItem("取消全部贴图的鼠标穿透");
+                        ToolStripMenuItem cancelThrough = new ToolStripMenuItem(UiText.T("resetClicks"));
                         cancelThrough.Click += delegate
                         {
                             try { if (_cancelAllPinClickThrough != null) _cancelAllPinClickThrough(); } catch (Exception ex) { Log.Exception("tray cancel pin click-through", ex); }
@@ -124,19 +125,19 @@ namespace DshGlobalSelection
                         menu.Items.Add(cancelThrough);
                     }
 
-                    ToolStripMenuItem pause = new ToolStripMenuItem(paused ? "继续划词" : "暂停划词");
+                    ToolStripMenuItem pause = new ToolStripMenuItem(paused ? UiText.T("resumeSelection") : UiText.T("pauseSelection"));
                     pause.Click += delegate
                     {
                         try { _togglePause(); } catch (Exception ex) { Log.Exception("tray pause", ex); }
                     };
                     menu.Items.Add(pause);
 
-                    ToolStripMenuItem open = new ToolStripMenuItem("打开 DeepSeek Harness");
+                    ToolStripMenuItem open = new ToolStripMenuItem(UiText.T("open") + " DeepSeek Harness");
                     open.Click += delegate
                     {
                         try
                         {
-                            if (!_openDsh()) ShowBalloon("划词翻译与截图", "未找到 DeepSeek Harness 窗口，请先打开应用。");
+                            if (!_openDsh()) ShowBalloon(UiText.T("appTitle"), UiText.T("notFound"));
                         }
                         catch (Exception ex) { Log.Exception("tray open DSH", ex); }
                     };
@@ -193,10 +194,10 @@ namespace DshGlobalSelection
             {
                 HelperConfig cfg = _getConfig();
                 bool paused = _isPaused();
-                string text = "划词翻译与截图";
-                if (paused) text += " · 已暂停";
-                else if (cfg != null && !cfg.Enabled) text += " · 已关闭";
-                _notify.Text = text;
+                string text = UiText.T("appTitle");
+                if (paused) text += " · " + UiText.T("paused");
+                else if (cfg != null && !cfg.Enabled) text += " · " + UiText.T("heroOff");
+                _notify.Text = text.Length > 63 ? text.Substring(0, 62) + "…" : text;
             }
             catch (Exception ex) { Log.Exception("tray refresh", ex); }
         }
@@ -206,7 +207,7 @@ namespace DshGlobalSelection
             if (_disposed) return;
             if (e.Button == MouseButtons.Left)
             {
-                if (!_openDsh()) ShowBalloon("划词翻译与截图", "未找到 DeepSeek Harness 窗口，请先打开应用。");
+                if (!_openDsh()) ShowBalloon(UiText.T("appTitle"), UiText.T("notFound"));
             }
         }
 

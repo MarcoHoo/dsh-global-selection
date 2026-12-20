@@ -284,7 +284,7 @@ namespace DshGlobalSelection
                         // comes from translation-status/done; just remember the code for display
                         // fallbacks and stay quiet instead of logging "ignored message".
                         string tl = Json.Str(msg, "targetLanguage");
-                        if (!string.IsNullOrEmpty(tl) && tl.Trim().Length > 0) _cfg.TargetLanguage = tl.Trim();
+                        if (!string.IsNullOrEmpty(tl) && tl.Trim().Length > 0) _cfg.TargetLanguage = UiText.TargetCode(tl.Trim()) ?? "auto";
                         Log.Info("translation-target hint=" + (_cfg.TargetLanguage ?? "auto"));
                         break;
                     }
@@ -311,6 +311,7 @@ namespace DshGlobalSelection
             }
             HelperConfig before = _cfg.Clone();
             HelperConfig.ApplyFrom(_cfg, cfgObj);
+            UiText.SetLanguage(_cfg.UiLanguage);
             Log.Info("config applied: " + _cfg.Describe());
             if (_controller != null) _controller.ApplyConfig(before);
             if (_screenshot != null) _screenshot.ApplyConfig(before);
@@ -694,6 +695,7 @@ namespace DshGlobalSelection
             try
             {
                 Dictionary<string, object> d = _controller.DevState();
+                d["uiLanguage"] = UiText.Language;
                 if (_screenshot != null)
                 {
                     try { d["screenshot"] = _screenshot.DevState(); } catch (Exception ex) { Log.Exception("screenshot dev state", ex); }

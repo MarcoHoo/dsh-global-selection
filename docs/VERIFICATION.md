@@ -4,6 +4,70 @@ Date: 2026-12-16 (Asia/Shanghai). Runtime: DeepSeek Harness `0.3.0-rc.2`, deskto
 
 This page records what was actually exercised, what was only covered by offline tests, and what remains unverified. It intentionally avoids copying test logs that could contain desktop content.
 
+## Selection toolbar latency, 2026-12-20
+
+An isolated comparison used a WPF text box with a known selection and the same transparent, non-activating toolbar in both builds. The test directed UI Automation at the test control, skipped the global hook, and disabled clipboard fallback. It measured from capture dispatch through toolbar layout using the helper timer. The retry case forced the first read to miss and used the Chromium retry interval.
+
+| Trigger | Samples per build | Old median | New median |
+| --- | ---: | ---: | ---: |
+| Drag | 8 | 203 ms | 62 ms |
+| Double or triple click | 5 | 250 ms | 62 ms |
+| Hotkey | 5 | 109 ms | 47 ms |
+| Drag with one retry | 8 | 407 ms | 140 ms |
+
+Actual browser accessibility startup, clipboard fallback and display presentation add variable latency. The visibility timer starts after the toolbar opens.
+
+## Selection toolbar duration, 2026-12-20
+
+- A non-activating transparent toolbar using the compiled WPF helper hid after approximately 10 seconds with the default settings. The dispatcher tests cover a second selection, a disabled deadline, a live duration change, copy feedback and cancellation.
+- A simulated DSH form in Edge verified the numeric control in each interface language, saving on Enter and blur, cancellation with Escape, and recovery from invalid input. An isolated Host and helper applied 0, 3600, 1, 40 and 10 seconds without restarting.
+
+## Translation targets, 2026-12-20
+
+- Both pickers now offer the same 66 locales as the interface. Auto uses the effective interface language. Earlier entries below describe the previous direction rules.
+- The Node suites cover all locales, custom prompts, legacy codes, settings form bindings and synchronization of generated resources. The native tests exercise the card and its search menu, filtering by language or code, keyboard movement, old labels and the difference between an earlier result and a fresh automatic request.
+- Headless Edge exercised both selectors in a simulated DSH form at widths of 400 and 760 pixels. An isolated helper and the actual Host processed 265 synthetic requests with a stub model. The checks inspected target codes and model prompts without sending selected text to an external service. They do not measure model translation quality.
+
+## Interface languages, 2026-12-20
+
+- `npm run test:languages` checks the 66 dictionaries, generated settings strings, fallback rules, localized form rendering and separation of the UI and translation languages.
+- The native `-TestScreenshots` suite switches the same toolbar, translation card and synthetic screenshot editor across all 66 locales. It checks the card contents, legacy target labels and text direction.
+- A separate headless Edge test loaded the settings page with React 18 and a simulated DSH form at widths of 780 and 400 pixels. It exercised language search, keyboard and pointer selection, and all 66 locales. Neither width produced page-level horizontal overflow.
+- An isolated Windows helper ran with the real Host configuration schema and a simulated volatile-update event. It applied all 66 locales without a process restart while keeping Korean selected as the translation target.
+- The tests do not establish native-speaker translation quality, installed font coverage or persistence in a live DSH profile.
+
+## Screenshot performance, 2026-12-20
+
+The comparison used the pre-change sources at `3aa3876` and the optimized sources built with the same .NET Framework 4.8 compiler on Windows 10. Two 3840 × 2160 displays ran side by side at 150% and 60 Hz, giving a 7680 × 2160 desktop. WPF reported rendering tier 2. The benchmarks used a temporary local harness with DWM-cloaked, nonactivating WPF windows. The helper initialized the graphics device in advance. No captured desktop pixels were saved.
+
+| Startup interval | Before | After |
+| --- | ---: | ---: |
+| First request from capture start to WPF `ContentRendered` (one sample each) | 478 ms | 139 ms |
+| Subsequent requests to `ContentRendered` (median of nine) | 330 ms | 78 ms |
+| Desktop capture alone on those requests (median of nine) | 171 ms | 42 ms |
+
+A second exercise called the controller's hotkey handler directly to open and cancel 18 times per build, with global hooks and focus changes suppressed in the harness. The first request took 481 ms before and 148 ms after. Subsequent medians were 358 ms and 83 ms, including 184 ms and 46 ms for desktop capture. All 18 new captures used DXGI. At 2.8 s idle, working sets were 602 MiB before and 354 MiB after. No overlay or frame survived a full test collection in either build. Memory figures include WPF and graphics driver allocations and can vary.
+
+The staged helper also ran with `--dev` on the visible desktop. The first request reported 67 ms capture and 244 ms to `ContentRendered`. Selection, resizing, mosaic to blur conversion, erasing, cancellation, disabling and clean shutdown passed. This check used no global shortcuts, clipboard writes or saved screenshots.
+
+After deployment, the host relaunched the helper and registered `Alt+Q`, `Alt+W` and `Alt+Shift+T`. The first live screenshot from the registered hotkey used DXGI and reported 69 ms for capture and 252 ms for the first WPF render. The session included selection and repeated resizing, then cancellation. This single visible-window measurement is separate from the benchmarks above.
+
+Each drag used a seeded synthetic 7680 × 2160 image, a pointer source targeting 125 updates per second, a 750 ms warmup and a 2.8 s measurement window. Both builds had a WPF rendering subscription. The table gives the median of three runs per case. Updates count WPF render completions following new input. The interval column gives the median of the three 95th percentiles. Lower intervals mean fewer noticeable pauses. Filter cases resized the selection around a completed 600 × 300 mark.
+
+| Gesture | Before, updates/s | After, updates/s | Before, p95 | After, p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Draw the initial region | 25.8 | 60.0 | 108.0 ms | 17.1 ms |
+| Resize a region | 40.3 | 58.9 | 68.6 ms | 17.3 ms |
+| Resize across both screens | 9.0 | 60.0 | 133.0 ms | 17.4 ms |
+| Resize with blur | 20.6 | 60.0 | 90.1 ms | 17.4 ms |
+| Resize with mosaic | 34.8 | 60.0 | 77.5 ms | 17.3 ms |
+
+These timings measure the helper and WPF. They exclude physical keyboard latency and do not measure panel refresh or Snipaste performance. The results apply to this display arrangement. Mixed-DPI and rotated hardware were not available.
+
+- `powershell -NoProfile -ExecutionPolicy Bypass -File .\native\build.ps1 -TestScreenshots` runs the included synthetic regression suite. It covers mask seams at 100%, 150% and 200%, final pointer coordinates, unannotated pin lifetime, marks crossing the selection, text, erasing, undo/redo and filter cache updates.
+- A separate comparison of 34 synthetic exports matched all 30,822,144 pixels between builds, including rotated outlined text, multiple overlapping tools, clipped filters and varied filter radii.
+- The hardware probe exercised initialization, shutdown during warmup, rejection of partial or gapped output bounds, full-size GDI fallback during cooldown, and DXGI recovery after re-enabling. Desktop samples were compared in memory only.
+
 ## Automated checks
 
 | Check | Result |

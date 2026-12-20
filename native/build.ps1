@@ -5,7 +5,9 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File .\native\build.ps1
 #
 param(
-    [switch]$Clean
+    [switch]$Clean,
+    [string]$OutputDirectory,
+    [switch]$TestScreenshots
 )
 
 $ErrorActionPreference = "Stop"
@@ -13,7 +15,11 @@ $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $srcDir = Join-Path $root "src"
 $fx = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319"
 $csc = Join-Path $fx "csc.exe"
-$exe = Join-Path $root "GlobalSelection.exe"
+if (-not $OutputDirectory) {
+    $OutputDirectory = if ($TestScreenshots) { Join-Path $env:TEMP "dsh-global-selection-tests" } else { $root }
+}
+$outDir = [IO.Directory]::CreateDirectory($OutputDirectory).FullName
+$exe = if ($TestScreenshots) { Join-Path $outDir "ScreenshotTests.exe" } else { Join-Path $outDir "GlobalSelection.exe" }
 $manifest = Join-Path $root "app.manifest"
 $icon = Join-Path $root "assets\app.ico"
 $config = Join-Path $root "app.config"
@@ -43,7 +49,6 @@ if ($sources.Count -eq 0) { throw "no C# sources found in $srcDir" }
 
 $cscArgs = @(
     "/nologo",
-    "/target:winexe",
     "/platform:x64",
     "/optimize+",
     "/langversion:5",
@@ -55,7 +60,20 @@ $cscArgs = @(
     "/win32manifest:$manifest",
     ("/r:" + ($refs -join ";"))
 )
-if (Test-Path $icon) { $cscArgs += "/win32icon:$icon" }
+if ($TestScreenshots) {
+    $cscArgs += @("/target:exe", "/main:DshGlobalSelection.ScreenshotTests")
+    $sources += Join-Path $root "..\test\ScreenshotTests.cs"
+} else {
+    $cscArgs += "/target:winexe"
+    if (Test-Path $icon) { $cscArgs += "/win32icon:$icon" }
+}
+# Embed the UI dictionaries so the helper can still be run on its own.
+$languageDir = Join-Path $root "..\i18n"
+$catalog = Join-Path $root "target-languages.json"
+$cscArgs += "/resource:$catalog,target-languages.json"
+foreach ($dictionary in Get-ChildItem -LiteralPath $languageDir -Filter '*.json') {
+    $cscArgs += "/resource:$($dictionary.FullName),i18n.$($dictionary.Name)"
+}
 $cscArgs += $sources
 
 Write-Host "Compiling $($sources.Count) source files with $csc ..."
@@ -65,4 +83,8 @@ if ($LASTEXITCODE -ne 0) { throw "csc failed with exit code $LASTEXITCODE" }
 Copy-Item -LiteralPath $config -Destination ($exe + ".config") -Force
 $fi = Get-Item -LiteralPath $exe
 Write-Host ("Built {0} ({1:N0} bytes)" -f $fi.FullName, $fi.Length)
+if ($TestScreenshots) {
+    & $exe
+    if ($LASTEXITCODE -ne 0) { throw "Screenshot tests failed with exit code $LASTEXITCODE" }
+}
 Write-Host ("OK: {0}" -f $exe)

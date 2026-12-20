@@ -21,13 +21,63 @@ namespace DshGlobalSelection
         Dev
     }
 
+    // The normal lifetime and the copy confirmation share one UI-thread timer.
+    // A running stopwatch means an ordinary selection, including a never-expiring one.
+    internal sealed class ToolbarTimer
+    {
+        private readonly DispatcherTimer _timer = new DispatcherTimer();
+        private readonly Stopwatch _age = new Stopwatch();
+
+        public ToolbarTimer(Action hide)
+        {
+            _timer.Tick += delegate { Stop(); hide(); };
+        }
+
+        public void Show(int seconds)
+        {
+            _age.Restart();
+            UpdateTimeout(seconds);
+        }
+
+        public void UpdateTimeout(int seconds)
+        {
+            if (!_age.IsRunning) return;
+            _timer.Stop();
+            if (seconds == 0) return;
+            // Apply live changes from the original show time, not the config update.
+            _timer.Interval = TimeSpan.FromMilliseconds(Math.Max(1L, seconds * 1000L - _age.ElapsedMilliseconds));
+            _timer.Start();
+        }
+
+        public void ShowCopyFeedback(bool success)
+        {
+            Stop();
+            _timer.Interval = TimeSpan.FromMilliseconds(success ? 950 : 1500);
+            _timer.Start();
+        }
+
+        public void Stop()
+        {
+            _timer.Stop();
+            _age.Reset();
+        }
+    }
+
     internal sealed class SelectionController : IDisposable
     {
+        // Let the source app finish processing mouse-up before reading its selection.
+        // These delays are independent of the visible toolbar's lifetime.
+        private const int DragDelayMs = 30;
+        private const int ClickDelayMs = 50;
+        private const int HotkeyDelayMs = 15;
+        private const int ChromiumRetryDelayMs = 60;
+        private const int RetryDelayMs = 45;
+
         private readonly HostBridge _host;
         private readonly HelperConfig _cfg;
         private readonly Dispatcher _dispatcher;
         private readonly int _myPid;
-        private readonly DispatcherTimer _toolbarTimer;
+        private readonly ToolbarTimer _toolbarTimer;
 
         private Palette _palette;
         private bool _paused;
@@ -92,12 +142,7 @@ namespace DshGlobalSelection
             _toolbar.View.CopyClicked += delegate { OnCopyClicked(); };
             _toolbar.View.HistoryClicked += delegate { OnHistoryClicked(); };
 
-            _toolbarTimer = new DispatcherTimer();
-            _toolbarTimer.Tick += delegate
-            {
-                _toolbarTimer.Stop();
-                HideToolbar();
-            };
+            _toolbarTimer = new ToolbarTimer(HideToolbar);
 
             _hotkey = new HotkeyManager();
             _hotkey.Pressed += delegate { OnHotkey(); };
@@ -131,12 +176,22 @@ namespace DshGlobalSelection
             {
                 Palette p = Theme.Resolve(_cfg.Appearance);
                 bool paletteChanged = !ReferenceEquals(p, _palette);
-                if (paletteChanged)
+                bool languageChanged = previous == null || previous.UiLanguage != _cfg.UiLanguage;
+                if (languageChanged)
+                {
+                    _toolbar.View.RefreshLanguage();
+                    if (_card != null) _card.View.RefreshLanguage();
+                }
+                if (paletteChanged || languageChanged)
                 {
                     _palette = p;
                     _toolbar.ApplyPalette(p);
                 }
+                if (previous != null && previous.TargetLanguage != _cfg.TargetLanguage)
+                    CardWindow.ResetSessionTarget();
                 if (_card != null) _card.ApplyConfig(_cfg);
+                if (previous == null || previous.ToolbarTimeoutSeconds != _cfg.ToolbarTimeoutSeconds)
+                    _toolbarTimer.UpdateTimeout(_cfg.ToolbarTimeoutSeconds);
 
                 if (!_hotkeyInitialized || previous == null || !string.Equals(previous.Hotkey ?? "", _cfg.Hotkey ?? "", StringComparison.Ordinal))
                 {
@@ -334,7 +389,12 @@ namespace DshGlobalSelection
             try
             {
                 if (_toolbar.IsShown && PointInVisibleWindow(_toolbar.Hwnd, x, y)) return true;
-                if (_card != null && _card.IsOpen && PointInVisibleWindow(_card.Hwnd, x, y)) return true;
+                if (_card != null && _card.IsOpen)
+                {
+                    if (PointInVisibleWindow(_card.Hwnd, x, y)) return true;
+                    IntPtr menu = _card.View.LanguageMenuHandle;
+                    if (menu != IntPtr.Zero && PointInVisibleWindow(menu, x, y)) return true;
+                }
                 // Real-input finding: WindowFromPoint does not reliably return our layered WPF
                 // tray-menu window, so clicks on the menu were treated as "outside", which closed
                 // it on mouse-down before a row could handle its click. Include its window rect.
@@ -523,7 +583,8 @@ namespace DshGlobalSelection
         {
             try
             {
-                int firstDelay = trigger == CaptureTrigger.Hotkey ? 80 : (trigger == CaptureTrigger.Click ? 230 : 175);
+                int firstDelay = trigger == CaptureTrigger.Hotkey ? HotkeyDelayMs
+                    : trigger == CaptureTrigger.Click ? ClickDelayMs : DragDelayMs;
                 await Task.Delay(firstDelay);
                 if (gen != _captureGen || _disposed) return;
                 if (!EffectiveEnabled) return;
@@ -558,7 +619,7 @@ namespace DshGlobalSelection
                 // tree was still waking up). The clipboard fallback is allowed on the retry.
                 if (text.Length == 0 && trigger != CaptureTrigger.Hotkey && gen == _captureGen && !_disposed)
                 {
-                    await Task.Delay(chromium ? 190 : 140);
+                    await Task.Delay(chromium ? ChromiumRetryDelayMs : RetryDelayMs);
                     if (gen != _captureGen || _disposed || !EffectiveEnabled) return;
                     if (Native.GetForegroundWindow() != targetHwnd) return;
                     uia = await RunUiaAsync(targetHwnd, targetPid, targetProc, anchor, downPoint, geometry, 800);
@@ -773,6 +834,7 @@ namespace DshGlobalSelection
             _selectionTrigger = trigger;
             _toolbarTimer.Stop();
             _toolbar.ShowAt(anchor);
+            _toolbarTimer.Show(_cfg.ToolbarTimeoutSeconds);
             uint totalMs = unchecked((uint)Environment.TickCount - _captureStartedAt);
             Log.Info("toolbar shown chars=" + text.Length + " trigger=" + trigger + " proc=" + sourceProc
                 + " anchor=" + anchor.X + "," + anchor.Y + " totalMs=" + totalMs);
@@ -839,9 +901,7 @@ namespace DshGlobalSelection
             {
                 bool ok = ClipboardService.SetText(_selectionText);
                 _toolbar.View.SetFeedback(ok ? ToolbarFeedback.Copied : ToolbarFeedback.CopyFailed);
-                _toolbarTimer.Stop();
-                _toolbarTimer.Interval = TimeSpan.FromMilliseconds(ok ? 950 : 1500);
-                _toolbarTimer.Start();
+                _toolbarTimer.ShowCopyFeedback(ok);
                 Log.Info("copy-selection ok=" + ok + " chars=" + _selectionText.Length);
             }
             catch (Exception ex) { Log.Exception("copy click", ex); }
@@ -873,12 +933,9 @@ namespace DshGlobalSelection
                 Log.Info("dev simulate skipped: helper disabled or paused");
                 return;
             }
-            _selectionText = text ?? "";
-            _anchor = new Native.POINT(x, y);
-            _selectionTrigger = CaptureTrigger.Dev;
-            if (_selectionText.Length == 0) return;
-            _toolbar.ShowAt(_anchor);
-            Log.Info("dev simulate selection chars=" + _selectionText.Length + " anchor=" + x + "," + y);
+            if (string.IsNullOrEmpty(text)) { _selectionText = ""; return; }
+            _captureStartedAt = unchecked((uint)Environment.TickCount);
+            ShowSelection(text, new Native.POINT(x, y), CaptureTrigger.Dev, "dev");
         }
 
         /// <summary>
@@ -976,6 +1033,7 @@ namespace DshGlobalSelection
             try { if (TrayMenuOpenProvider != null) d["trayMenuOpen"] = TrayMenuOpenProvider(); } catch { }
             d["enabled"] = _cfg.Enabled;
             d["autoCapture"] = _cfg.AutoCapture;
+            d["toolbarTimeoutSeconds"] = _cfg.ToolbarTimeoutSeconds;
             d["appearance"] = _palette != null ? _palette.Name : "";
             d["hotkey"] = _cfg.Hotkey;
             d["hotkeyRegistered"] = IsHotkeyRegistered;

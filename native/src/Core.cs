@@ -189,10 +189,12 @@ namespace DshGlobalSelection
     {
         public bool Enabled = true;
         public bool AutoCapture = true;
+        public int ToolbarTimeoutSeconds = 10;
         public string Hotkey = "Alt+Shift+T";
         public string Appearance = "dark";
         public bool ShowSource = true;
         public bool SkipDSH = true;
+        public string UiLanguage = "auto";
         public string TargetLanguage = "auto";
         public bool ScreenshotEnabled = true;
         public string ScreenshotHotkey = "Alt+Q";
@@ -210,10 +212,12 @@ namespace DshGlobalSelection
             HelperConfig c = new HelperConfig();
             c.Enabled = Enabled;
             c.AutoCapture = AutoCapture;
+            c.ToolbarTimeoutSeconds = ToolbarTimeoutSeconds;
             c.Hotkey = Hotkey;
             c.Appearance = Appearance;
             c.ShowSource = ShowSource;
             c.SkipDSH = SkipDSH;
+            c.UiLanguage = UiLanguage;
             c.TargetLanguage = TargetLanguage;
             c.ScreenshotEnabled = ScreenshotEnabled;
             c.ScreenshotHotkey = ScreenshotHotkey;
@@ -235,13 +239,18 @@ namespace DshGlobalSelection
             bool? b;
             b = Json.Bool(cfg, "enabled"); if (b.HasValue) target.Enabled = b.Value;
             b = Json.Bool(cfg, "autoCapture"); if (b.HasValue) target.AutoCapture = b.Value;
+            object seconds;
+            if (cfg.TryGetValue("toolbarTimeoutSeconds", out seconds) && seconds is int &&
+                (int)seconds >= 0 && (int)seconds <= 3600) target.ToolbarTimeoutSeconds = (int)seconds;
             b = Json.Bool(cfg, "showSource"); if (b.HasValue) target.ShowSource = b.Value;
             b = Json.Bool(cfg, "skipDSH"); if (b.HasValue) target.SkipDSH = b.Value;
             b = Json.Bool(cfg, "screenshotEnabled"); if (b.HasValue) target.ScreenshotEnabled = b.Value;
             b = Json.Bool(cfg, "screenshotAutoCopy"); if (b.HasValue) target.ScreenshotAutoCopy = b.Value;
             int? iw = Json.Int(cfg, "screenshotStrokeWidth"); if (iw.HasValue && iw.Value >= 1 && iw.Value <= 24) target.ScreenshotStrokeWidth = iw.Value;
             iw = Json.Int(cfg, "screenshotTextFontSize"); if (iw.HasValue && iw.Value >= 6 && iw.Value <= 300) target.ScreenshotTextFontSize = iw.Value;
-            string s = Json.Str(cfg, "hotkey");
+            string s = Json.Str(cfg, "uiLanguage");
+            if (s != null) target.UiLanguage = s;
+            s = Json.Str(cfg, "hotkey");
             if (s != null) target.Hotkey = s.Trim();
             s = Json.Str(cfg, "screenshotHotkey");
             if (s != null) target.ScreenshotHotkey = s.Trim();
@@ -265,14 +274,14 @@ namespace DshGlobalSelection
                 if (s == "dark" || s == "light" || s == "system") target.Appearance = s;
             }
             s = Json.Str(cfg, "targetLanguage");
-            if (s != null && s.Trim().Length > 0) target.TargetLanguage = s.Trim();
+            if (s != null && s.Trim().Length > 0) target.TargetLanguage = UiText.TargetCode(s.Trim()) ?? "auto";
             else if (cfg.ContainsKey("targetLanguage") && cfg["targetLanguage"] == null) target.TargetLanguage = "auto";
         }
 
         public string Describe()
         {
-            return "enabled=" + Enabled + " autoCapture=" + AutoCapture + " hotkey='" + Hotkey + "' appearance=" + Appearance
-                + " showSource=" + ShowSource + " skipDSH=" + SkipDSH + " targetLanguage=" + TargetLanguage
+            return "enabled=" + Enabled + " autoCapture=" + AutoCapture + " toolbarTimeoutSeconds=" + ToolbarTimeoutSeconds + " hotkey='" + Hotkey + "' appearance=" + Appearance
+                + " uiLanguage=" + UiLanguage + " showSource=" + ShowSource + " skipDSH=" + SkipDSH + " targetLanguage=" + TargetLanguage
                 + " screenshotEnabled=" + ScreenshotEnabled + " screenshotHotkey='" + ScreenshotHotkey + "' screenshotAutoCopy=" + ScreenshotAutoCopy + " screenshotStrokeWidth=" + ScreenshotStrokeWidth + " screenshotTextFontSize=" + ScreenshotTextFontSize + " screenshotTextFontFamily='" + ScreenshotTextFontFamily + "'"
                 + " pinSaveDir='" + PinSaveDir + "'"
                 + " pinHotkey='" + PinHotkey + "' pinClickThroughHotkey='" + PinClickThroughHotkey + "'"

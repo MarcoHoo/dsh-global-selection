@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -27,9 +28,35 @@ namespace DshGlobalSelection
 
     internal sealed class ScreenshotAnnotation
     {
-        public ScreenshotTool Kind;
-        public double X1, Y1, X2, Y2;
-        public List<Point> Points = new List<Point>();
+        // Only geometry, width and the redaction variant change in place on a
+        // committed mark. Avoid rebuilding a large filter on an identical mouse-up.
+        private ScreenshotTool _kind;
+        private double _x1, _y1, _x2, _y2, _widthPx = 4;
+        private List<Point> _points = new List<Point>();
+        public ScreenshotTool Kind
+        {
+            get { return _kind; }
+            set { if (_kind != value) InvalidateDrawing(); _kind = value; }
+        }
+        public double X1 { get { return _x1; } set { SetValue(ref _x1, value); } }
+        public double Y1 { get { return _y1; } set { SetValue(ref _y1, value); } }
+        public double X2 { get { return _x2; } set { SetValue(ref _x2, value); } }
+        public double Y2 { get { return _y2; } set { SetValue(ref _y2, value); } }
+        public double WidthPx { get { return _widthPx; } set { SetValue(ref _widthPx, value); } }
+        // Add points only to uncached freehand previews. Edits replace the list.
+        public List<Point> Points
+        {
+            get { return _points; }
+            set { InvalidateDrawing(); _points = value; }
+        }
+
+        private void SetValue(ref double field, double value)
+        {
+            if (field == value) return;
+            field = value;
+            InvalidateDrawing();
+        }
+
         public string Text = "";
         public double X, Y;
         public double FontSizePx = 24;
@@ -41,11 +68,33 @@ namespace DshGlobalSelection
         public double AngleDeg;
         public double CenterX;
         public double CenterY;
-        /// <summary>Renderer-only: 1.0 normally, 0.54 for the dimmed outside-selection pass.</summary>
-        public double RenderDimFactor = 1.0;
         public Color Color = Color.FromRgb(0xFF, 0x3B, 0x30);
-        public double WidthPx = 4;
         public bool Filled;
+
+        // One immutable drawing per committed mark, shared between the editor and
+        // export. It contains only this mark (including its filtered pixels), never
+        // the selection mask. Text edits replace the mark, transforms invalidate it.
+        private DrawingGroup _drawing;
+        private BitmapSource _source;
+
+        public void InvalidateDrawing()
+        {
+            _drawing = null;
+            _source = null;
+        }
+
+        public Drawing GetDrawing(BitmapSource snapshot)
+        {
+            if (_drawing == null || !ReferenceEquals(snapshot, _source))
+            {
+                DrawingGroup group = new DrawingGroup();
+                using (DrawingContext dc = group.Open()) ScreenshotAnnotationRenderer.DrawOne(dc, this, snapshot);
+                group.Freeze();
+                _source = snapshot;
+                _drawing = group;
+            }
+            return _drawing;
+        }
     }
 
     internal static class ScreenshotAnnotationRenderer
@@ -61,7 +110,8 @@ namespace DshGlobalSelection
             {
                 dc.DrawImage(crop, new Rect(0, 0, sel.Width, sel.Height));
                 dc.PushTransform(new TranslateTransform(-sel.X, -sel.Y));
-                for (int i = 0; i < items.Count; i++) DrawOne(dc, items[i], 1.0, snapshot);
+                for (int i = 0; i < items.Count; i++)
+                    if (items[i] != null) dc.DrawDrawing(items[i].GetDrawing(snapshot));
                 dc.Pop();
             }
             RenderTargetBitmap rtb = new RenderTargetBitmap(sel.Width, sel.Height, 96, 96, PixelFormats.Pbgra32);
@@ -70,29 +120,9 @@ namespace DshGlobalSelection
             return rtb;
         }
 
-        public static void DrawOne(DrawingContext dc, ScreenshotAnnotation a, double dimFactor = 1.0, BitmapSource snapshot = null)
+        public static void DrawOne(DrawingContext dc, ScreenshotAnnotation a, BitmapSource snapshot)
         {
             if (a == null) return;
-            if (dimFactor < 0) dimFactor = 0;
-            if (dimFactor > 1) dimFactor = 1;
-            if (dimFactor < 0.9999)
-            {
-                // Outside the selection we darken the colour itself (opaque), NOT the opacity.
-                // This matches Snipaste and the black dim layer over the frozen screen: rgb * factor.
-                ScreenshotAnnotation dark = new ScreenshotAnnotation();
-                dark.Kind = a.Kind; dark.X1 = a.X1; dark.Y1 = a.Y1; dark.X2 = a.X2; dark.Y2 = a.Y2;
-                dark.Points = a.Points; dark.Text = a.Text; dark.X = a.X; dark.Y = a.Y;
-                dark.FontSizePx = a.FontSizePx; dark.TextWidthPx = a.TextWidthPx;
-                dark.FontFamily = a.FontFamily; dark.Bold = a.Bold; dark.Italic = a.Italic; dark.TextStroke = a.TextStroke;
-                dark.AngleDeg = a.AngleDeg; dark.CenterX = a.CenterX; dark.CenterY = a.CenterY;
-                dark.RenderDimFactor = dimFactor;
-                dark.WidthPx = a.WidthPx; dark.Filled = a.Filled;
-                dark.Color = Color.FromArgb(a.Color.A,
-                    (byte)Math.Max(0, Math.Min(255, (int)Math.Round(a.Color.R * dimFactor))),
-                    (byte)Math.Max(0, Math.Min(255, (int)Math.Round(a.Color.G * dimFactor))),
-                    (byte)Math.Max(0, Math.Min(255, (int)Math.Round(a.Color.B * dimFactor))));
-                a = dark;
-            }
             switch (a.Kind)
             {
                 case ScreenshotTool.Rectangle:
@@ -108,20 +138,19 @@ namespace DshGlobalSelection
                     DrawStroke(dc, a);
                     break;
                 case ScreenshotTool.Mosaic:
-                    DrawMosaic(dc, a, snapshot, dimFactor);
+                    DrawMosaic(dc, a, snapshot);
                     break;
                 case ScreenshotTool.Blur:
-                    DrawBlur(dc, a, snapshot, dimFactor);
+                    DrawBlur(dc, a, snapshot);
                     break;
                 case ScreenshotTool.Eraser:
-                    DrawEraser(dc, a, snapshot, dimFactor);
+                    DrawEraser(dc, a, snapshot);
                     break;
                 case ScreenshotTool.Text:
                     DrawText(dc, a);
                     break;
             }
         }
-
 
         private static int ClampInt(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
@@ -153,23 +182,28 @@ namespace DshGlobalSelection
             return bytes;
         }
 
-        private static void ApplyDimOverlay(DrawingContext dc, Rect area, double dimFactor)
+        // Filtering only touches byte arrays. Keep WPF objects on the UI thread and
+        // avoid thread-pool overhead for small boxes.
+        private static void FilterRows(int rows, int pixels, Action<int> filter)
         {
-            if (dimFactor >= 0.9999) return;
-            dc.PushOpacity(Math.Max(0.0, 1.0 - dimFactor));
-            dc.DrawRectangle(Brushes.Black, null, area);
-            dc.Pop();
+            if (pixels < 32768 || Environment.ProcessorCount < 2)
+            {
+                for (int row = 0; row < rows; row++) filter(row);
+                return;
+            }
+            Parallel.For(0, rows, new ParallelOptions { MaxDegreeOfParallelism = 8 }, filter);
         }
 
-        private static void DrawMosaic(DrawingContext dc, ScreenshotAnnotation a, BitmapSource snapshot, double dimFactor)
+        private static void DrawMosaic(DrawingContext dc, ScreenshotAnnotation a, BitmapSource snapshot)
         {
             int x, y, w, h;
             if (!GetRedactionRect(a, snapshot, out x, out y, out w, out h)) return;
             int cell = Math.Max(2, Math.Min(64, (int)Math.Round(a.WidthPx)));
             byte[] src = CopyBgrBytes(snapshot, x, y, w, h);
-            byte[] dst = new byte[src.Length];
-            for (int by = 0; by < h; by += cell)
+            // Blocks do not overlap. Reuse the local copy, leaving the snapshot untouched.
+            FilterRows((h + cell - 1) / cell, w * h, delegate(int blockRow)
             {
+                int by = blockRow * cell;
                 for (int bx = 0; bx < w; bx += cell)
                 {
                     int ex = Math.Min(w, bx + cell), ey = Math.Min(h, by + cell);
@@ -188,18 +222,17 @@ namespace DshGlobalSelection
                         for (int xx = bx; xx < ex; xx++)
                         {
                             int i = (yy * w + xx) * 4;
-                            dst[i] = bb; dst[i + 1] = gg; dst[i + 2] = rr; dst[i + 3] = 255;
+                            src[i] = bb; src[i + 1] = gg; src[i + 2] = rr; src[i + 3] = 255;
                         }
                     }
                 }
-            }
-            BitmapSource img = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, dst, w * 4);
+            });
+            BitmapSource img = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, src, w * 4);
             img.Freeze();
             dc.DrawImage(img, new Rect(x, y, w, h));
-            ApplyDimOverlay(dc, new Rect(x, y, w, h), dimFactor);
         }
 
-        private static void DrawBlur(DrawingContext dc, ScreenshotAnnotation a, BitmapSource snapshot, double dimFactor)
+        private static void DrawBlur(DrawingContext dc, ScreenshotAnnotation a, BitmapSource snapshot)
         {
             int x, y, w, h;
             if (!GetRedactionRect(a, snapshot, out x, out y, out w, out h)) return;
@@ -215,7 +248,7 @@ namespace DshGlobalSelection
             for (int i = 0; i < kernel.Length; i++) kernel[i] /= total;
             int xoff = x - ex0, yoff = y - ey0;
             byte[] hb = new byte[w * eh], hg = new byte[w * eh], hr = new byte[w * eh];
-            for (int yy = 0; yy < eh; yy++)
+            FilterRows(eh, w * eh, delegate(int yy)
             {
                 int row = yy * ew * 4;
                 for (int xx = 0; xx < w; xx++)
@@ -233,9 +266,9 @@ namespace DshGlobalSelection
                     hg[hi] = (byte)ClampInt((int)Math.Round(gg), 0, 255);
                     hr[hi] = (byte)ClampInt((int)Math.Round(rr), 0, 255);
                 }
-            }
+            });
             byte[] dst = new byte[w * h * 4];
-            for (int yy = 0; yy < h; yy++)
+            FilterRows(h, w * h, delegate(int yy)
             {
                 int cy = yoff + yy;
                 for (int xx = 0; xx < w; xx++)
@@ -253,14 +286,13 @@ namespace DshGlobalSelection
                     dst[di + 2] = (byte)ClampInt((int)Math.Round(rr), 0, 255);
                     dst[di + 3] = 255;
                 }
-            }
+            });
             BitmapSource img = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, dst, w * 4);
             img.Freeze();
             dc.DrawImage(img, new Rect(x, y, w, h));
-            ApplyDimOverlay(dc, new Rect(x, y, w, h), dimFactor);
         }
 
-        private static void DrawEraser(DrawingContext dc, ScreenshotAnnotation a, BitmapSource snapshot, double dimFactor)
+        private static void DrawEraser(DrawingContext dc, ScreenshotAnnotation a, BitmapSource snapshot)
         {
             if (snapshot == null || a.Points == null || a.Points.Count < 2) return;
             Geometry line = BuildSmoothedGeometry(a.Points);
@@ -269,7 +301,6 @@ namespace DshGlobalSelection
             if (wide == null) return;
             dc.PushClip(wide);
             dc.DrawImage(snapshot, new Rect(0, 0, snapshot.PixelWidth, snapshot.PixelHeight));
-            ApplyDimOverlay(dc, new Rect(0, 0, snapshot.PixelWidth, snapshot.PixelHeight), dimFactor);
             dc.Pop();
         }
 
@@ -397,11 +428,7 @@ namespace DshGlobalSelection
                     Geometry geo = ft.BuildGeometry(new Point(a.X, a.Y));
                     if (geo != null)
                     {
-                        double f = Math.Max(0.0, Math.Min(1.0, a.RenderDimFactor));
-                        byte outlineByte = (byte)Math.Max(0, Math.Min(255, (int)Math.Round(255.0 * f)));
-                        SolidColorBrush outlineBrush = new SolidColorBrush(Color.FromArgb(255, outlineByte, outlineByte, outlineByte));
-                        outlineBrush.Freeze();
-                        Pen outline = new Pen(outlineBrush, Math.Max(0.5, a.FontSizePx * 0.03));
+                        Pen outline = new Pen(Brushes.White, Math.Max(0.5, a.FontSizePx * 0.03));
                         outline.LineJoin = PenLineJoin.Round;
                         outline.Freeze();
                         geo.Freeze();
@@ -426,10 +453,6 @@ namespace DshGlobalSelection
         public ScreenshotAnnotation Preview;
         public int PixelWidth = 1;
         public int PixelHeight = 1;
-        public bool HasSelection;
-        public Int32Rect SelectionPx;
-        /// <summary>Outside the selection, multiply the annotation colour's RGB by this factor (opaque darkening, not opacity).</summary>
-        public double OutsideDimFactor = 0.54;
 
         public ScreenshotAnnotationLayer()
         {
@@ -438,37 +461,19 @@ namespace DshGlobalSelection
 
         protected override void OnRender(DrawingContext dc)
         {
-            if (ActualWidth <= 1 || ActualHeight <= 1 || PixelWidth < 1 || PixelHeight < 1) return;
+            if ((Annotations.Count == 0 && Preview == null) ||
+                ActualWidth <= 1 || ActualHeight <= 1 || PixelWidth < 1 || PixelHeight < 1) return;
             dc.PushTransform(new ScaleTransform(ActualWidth / PixelWidth, ActualHeight / PixelHeight));
-            if (HasSelection && SelectionPx.Width > 0 && SelectionPx.Height > 0)
+            for (int i = 0; i < Annotations.Count; i++)
+                dc.DrawDrawing(Annotations[i].GetDrawing(Snapshot));
+            if (Preview != null)
             {
-                // Inside the selection: full brightness annotations on top of the bright cut-out.
-                dc.PushClip(new RectangleGeometry(new Rect(SelectionPx.X, SelectionPx.Y, SelectionPx.Width, SelectionPx.Height)));
-                DrawAll(dc, 1.0);
-                dc.Pop();
-                // Outside the selection: annotations use the same dim factor as the surrounding frozen screen.
-                GeometryGroup outside = new GeometryGroup();
-                outside.FillRule = FillRule.EvenOdd;
-                outside.Children.Add(new RectangleGeometry(new Rect(0, 0, PixelWidth, PixelHeight)));
-                outside.Children.Add(new RectangleGeometry(new Rect(SelectionPx.X, SelectionPx.Y, SelectionPx.Width, SelectionPx.Height)));
-                dc.PushClip(outside);
-                DrawAll(dc, OutsideDimFactor);
-                dc.Pop();
-            }
-            else
-            {
-                DrawAll(dc, 1.0);
+                if (Preview.Kind == ScreenshotTool.Blur || Preview.Kind == ScreenshotTool.Mosaic)
+                    dc.DrawDrawing(Preview.GetDrawing(Snapshot));
+                else
+                    ScreenshotAnnotationRenderer.DrawOne(dc, Preview, Snapshot);
             }
             dc.Pop();
-        }
-
-        private void DrawAll(DrawingContext dc, double dimFactor)
-        {
-            if (Annotations != null)
-            {
-                for (int i = 0; i < Annotations.Count; i++) ScreenshotAnnotationRenderer.DrawOne(dc, Annotations[i], dimFactor, Snapshot);
-            }
-            if (Preview != null) ScreenshotAnnotationRenderer.DrawOne(dc, Preview, dimFactor, Snapshot);
         }
     }
 }

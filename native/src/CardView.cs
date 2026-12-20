@@ -154,30 +154,24 @@ namespace DshGlobalSelection
         public event EventHandler SourceResizeCompleted;
         /// <summary>Raised when double-clicking the grip (or ResetSourceHeight) restores the automatic source height.</summary>
         public event EventHandler SourceHeightReset;
-        /// <summary>Raised with the language code ("auto", "zh", "en", …) after the user picks one.</summary>
+        /// <summary>Raised with the language code ("auto", "zh-CN", "en-US", …) after the user picks one.</summary>
         public event Action<string> TargetLanguageChanged;
         /// <summary>Raised when a row in the history sidebar is clicked.</summary>
         public event Action<HistoryEntry> HistoryEntrySelected;
         /// <summary>Raised after the trash button removes one history entry (with its id).</summary>
         public event Action<string> HistoryEntryDeleted;
 
-        // The dropdown and Host share these codes. Labels stay in Chinese to match
-        // the plugin UI/settings; the resolved target shown in the button comes
-        // from the Host's targetLabel (e.g. 自动 · 中文).
-        private static readonly string[] TargetLanguageCodes = { "auto", "zh", "en", "ja", "ko", "fr", "de", "es", "ru", "pt" };
-        private static readonly string[] TargetLanguageLabels = { "自动判断", "中文", "英文", "日文", "韩文", "法文", "德文", "西班牙文", "俄文", "葡萄牙文" };
-
         public static bool IsTargetLanguage(string code)
         {
-            return !string.IsNullOrEmpty(code) && Array.IndexOf(TargetLanguageCodes, code) >= 0;
+            return UiText.TargetCode(code) != null;
         }
 
         public static string TargetLanguageLabel(string code)
         {
-            int i = Array.IndexOf(TargetLanguageCodes, code ?? "");
-            return i >= 0 ? TargetLanguageLabels[i] : "";
+            return UiText.Target(code, null);
         }
 
+        public string ResolvedTarget { get { return UiText.ResolvedCode(_target, _targetLabel); } }
         public string TargetLanguageChoice { get { return _targetChoice; } }
         public string LanguageButtonText { get { return _langLabel != null ? _langLabel.Text : ""; } }
 
@@ -231,7 +225,9 @@ namespace DshGlobalSelection
             Grid.SetColumn(_badge, 0);
             header.Children.Add(_badge);
 
-            _title = Ui.Text("翻译", 15.5, FontWeights.SemiBold, palette.TextPrimary);
+            _title = Ui.Text(UiText.T("translate"), 15.5, FontWeights.SemiBold, palette.TextPrimary);
+            _title.MaxWidth = 108;
+            _title.TextTrimming = TextTrimming.CharacterEllipsis;
             _title.Margin = new Thickness(10, 0, 10, 0);
             _title.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(_title, 1);
@@ -240,8 +236,10 @@ namespace DshGlobalSelection
             // Target-language dropdown. Looks like the old target chip but opens a
             // neutral list of languages; selecting one re-translates the current
             // card immediately and becomes the session default for later cards.
-            _langLabel = Ui.Text("自动", 11.5, FontWeights.Medium, palette.ChipText);
-            _langLabel.LineHeight = 15;
+            _langLabel = Ui.Text(UiText.T("targetAuto"), 11.5, FontWeights.Medium, palette.ChipText);
+            _langLabel.MaxWidth = 145;
+            _langLabel.TextTrimming = TextTrimming.CharacterEllipsis;
+            _langLabel.LineHeight = 17;
             _langLabel.VerticalAlignment = VerticalAlignment.Center;
             _langChevron = new Path();
             _langChevron.Data = Geometry.Parse("M 1,2.5 L 4.5,6 L 8,2.5");
@@ -288,8 +286,8 @@ namespace DshGlobalSelection
             _langButton.Click += delegate { ToggleLanguageMenu(); };
             _langButton.MouseEnter += delegate { try { _langButton.Opacity = 0.9; } catch { } };
             _langButton.MouseLeave += delegate { try { _langButton.Opacity = 1.0; } catch { } };
-            AutomationProperties.SetName(_langButton, "翻译目标语言");
-            ToolTipService.SetToolTip(_langButton, "选择翻译目标语言（当前：自动，中文→英文、其他→中文）");
+            AutomationProperties.SetName(_langButton, UiText.T("targetLabel"));
+            ToolTipService.SetToolTip(_langButton, UiText.T("targetHint"));
             Grid.SetColumn(_langButton, 2);
             header.Children.Add(_langButton);
 
@@ -299,7 +297,7 @@ namespace DshGlobalSelection
             _chip.VerticalAlignment = VerticalAlignment.Center;
             _chip.Margin = new Thickness(0, 0, 6, 0);
             _chip.Visibility = Visibility.Collapsed;
-            _chipText = Ui.Text("正在翻译…", 11.5, FontWeights.Medium, palette.ChipText);
+            _chipText = Ui.Text(UiText.T("translating"), 11.5, FontWeights.Medium, palette.ChipText);
             _chipText.LineHeight = 15;
             _chip.Child = _chipText;
             Grid.SetColumn(_chip, 3);
@@ -333,9 +331,9 @@ namespace DshGlobalSelection
             _closeBtn = new DshButton(palette, ButtonVariant.Ghost, "", Ui.IconClose, false, 16, 28, 8,
                 new Thickness(0), IconTone.MatchText, true);
             _closeBtn.Width = 28;
-            _closeBtn.SetOnlyIcon(Ui.IconClose, false, "关闭 (Esc)");
+            _closeBtn.SetOnlyIcon(Ui.IconClose, false, UiText.Shortcut("close", "Esc"));
             _closeBtn.VerticalAlignment = VerticalAlignment.Center;
-            AutomationProperties.SetName(_closeBtn, "关闭");
+            AutomationProperties.SetName(_closeBtn, UiText.T("close"));
             _closeBtn.Click += delegate
             {
                 EventHandler h = CloseRequested;
@@ -347,7 +345,7 @@ namespace DshGlobalSelection
             _title.Cursor = Cursors.SizeAll;
             _badge.Cursor = Cursors.SizeAll;
             _chip.Cursor = Cursors.SizeAll;
-            ToolTipService.SetToolTip(_title, "拖动移动窗口 · 双击恢复自动位置");
+            ToolTipService.SetToolTip(_title, UiText.T("moveWindow"));
 
             Grid.SetRow(header, 0);
             layout.Children.Add(header);
@@ -366,7 +364,7 @@ namespace DshGlobalSelection
             StackPanel sourceStack = new StackPanel();
             StackPanel sourceHead = new StackPanel();
             sourceHead.Orientation = Orientation.Horizontal;
-            _sourceLabel = Ui.Text("原文", 11, FontWeights.SemiBold, palette.SourceLabel);
+            _sourceLabel = Ui.Text(UiText.T("source"), 11, FontWeights.SemiBold, palette.SourceLabel);
             _sourceCount = Ui.Text("", 11, FontWeights.Normal, palette.TextMuted);
             _sourceCount.Margin = new Thickness(6, 0, 0, 0);
             sourceHead.Children.Add(_sourceLabel);
@@ -412,9 +410,9 @@ namespace DshGlobalSelection
             _sourceGrip.VerticalAlignment = VerticalAlignment.Bottom;
             _sourceGrip.Height = 16;
             _sourceGrip.Margin = new Thickness(0);
-            AutomationProperties.SetName(_sourceGrip, "调整原文高度");
-            AutomationProperties.SetHelpText(_sourceGrip, "上下拖动调整原文高度，双击恢复默认高度");
-            ToolTipService.SetToolTip(_sourceGrip, "上下拖动调整原文高度 · 双击恢复默认");
+            AutomationProperties.SetName(_sourceGrip, UiText.T("resizeSource"));
+            AutomationProperties.SetHelpText(_sourceGrip, UiText.T("resizeSource"));
+            ToolTipService.SetToolTip(_sourceGrip, UiText.T("resizeSource"));
             _sourceGrip.DragStarted += OnSourceGripDragStarted;
             _sourceGrip.DragDelta += OnSourceGripDragDelta;
             _sourceGrip.DragCompleted += OnSourceGripDragCompleted;
@@ -457,7 +455,7 @@ namespace DshGlobalSelection
             spinHost.RenderTransform = _spinnerRotate;
             loadingRow.Children.Add(spinHost);
 
-            _loadingText = Ui.Text("正在翻译…", 13.5, FontWeights.Normal, palette.TextSecondary);
+            _loadingText = Ui.Text(UiText.T("translating"), 13.5, FontWeights.Normal, palette.TextSecondary);
             _loadingText.Margin = new Thickness(9, 0, 0, 0);
             loadingRow.Children.Add(_loadingText);
             _loadingPanel.Children.Add(loadingRow);
@@ -518,7 +516,7 @@ namespace DshGlobalSelection
             stoppedStack.Orientation = Orientation.Horizontal;
             Viewbox stopIcon = Ui.Icon(Ui.IconStop, 12, true, palette.TextMuted, 0, out _stoppedIcon);
             stoppedStack.Children.Add(stopIcon);
-            _stoppedText = Ui.Text("已停止翻译", 13, FontWeights.Normal, palette.TextSecondary);
+            _stoppedText = Ui.Text(UiText.T("stopped"), 13, FontWeights.Normal, palette.TextSecondary);
             _stoppedText.Margin = new Thickness(8, 0, 0, 0);
             stoppedStack.Children.Add(_stoppedText);
             _stoppedPanel.Child = stoppedStack;
@@ -537,10 +535,10 @@ namespace DshGlobalSelection
             emptyMainStack.HorizontalAlignment = HorizontalAlignment.Center;
             Viewbox emptyHistoryIcon = Ui.Icon(Ui.IconHistory, 26, false, palette.TextMuted, 1.3, out _historyEmptyMainIcon);
             emptyHistoryIcon.HorizontalAlignment = HorizontalAlignment.Center;
-            _historyEmptyMainTitle = Ui.Text("暂无翻译历史", 15, FontWeights.Medium, palette.TextSecondary);
+            _historyEmptyMainTitle = Ui.Text(UiText.T("noHistory"), 15, FontWeights.Medium, palette.TextSecondary);
             _historyEmptyMainTitle.HorizontalAlignment = HorizontalAlignment.Center;
             _historyEmptyMainTitle.Margin = new Thickness(0, 10, 0, 0);
-            _historyEmptyMainHint = Ui.Text("划选文字并点击「翻译」，记录会出现在左侧；\n也可以从侧栏选择一条历史翻译。", 12, FontWeights.Normal, palette.TextMuted);
+            _historyEmptyMainHint = Ui.Text(UiText.T("historyHint"), 12, FontWeights.Normal, palette.TextMuted);
             _historyEmptyMainHint.TextWrapping = TextWrapping.Wrap;
             _historyEmptyMainHint.TextAlignment = TextAlignment.Center;
             _historyEmptyMainHint.HorizontalAlignment = HorizontalAlignment.Center;
@@ -602,9 +600,9 @@ namespace DshGlobalSelection
             buttons.HorizontalAlignment = HorizontalAlignment.Right;
             buttons.VerticalAlignment = VerticalAlignment.Center;
 
-            _copyBtn = new DshButton(palette, ButtonVariant.Primary, "复制译文", Ui.IconCopy, false, 14, 32, 9,
+            _copyBtn = new DshButton(palette, ButtonVariant.Primary, UiText.T("copyTranslation"), Ui.IconCopy, false, 14, 32, 9,
                 new Thickness(13, 0, 13, 0), IconTone.MatchText, true);
-            AutomationProperties.SetName(_copyBtn, "复制译文");
+            AutomationProperties.SetName(_copyBtn, UiText.T("copyTranslation"));
             _copyBtn.Click += delegate
             {
                 EventHandler h = CopyRequested;
@@ -612,10 +610,10 @@ namespace DshGlobalSelection
             };
             buttons.Children.Add(_copyBtn);
 
-            _actionBtn = new DshButton(palette, ButtonVariant.Secondary, "停止", Ui.IconStop, true, 11, 32, 9,
+            _actionBtn = new DshButton(palette, ButtonVariant.Secondary, UiText.T("stop"), Ui.IconStop, true, 11, 32, 9,
                 new Thickness(13, 0, 13, 0), IconTone.MatchText, true);
             _actionBtn.Margin = new Thickness(8, 0, 0, 0);
-            AutomationProperties.SetName(_actionBtn, "停止");
+            AutomationProperties.SetName(_actionBtn, UiText.T("stop"));
             _actionBtn.Click += delegate
             {
                 if (_state == CardState.Loading || _state == CardState.Streaming)
@@ -665,8 +663,8 @@ namespace DshGlobalSelection
             _resizeGrip.HorizontalAlignment = HorizontalAlignment.Right;
             _resizeGrip.VerticalAlignment = VerticalAlignment.Bottom;
             _resizeGrip.Margin = new Thickness(0, 0, 4, 4);
-            AutomationProperties.SetName(_resizeGrip, "调整翻译窗口大小");
-            ToolTipService.SetToolTip(_resizeGrip, "拖动调整翻译窗口大小");
+            AutomationProperties.SetName(_resizeGrip, UiText.T("resizeWindow"));
+            ToolTipService.SetToolTip(_resizeGrip, UiText.T("resizeWindow"));
 
             _sidebar = BuildSidebar(palette);
 
@@ -697,6 +695,7 @@ namespace DshGlobalSelection
                 UpdateFooter();
             };
 
+            ApplyTextDirection();
             TryInstallThinScrollBars();
             ApplyPalette(palette);
             SetSource("");
@@ -743,7 +742,9 @@ namespace DshGlobalSelection
             StackPanel titles = new StackPanel();
             titles.Orientation = Orientation.Horizontal;
             titles.VerticalAlignment = VerticalAlignment.Center;
-            _sidebarTitle = Ui.Text("翻译历史", 13, FontWeights.SemiBold, palette.TextSecondary);
+            _sidebarTitle = Ui.Text(UiText.T("translationHistory"), 13, FontWeights.SemiBold, palette.TextSecondary);
+            _sidebarTitle.TextTrimming = TextTrimming.CharacterEllipsis;
+            _sidebarTitle.ToolTip = _sidebarTitle.Text;
             _sidebarCount = Ui.Text("", 10.5, FontWeights.Normal, palette.TextMuted);
             _sidebarCount.Margin = new Thickness(6, 1, 0, 0);
             _sidebarCount.VerticalAlignment = VerticalAlignment.Center;
@@ -770,8 +771,8 @@ namespace DshGlobalSelection
             _historyEmpty = new StackPanel();
             _historyEmpty.Margin = new Thickness(14, 22, 14, 0);
             _historyEmpty.VerticalAlignment = VerticalAlignment.Top;
-            _historyEmptyTitle = Ui.Text("暂无翻译历史", 12, FontWeights.Medium, palette.TextSecondary);
-            _historyEmptyHint = Ui.Text("完成一次翻译后会显示在这里", 11, FontWeights.Normal, palette.TextMuted);
+            _historyEmptyTitle = Ui.Text(UiText.T("noHistory"), 12, FontWeights.Medium, palette.TextSecondary);
+            _historyEmptyHint = Ui.Text(UiText.T("historyHint"), 11, FontWeights.Normal, palette.TextMuted);
             _historyEmptyHint.Margin = new Thickness(0, 5, 0, 0);
             _historyEmptyHint.TextWrapping = TextWrapping.Wrap;
             _historyEmptyHint.Opacity = 0.8;
@@ -906,8 +907,8 @@ namespace DshGlobalSelection
                 Brush trashIdle = selected ? p.ChipText : p.TextMuted;
                 Viewbox trashIcon = Ui.Icon(Ui.IconTrash, 13, false, trashIdle, 1.25, out trashPath);
                 trash.Content = trashIcon;
-                AutomationProperties.SetName(trash, "删除历史翻译：" + titleText);
-                ToolTipService.SetToolTip(trash, "删除这条历史翻译");
+                AutomationProperties.SetName(trash, UiText.T("deleteHistory") + " · " + titleText);
+                ToolTipService.SetToolTip(trash, UiText.T("deleteHistory"));
                 string entryId = e.Id;
                 trash.Click += delegate(object s, RoutedEventArgs args)
                 {
@@ -929,8 +930,8 @@ namespace DshGlobalSelection
                 content.Children.Add(trash);
 
                 string when = HistoryStore.FormatWhen(e.UpdatedAt);
-                string targetLabel = e.TargetLabel;
-                if (string.IsNullOrEmpty(targetLabel)) targetLabel = e.TargetChoice == "auto" ? "自动" : TargetLanguageLabel(e.TargetChoice);
+                string targetLabel = UiText.Target(e.ResolvedTarget, e.TargetLabel);
+                if (string.IsNullOrEmpty(targetLabel)) targetLabel = e.TargetChoice == "auto" ? UiText.T("targetAuto") : TargetLanguageLabel(e.TargetChoice);
                 string meta = targetLabel ?? "";
                 if (when.Length > 0) meta = meta.Length > 0 ? meta + " · " + when : when;
                 if (meta.Length > 0)
@@ -946,7 +947,7 @@ namespace DshGlobalSelection
                 }
                 row.Content = content;
                 if (!string.IsNullOrEmpty(e.Source)) ToolTipService.SetToolTip(row, e.Source);
-                AutomationProperties.SetName(row, "打开历史翻译：" + titleText);
+                AutomationProperties.SetName(row, UiText.T("openHistory") + " · " + titleText);
                 row.Click += delegate { SelectHistory(entryId); };
                 row.MouseEnter += delegate
                 {
@@ -1092,8 +1093,8 @@ namespace DshGlobalSelection
             ResetCopyFeedback();
             StopLoadingAnimations();
             _state = CardState.Done;
-            _targetChoice = IsTargetLanguage(targetChoice) ? targetChoice : "auto";
-            _target = entry.TargetChoice ?? "";
+            _targetChoice = UiText.TargetCode(targetChoice) ?? "auto";
+            _target = entry.ResolvedTarget;
             _targetLabel = string.IsNullOrEmpty(entry.TargetLabel) ? FallbackLabel(_target) : entry.TargetLabel;
             _route = entry.Route ?? "";
             _translationText = entry.Translation ?? "";
@@ -1143,7 +1144,7 @@ namespace DshGlobalSelection
             _translationBox.Visibility = Visibility.Collapsed;
             _historyEmptyPanel.Visibility = Visibility.Visible;
             _chip.Visibility = Visibility.Collapsed;
-            SetChip("翻译历史", ChipTone.Neutral);
+            SetChip(UiText.T("translationHistory"), ChipTone.Neutral);
             UpdateLanguageButton();
             UpdateRoute();
             UpdateFooter();
@@ -1219,6 +1220,54 @@ namespace DshGlobalSelection
         public bool LoadingVisible { get { return _loadingPanel.Visibility == Visibility.Visible; } }
         public bool HistoryEmptyVisible { get { return _historyEmptyPanel.Visibility == Visibility.Visible; } }
         public string ErrorMessage { get { return _errorText.Text; } }
+
+        private void ApplyTextDirection()
+        {
+            // Only the chrome changes direction. Keep source, translation and
+            // physical drag handles independent of the interface language.
+            foreach (TextBlock label in new[] { _title, _langLabel, _chipText, _sourceLabel,
+                _sourceCount, _sidebarTitle, _loadingText, _errorText, _stoppedText,
+                _historyEmptyTitle, _historyEmptyHint, _historyEmptyMainTitle, _historyEmptyMainHint })
+                label.FlowDirection = UiText.Direction;
+            _copyBtn.FlowDirection = _actionBtn.FlowDirection = UiText.Direction;
+        }
+
+        public void RefreshLanguage()
+        {
+            CloseLanguageMenu();
+            ApplyTextDirection();
+            _title.Text = UiText.T("translate");
+            _title.ToolTip = UiText.T("moveWindow");
+            _sourceLabel.Text = UiText.T("source");
+            _sourceGrip.ToolTip = UiText.T("resizeSource");
+            _resizeGrip.ToolTip = UiText.T("resizeWindow");
+            _closeBtn.ToolTip = UiText.Shortcut("close", "Esc");
+            AutomationProperties.SetName(_langButton, UiText.T("targetLabel"));
+            AutomationProperties.SetName(_copyBtn, UiText.T("copyTranslation"));
+            AutomationProperties.SetName(_closeBtn, UiText.T("close"));
+            AutomationProperties.SetName(_sourceGrip, UiText.T("resizeSource"));
+            AutomationProperties.SetHelpText(_sourceGrip, UiText.T("resizeSource"));
+            AutomationProperties.SetName(_resizeGrip, UiText.T("resizeWindow"));
+            _sidebarTitle.Text = UiText.T("translationHistory");
+            _sidebarTitle.ToolTip = _sidebarTitle.Text;
+            _loadingText.Text = UiText.T("translating");
+            _stoppedText.Text = UiText.T("stopped");
+            _historyEmptyTitle.Text = _historyEmptyMainTitle.Text = UiText.T("noHistory");
+            _historyEmptyHint.Text = _historyEmptyMainHint.Text = UiText.T("historyHint");
+            if (_state == CardState.Error)
+            {
+                SetChip(UiText.T("failed"), ChipTone.Error);
+                if (!string.IsNullOrEmpty(_errorKey)) _errorText.Text = UiText.T(_errorKey);
+            }
+            else if (_state == CardState.Stopped) SetChip(UiText.T("stopped"), ChipTone.Neutral);
+            else if (_state == CardState.Empty) SetChip(UiText.T("translationHistory"), ChipTone.Neutral);
+            else UpdateActiveChip();
+            ResetCopyFeedback();
+            UpdateSourceCount();
+            UpdateLanguageButton();
+            UpdateFooter();
+            RebuildHistoryList(false);
+        }
 
         public void ApplyPalette(Palette p)
         {
@@ -1312,8 +1361,19 @@ namespace DshGlobalSelection
         /// <summary>Set the selected language for the current card (does not raise an event).</summary>
         public void SetTargetChoice(string code)
         {
-            _targetChoice = IsTargetLanguage(code) ? code : "auto";
+            _targetChoice = UiText.TargetCode(code) ?? "auto";
             UpdateLanguageButton();
+        }
+
+        public bool LanguageMenuOpen { get { return _langPopup != null && _langPopup.IsOpen; } }
+        public IntPtr LanguageMenuHandle
+        {
+            get
+            {
+                if (!LanguageMenuOpen) return IntPtr.Zero;
+                var source = PresentationSource.FromVisual(_langPopup.Child) as System.Windows.Interop.HwndSource;
+                return source == null ? IntPtr.Zero : source.Handle;
+            }
         }
 
         public void CloseLanguageMenu()
@@ -1345,7 +1405,10 @@ namespace DshGlobalSelection
                     _langPopup.IsOpen = false;
                     return;
                 }
-                UIElement menu = BuildLanguageMenu();
+                var menu = new TargetLanguageMenu(_palette, _targetChoice,
+                    delegate(string code) { CloseLanguageMenu(); SelectTargetLanguage(code); },
+                    delegate { CloseLanguageMenu(); _langButton.Focus(); });
+                if (Resources.Contains(typeof(ScrollBar))) menu.Resources[typeof(ScrollBar)] = Resources[typeof(ScrollBar)];
                 menu.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 _langPopup.Child = menu;
 
@@ -1382,7 +1445,9 @@ namespace DshGlobalSelection
             bool changed = !string.Equals(code, _targetChoice, StringComparison.Ordinal);
             _targetChoice = code;
             UpdateLanguageButton();
-            if (!changed) return;
+            // Re-selecting Auto on a historical translation can request a new language.
+            bool newAutoTarget = code == "auto" && ResolvedTarget != null && ResolvedTarget != UiText.Language;
+            if (!changed && !newAutoTarget) return;
             Action<string> h = TargetLanguageChanged;
             if (h != null) h(code);
         }
@@ -1393,113 +1458,39 @@ namespace DshGlobalSelection
             string text;
             if (_targetChoice == "auto")
             {
-                text = _targetLabel.Length > 0 ? "自动 · " + _targetLabel : "自动";
+                text = UiText.T("targetAuto") + " · " + UiText.Target(ResolvedTarget ?? UiText.Language, null);
             }
             else
             {
-                text = "译为" + TargetLanguageLabel(_targetChoice);
+                text = TargetLanguageLabel(_targetChoice);
             }
             _langLabel.Text = text;
             if (_langButton != null)
             {
                 string tip = _targetChoice == "auto"
-                    ? "选择翻译目标语言（当前：自动，中文→英文、其他→中文）"
-                    : "选择翻译目标语言（当前：" + TargetLanguageLabel(_targetChoice) + "）";
+                    ? text + "\n" + UiText.T("targetHint")
+                    : UiText.T("targetLabel") + " · " + TargetLanguageLabel(_targetChoice);
                 ToolTipService.SetToolTip(_langButton, tip);
             }
-        }
-
-        private static ControlTemplate BuildLanguageRowTemplate()
-        {
-            ControlTemplate t = new ControlTemplate(typeof(Button));
-            FrameworkElementFactory border = new FrameworkElementFactory(typeof(Border));
-            border.SetBinding(Border.BackgroundProperty, new Binding("Background") { RelativeSource = RelativeSource.TemplatedParent });
-            border.SetValue(Border.CornerRadiusProperty, new CornerRadius(7));
-            border.SetValue(Border.PaddingProperty, new Thickness(9, 6, 9, 6));
-            FrameworkElementFactory presenter = new FrameworkElementFactory(typeof(ContentPresenter));
-            presenter.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Stretch);
-            presenter.SetBinding(ContentPresenter.ContentProperty, new Binding("Content") { RelativeSource = RelativeSource.TemplatedParent });
-            border.AppendChild(presenter);
-            t.VisualTree = border;
-            return t;
-        }
-
-        private UIElement BuildLanguageMenu()
-        {
-            Palette p = _palette;
-            Grid wrap = new Grid();
-            wrap.Margin = new Thickness(16);
-            Border shell = new Border();
-            shell.Width = 230;
-            shell.CornerRadius = new CornerRadius(12);
-            shell.BorderThickness = new Thickness(1);
-            shell.Background = p.MenuBg;
-            shell.BorderBrush = p.MenuBorder;
-            shell.Padding = new Thickness(5);
-            shell.Effect = Ui.Shadow(p);
-            wrap.Children.Add(shell);
-
-            StackPanel stack = new StackPanel();
-            stack.Orientation = Orientation.Vertical;
-            shell.Child = stack;
-            ControlTemplate rowTemplate = BuildLanguageRowTemplate();
-            for (int i = 0; i < TargetLanguageCodes.Length; i++)
-            {
-                string code = TargetLanguageCodes[i];
-                string label = TargetLanguageLabels[i];
-                bool selected = string.Equals(code, _targetChoice, StringComparison.Ordinal);
-                Button row = new Button();
-                row.Template = rowTemplate;
-                row.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-                row.Background = selected ? p.AccentSoft : Brushes.Transparent;
-                row.Foreground = selected ? p.ChipText : p.MenuText;
-                row.BorderThickness = new Thickness(0);
-                row.Padding = new Thickness(0);
-                row.Margin = new Thickness(0, 1, 0, 1);
-                row.Cursor = Cursors.Hand;
-                row.Focusable = true;
-                row.IsTabStop = true;
-                Grid content = new Grid();
-                content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                TextBlock text = Ui.Text(label, 12.5, selected ? FontWeights.SemiBold : FontWeights.Normal,
-                    selected ? p.ChipText : p.MenuText);
-                text.VerticalAlignment = VerticalAlignment.Center;
-                Grid.SetColumn(text, 0);
-                content.Children.Add(text);
-                if (selected)
-                {
-                    TextBlock check = Ui.Text("✓", 12.5, FontWeights.SemiBold, p.ChipText);
-                    check.Margin = new Thickness(10, 0, 2, 0);
-                    check.VerticalAlignment = VerticalAlignment.Center;
-                    Grid.SetColumn(check, 1);
-                    content.Children.Add(check);
-                }
-                row.Content = content;
-                row.Click += delegate
-                {
-                    CloseLanguageMenu();
-                    SelectTargetLanguage(code);
-                };
-                row.MouseEnter += delegate { if (!selected) row.Background = p.MenuHover; };
-                row.MouseLeave += delegate { if (!selected) row.Background = Brushes.Transparent; };
-                stack.Children.Add(row);
-            }
-            return wrap;
         }
 
         public void SetSource(string text)
         {
             _sourceText = text ?? "";
             _sourceBox.Text = _sourceText;
+            UpdateSourceCount();
+            UpdateSourceVisibility();
+        }
+
+        private void UpdateSourceCount()
+        {
             int n = 0;
             for (int i = 0; i < _sourceText.Length; i++)
             {
                 char c = _sourceText[i];
                 if (c != '\n' && c != '\r') n++;
             }
-            _sourceCount.Text = "· " + n + " 字符";
-            UpdateSourceVisibility();
+            _sourceCount.Text = "· " + n + " " + UiText.T("characters");
         }
 
         // ------------------------------------------------------------------
@@ -1729,7 +1720,7 @@ namespace DshGlobalSelection
             try { _translationBox.Text = ""; } catch { }
             _suppressScrollTracking = false;
             _chip.Visibility = Visibility.Collapsed;
-            SetChip("正在翻译…", ChipTone.Accent);
+            SetChip(UiText.T("translating"), ChipTone.Accent);
             UpdateLanguageButton();
             SetStateLoadingVisual();
             UpdateFooter();
@@ -1786,7 +1777,7 @@ namespace DshGlobalSelection
             else if (_targetLabel.Length == 0 && _target.Length > 0) _targetLabel = FallbackLabel(_target);
             if (t.Length == 0)
             {
-                ApplyError("翻译结果为空，请重试。");
+                ApplyError(null, "emptyResult");
                 return;
             }
             ResetCopyFeedback();
@@ -1811,7 +1802,9 @@ namespace DshGlobalSelection
             if (stick && changed) ScheduleScrollToEnd();
         }
 
-        public void ApplyError(string message)
+        private string _errorKey;
+
+        public void ApplyError(string message, string key = null)
         {
             if (_state != CardState.Loading && _state != CardState.Streaming) return;
             ResetCopyFeedback();
@@ -1822,12 +1815,13 @@ namespace DshGlobalSelection
             _stoppedPanel.Visibility = Visibility.Collapsed;
             _historyEmptyPanel.Visibility = Visibility.Collapsed;
             _errorPanel.Visibility = Visibility.Visible;
-            string m = (message ?? "").Trim();
-            if (m.Length == 0) m = "翻译失败，请稍后重试。";
+            _errorKey = key;
+            string m = string.IsNullOrEmpty(key) ? (message ?? "").Trim() : UiText.T(key);
+            if (m.Length == 0) m = UiText.T("failed");
             if (m.Length > 600) m = m.Substring(0, 600) + "…";
             _errorText.Text = m;
             _chip.Visibility = Visibility.Visible;
-            SetChip("翻译失败", ChipTone.Error);
+            SetChip(UiText.T("failed"), ChipTone.Error);
             UpdateLanguageButton();
             UpdateFooter();
         }
@@ -1853,7 +1847,7 @@ namespace DshGlobalSelection
                 _stoppedPanel.Visibility = Visibility.Visible;
             }
             _chip.Visibility = Visibility.Visible;
-            SetChip("已停止", ChipTone.Neutral);
+            SetChip(UiText.T("stopped"), ChipTone.Neutral);
             UpdateLanguageButton();
             UpdateFooter();
         }
@@ -1864,8 +1858,8 @@ namespace DshGlobalSelection
             _copyFeedbackActive = true;
             _copyBtn.SetVariant(ButtonVariant.Primary);
             _copyBtn.SetTone(ok ? ButtonTone.Success : ButtonTone.Error);
-            if (ok) _copyBtn.SetLabel("已复制", Ui.IconCheck, false);
-            else _copyBtn.SetLabel("复制失败", Ui.IconError, false);
+            if (ok) _copyBtn.SetLabel(UiText.T("copied"), Ui.IconCheck, false);
+            else _copyBtn.SetLabel(UiText.T("copyFailed"), Ui.IconError, false);
             _copyTimer.Interval = ok ? TimeSpan.FromMilliseconds(1500) : TimeSpan.FromMilliseconds(1900);
             _copyTimer.Start();
         }
@@ -1875,7 +1869,7 @@ namespace DshGlobalSelection
             try { _copyTimer.Stop(); } catch { }
             _copyFeedbackActive = false;
             _copyBtn.SetTone(ButtonTone.None);
-            _copyBtn.SetLabel("复制译文", Ui.IconCopy, false);
+            _copyBtn.SetLabel(UiText.T("copyTranslation"), Ui.IconCopy, false);
         }
 
         // ------------------------------------------------------------------
@@ -1892,7 +1886,7 @@ namespace DshGlobalSelection
 
         private void UpdateActiveChip()
         {
-            if (_targetLabel.Length == 0) SetChip("正在翻译…", ChipTone.Accent);
+            if (_targetLabel.Length == 0) SetChip(UiText.T("translating"), ChipTone.Accent);
             else SetChip(TargetChipText(_targetLabel), ChipTone.Accent);
             _chip.Visibility = Visibility.Collapsed;
             UpdateLanguageButton();
@@ -2033,7 +2027,7 @@ namespace DshGlobalSelection
                 {
                     _copyBtn.SetVariant(_copyBaseVariant);
                     _copyBtn.SetTone(ButtonTone.None);
-                    _copyBtn.SetLabel("复制译文", Ui.IconCopy, false);
+                    _copyBtn.SetLabel(UiText.T("copyTranslation"), Ui.IconCopy, false);
                 }
             }
             else
@@ -2047,8 +2041,8 @@ namespace DshGlobalSelection
                 _actionBtn.IsEnabled = true;
                 _actionBtn.SetVariant(ButtonVariant.Secondary);
                 _actionBtn.SetTone(ButtonTone.None);
-                _actionBtn.SetLabel("停止", Ui.IconStop, true);
-                AutomationProperties.SetName(_actionBtn, "停止翻译");
+                _actionBtn.SetLabel(UiText.T("stop"), Ui.IconStop, true);
+                AutomationProperties.SetName(_actionBtn, UiText.T("stop"));
             }
             else if (stopped || error)
             {
@@ -2056,8 +2050,8 @@ namespace DshGlobalSelection
                 _actionBtn.IsEnabled = true;
                 _actionBtn.SetVariant(ButtonVariant.Primary);
                 _actionBtn.SetTone(ButtonTone.None);
-                _actionBtn.SetLabel("重试", Ui.IconRetry, false);
-                AutomationProperties.SetName(_actionBtn, "重试翻译");
+                _actionBtn.SetLabel(UiText.T("retry"), Ui.IconRetry, false);
+                AutomationProperties.SetName(_actionBtn, UiText.T("retry"));
             }
             else
             {
@@ -2067,31 +2061,12 @@ namespace DshGlobalSelection
 
         private static string FallbackLabel(string target)
         {
-            string t = (target ?? "").Trim().ToLowerInvariant();
-            if (t == "zh" || t == "zh-cn" || t == "zh-hans" || t == "chinese") return "中文";
-            if (t == "zh-tw" || t == "zh-hant") return "繁體中文";
-            if (t == "en" || t == "english") return "English";
-            if (t == "ja" || t == "japanese") return "日本語";
-            if (t == "ko" || t == "korean") return "한국어";
-            return target ?? "";
+            return UiText.Target(target, target);
         }
 
-        private static bool ContainsCjk(string s)
+        private string TargetChipText(string label)
         {
-            if (string.IsNullOrEmpty(s)) return false;
-            for (int i = 0; i < s.Length; i++)
-            {
-                if (s[i] >= 0x2E80) return true;
-            }
-            return false;
-        }
-
-        private static string TargetChipText(string label)
-        {
-            string l = (label ?? "").Trim();
-            if (l.Length == 0) return "正在翻译…";
-            if (ContainsCjk(l)) return "译为" + l;
-            return "Translate to " + l;
+            return string.IsNullOrEmpty(label) ? UiText.T("translating") : UiText.Target(_target, label);
         }
 
         private void SetChip(string text, ChipTone tone)
