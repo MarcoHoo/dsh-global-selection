@@ -120,6 +120,11 @@ window.__ModuleLoader__.load({
       pinHistoryRetention7d: '7 天',
       pinHistoryRetention1m: '一个月',
       pinHistoryRetentionForever: '永久',
+      pinHistoryShortenTitle: '缩短截图保留时间？',
+      pinHistoryShortenMessage: '切换为更短的保留时间后，会立即删除超出新时限的截图历史，且不会进入回收站。',
+      pinHistoryShortenTargetPrefix: '新的保留时间：',
+      pinHistoryShortenCancel: '取消',
+      pinHistoryShortenConfirm: '确认并切换',
     }
 
     const EN = {
@@ -202,6 +207,11 @@ window.__ModuleLoader__.load({
       pinHistoryRetention7d: '7 days',
       pinHistoryRetention1m: 'One month',
       pinHistoryRetentionForever: 'Forever',
+      pinHistoryShortenTitle: 'Shorten screenshot retention?',
+      pinHistoryShortenMessage: 'Switching to a shorter retention period immediately deletes screenshot history older than the new limit. Deleted files do not go to the Recycle Bin.',
+      pinHistoryShortenTargetPrefix: 'New retention: ',
+      pinHistoryShortenCancel: 'Cancel',
+      pinHistoryShortenConfirm: 'Confirm and switch',
     }
 
     const CSS = `
@@ -524,6 +534,35 @@ window.__ModuleLoader__.load({
   font-size: 12px;
   line-height: 18px;
 }
+.dgs-modalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.42);
+}
+.dgs-modal {
+  width: min(440px, 100%);
+  padding: 20px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: 14px;
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.35);
+  outline: none;
+}
+.dgs-modalTitle { margin: 0 0 8px; font-size: 15px; line-height: 22px; font-weight: 600; }
+.dgs-modalText { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
+.dgs-modalTarget { margin: 10px 0 0; color: var(--dsw-alias-label-primary); font-size: 13px; line-height: 20px; }
+.dgs-modalActions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.dgs-modalButton { height: 32px; padding: 0 14px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 9px; background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: 13px; line-height: 30px; cursor: pointer; }
+.dgs-modalButton:hover { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); }
+.dgs-modalButton:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
+.dgs-modalButton.is-primary { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); font-weight: 500; }
+.dgs-modalButton:disabled { cursor: default; opacity: 0.55; }
 .dgs-foot {
   margin: 16px 3px 0;
   color: var(--dsw-alias-label-secondary);
@@ -856,12 +895,51 @@ window.__ModuleLoader__.load({
       return /^[A-Za-z]:[\\/]/.test(path) || path.startsWith('\\\\')
     }
 
+    function ConfirmRetentionDialog({ t, targetLabel, onCancel, onConfirm }) {
+      const dialogRef = useRef(null)
+      useEffect(() => {
+        const dialog = dialogRef.current
+        const buttons = dialog ? Array.from(dialog.querySelectorAll('button:not(:disabled)')) : []
+        const cancelButton = buttons[0] || dialog
+        if (cancelButton && typeof cancelButton.focus === 'function') cancelButton.focus()
+        const onKey = (event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault(); event.stopPropagation(); onCancel()
+            return
+          }
+          if (event.key !== 'Tab' || buttons.length === 0) return
+          const index = buttons.indexOf(document.activeElement)
+          if (event.shiftKey) {
+            if (index <= 0) { event.preventDefault(); buttons[buttons.length - 1].focus() }
+          } else if (index === buttons.length - 1 || index === -1) {
+            event.preventDefault(); buttons[0].focus()
+          }
+        }
+        document.addEventListener('keydown', onKey, true)
+        return () => document.removeEventListener('keydown', onKey, true)
+      }, [])
+      return h('div', {
+        className: 'dgs-modalBackdrop', role: 'presentation',
+        onMouseDown: (event) => { if (event.target === event.currentTarget) onCancel() },
+      }, h('div', {
+        className: 'dgs-modal', role: 'dialog', 'aria-modal': 'true', tabIndex: -1, ref: dialogRef,
+        'aria-labelledby': 'dgs-retention-confirm-title', 'aria-describedby': 'dgs-retention-confirm-desc',
+      },
+        h('h3', { id: 'dgs-retention-confirm-title', className: 'dgs-modalTitle' }, t('pinHistoryShortenTitle')),
+        h('p', { id: 'dgs-retention-confirm-desc', className: 'dgs-modalText' }, t('pinHistoryShortenMessage')),
+        h('p', { className: 'dgs-modalTarget' }, t('pinHistoryShortenTargetPrefix'), h('strong', null, targetLabel)),
+        h('div', { className: 'dgs-modalActions' },
+          h('button', { type: 'button', className: 'dgs-modalButton', onClick: onCancel }, t('pinHistoryShortenCancel')),
+          h('button', { type: 'button', className: 'dgs-modalButton is-primary', onClick: onConfirm }, t('pinHistoryShortenConfirm')))))
+    }
+
     function ConfigPage(props) {
       useLocaleRevision()
       const t = props.t || fallbackTranslate
       const form = props.configForm
       const [error, setError] = useState('')
       const [openingFolder, setOpeningFolder] = useState(false)
+      const [retentionConfirm, setRetentionConfirm] = useState(null)
       const subscribe = useCallback((cb) => (form && typeof form.subscribe === 'function' ? form.subscribe(cb) : () => {}), [form])
       const getSnapshot = useCallback(() => (form && typeof form.getSnapshot === 'function'
         ? form.getSnapshot()
@@ -934,6 +1012,20 @@ window.__ModuleLoader__.load({
         } finally {
           setOpeningFolder(false)
         }
+      }
+      const changeRetention = (next) => {
+        const nextIndex = PIN_HISTORY_RETENTION_VALUES.indexOf(next)
+        const currentIndex = PIN_HISTORY_RETENTION_VALUES.indexOf(value.pinHistoryRetention)
+        if (nextIndex >= 0 && currentIndex >= 0 && nextIndex < currentIndex) {
+          setRetentionConfirm(next)
+          return
+        }
+        void setField('pinHistoryRetention', next)
+      }
+      const confirmRetentionChange = () => {
+        const next = retentionConfirm
+        setRetentionConfirm(null)
+        if (next !== null) void setField('pinHistoryRetention', next)
       }
 
       return h('div', { className: 'dgs-root', 'data-plugin': PACKAGE_NAME },
@@ -1084,9 +1176,15 @@ window.__ModuleLoader__.load({
             }),
             h(SelectRow, {
               label: t('pinHistoryRetentionLabel'), hint: t('pinHistoryRetentionHint'), value: value.pinHistoryRetention,
-              options: pinHistoryRetentions, disabled, onChange: (next) => { void setField('pinHistoryRetention', next) },
+              options: pinHistoryRetentions, disabled, onChange: changeRetention,
             }))),
 
+        retentionConfirm !== null ? h(ConfirmRetentionDialog, {
+          t,
+          targetLabel: (pinHistoryRetentions.find((option) => option.value === retentionConfirm) || {}).label || retentionConfirm,
+          onCancel: () => setRetentionConfirm(null),
+          onConfirm: confirmRetentionChange,
+        }) : null,
         h('div', { className: 'dgs-foot' }, t('footer')))
     }
 

@@ -631,3 +631,10 @@ M3 明确不做：贴图上再次标注、文本/HTML/颜色贴图、贴图分�
 - 按钮：client `apply` 中 `ctx.inject(['remote','remote.desktopFiles'], scope => ...)` 将 `scope.remote.desktopFiles` 存在模块变量并随 effect 清理；`remote.desktopFiles.open({path}, AbortSignal)` 由 DSH Gateway 调 Host 的 desktopFiles 校验并交给 Windows Shell 打开（opening 状态禁用按钮，`{ok:false}`/异常显示 `pinSaveDirOpenFailed`）。`DraftRow` 增加可选 `actionLabel/actionBusy/onAction` 并在输入框右侧渲染 `.dgs-openDir` 按钮；点击时使用当前输入草稿，路径有修改则先保存并等待 250ms 让 Host 创建目录。中英文标签与错误文案已加。
 - 实机界面验证（DSH 当前窗口，插件重载后的 settings page）：可访问性树中显示编辑框值为 `C:\Users\Marco\AppData\Local\dsh-global-selection\pin-history` 与 Button `打开文件夹`；后台 invoke 后，`Shell.Application.Windows()` 出现 `file:///C:/Users/Marco/AppData/Local/dsh-global-selection/pin-history | pin-history`，说明 Windows 资源管理器确实打开了该目录；随后关闭了这次测试窗口。`node --check client.js/index.js/logic.js` 及 `node --test test/logic.test.mjs` 8/8 通过。
 - 生产构建：exe 380,928 bytes，SHA-256 `7FC7F4DBF455BD87CE253E2885303C98EF9DD313F9C2B22579F78F0DC92CEF19`，pid 73088；日志 config applied 含绝对 `pinSaveDir`。详见 VERIFICATION 末节。
+
+### 11.15 缩短保留时间前的二次确认（2026-12-20 17:55–18:00）
+
+- 用户问：从 7 天切到 1 天是否立即删、删除时是否提醒。核对实现：Config 生效时 `ApplyConfig → PruneScreenshotHistory` 已会立即用 `File.Delete` 删除超期 `DSH_PinHistory_*.png`（不进回收站），当时没有确认/提醒，只在 helper.log 写 `pin history: pruned expired files count=N retention=…`。用户随后要求增加弹窗二次确认：确认即可，不进回收站。
+- 设置 UI：`ConfigPage` 增加 `retentionConfirm` 状态和 `changeRetention(next)`。用 `PIN_HISTORY_RETENTION_VALUES` 的顺序比较（1d<3d<7d<1m<forever）；只有新值更短时（含 forever→有限时间）改为设置 `retentionConfirm` 弹窗，否则直接 `setField('pinHistoryRetention', next)`。`ConfirmRetentionDialog`（role dialog, aria-modal, 标题/说明/新值，取消/确认并切换；打开时焦点在取消，Esc/点背景取消，Tab 焦点循环）确认才调用 `setField` 并触发 Host 清理；取消则保留原值。文案明确说明会立即删除且不进回收站。中英文 i18n + modal CSS 添加。
+- 实机验证（DSH 设置页，经 CUA 可访问性树）：原值 1 天；从下拉选 7 天 —— 无弹窗、Combo 变 7 天、helper 日志 pinHistoryRetention='7d'（更长不确认）。再选 1 天 —— 出现 Window「缩短截图保留时间？」/说明含「立即删除…不会进入回收站」/新的保留时间「1 天」/按钮「取消」「确认并切换」；点取消后 modal 消失、Combo 仍 7 天。再次选 1 天后点「确认并切换」→ modal 消失、Combo 为 1 天、helper.log 最新 config applied pinHistoryRetention='1d'（已恢复用户原值）。
+- 本次为客户端 JS 改动，生产 exe 未变（仍 7FC7F4DBF455…，pid 73088）；通过 plugin_manager set_bundle 重载了 client。node --check client.js/index.js/logic.js 通过。
