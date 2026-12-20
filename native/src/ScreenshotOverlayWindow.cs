@@ -39,7 +39,7 @@ namespace DshGlobalSelection
         private const int MinWidthPx = 1;
         private const int MaxWidthPx = 24;
         private const int WidthStepPx = 1;
-        private const int DefaultWidthPx = 4;
+        private const int DefaultWidthPx = 6;
 
         private readonly BitmapSource _snapshot;
         private readonly Native.RECT _bounds;
@@ -138,12 +138,13 @@ namespace DshGlobalSelection
         private static readonly Brush ToastErr = Sb(0xFFFF9A9A);
         private static readonly Brush ToastOk = Sb(0xFFFFFFFF);
 
-        public ScreenshotOverlayWindow(BitmapSource snapshot, Native.RECT bounds, Palette palette, bool autoCopy)
+        public ScreenshotOverlayWindow(BitmapSource snapshot, Native.RECT bounds, Palette palette, bool autoCopy, int initialStrokeWidth = DefaultWidthPx)
         {
             _snapshot = snapshot;
             _bounds = bounds;
             _p = palette;
             _autoCopy = autoCopy;
+            _strokeWidth = initialStrokeWidth < MinWidthPx ? MinWidthPx : (initialStrokeWidth > MaxWidthPx ? MaxWidthPx : initialStrokeWidth);
             _dpiScale = 1.0;
             try
             {

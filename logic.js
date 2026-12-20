@@ -12,6 +12,9 @@ export const TARGET_LANGUAGES = Object.freeze([
 ])
 
 export const PIN_HISTORY_RETENTION_VALUES = Object.freeze(['1d', '3d', '7d', '1m', 'forever'])
+export const SCREENSHOT_STROKE_WIDTH_MIN = 1
+export const SCREENSHOT_STROKE_WIDTH_MAX = 24
+export const SCREENSHOT_STROKE_WIDTH_DEFAULT = 6
 
 export const TARGETS = Object.freeze({
   zh: Object.freeze({ label: '中文', promptName: 'Simplified Chinese (简体中文)' }),
@@ -36,6 +39,7 @@ export const DEFAULTS = Object.freeze({
   screenshotEnabled: true,
   screenshotHotkey: 'Alt+Q',
   screenshotAutoCopy: true,
+  screenshotStrokeWidth: SCREENSHOT_STROKE_WIDTH_DEFAULT,
   pinSaveDir: '',
   pinHotkey: 'Alt+W',
   pinClickThroughHotkey: '',
@@ -74,6 +78,9 @@ export function normalizeConfig(raw) {
     screenshotEnabled: boolValue(input.screenshotEnabled, DEFAULTS.screenshotEnabled),
     screenshotHotkey: stringValue(input.screenshotHotkey, DEFAULTS.screenshotHotkey).trim().slice(0, 80),
     screenshotAutoCopy: boolValue(input.screenshotAutoCopy, DEFAULTS.screenshotAutoCopy),
+    screenshotStrokeWidth: Number.isInteger(input.screenshotStrokeWidth) && input.screenshotStrokeWidth >= SCREENSHOT_STROKE_WIDTH_MIN && input.screenshotStrokeWidth <= SCREENSHOT_STROKE_WIDTH_MAX
+      ? input.screenshotStrokeWidth
+      : DEFAULTS.screenshotStrokeWidth,
     pinSaveDir: stringValue(input.pinSaveDir, DEFAULTS.pinSaveDir).trim().slice(0, 500),
     pinHotkey: stringValue(input.pinHotkey, DEFAULTS.pinHotkey).trim().slice(0, 80),
     pinClickThroughHotkey: stringValue(input.pinClickThroughHotkey, DEFAULTS.pinClickThroughHotkey).trim().slice(0, 80),
@@ -100,6 +107,7 @@ export function helperConfig(config) {
     screenshotEnabled: c.screenshotEnabled,
     screenshotHotkey: c.screenshotHotkey,
     screenshotAutoCopy: c.screenshotAutoCopy,
+    screenshotStrokeWidth: c.screenshotStrokeWidth,
     pinSaveDir: c.pinSaveDir,
     pinHotkey: c.pinHotkey,
     pinClickThroughHotkey: c.pinClickThroughHotkey,

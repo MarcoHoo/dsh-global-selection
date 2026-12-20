@@ -53,6 +53,7 @@ export const Config = z.object({
   screenshotEnabled: z.boolean().default(true).volatile(),
   screenshotHotkey: z.string().default('Alt+Q').volatile(),
   screenshotAutoCopy: z.boolean().default(true).volatile(),
+  screenshotStrokeWidth: z.number().min(1).max(24).step(1).default(6).volatile(),
   pinSaveDir: z.string().default(DEFAULT_PIN_SAVE_DIR).volatile(),
   pinHotkey: z.string().default('Alt+W').volatile(),
   pinClickThroughHotkey: z.string().default('').volatile(),

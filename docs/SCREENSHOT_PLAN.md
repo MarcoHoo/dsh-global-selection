@@ -248,6 +248,7 @@ index.js (DSH Host) ── NDJSON stdio ──► GlobalSelection.exe (C# 5 / WP
 | `screenshotHotkey` | `Alt+Q` | 开始截图；空字符串禁用全局快捷键 |
 | `pinHotkey` | `Alt+W` | 剪贴板图片贴图（M3 启用）；空字符串禁用；M1 不注册 |
 | `screenshotAutoCopy` | `true` | 完成截图时默认复制到剪贴板（可改为只保存/贴图） |
+| `screenshotStrokeWidth` | `6` | 初始笔画粗细（1–24 的整数）；新开截图时使用，可在截图内临时调整当前值 |
 | `screenshotQuickSaveDir` | 空（默认 `图片\dsh-global-selection`） | 快速保存目录，可在设置页选择 |
 | `screenshotSaveFormat` | `png` | 首版 `png`；M4 再增加 `jpg` 选项 |
 | `screenshotIncludeCursor` | `false` | 是否把鼠标指针画进截图（M1 可不实现，仅保留设置位） |
@@ -649,3 +650,10 @@ M3 明确不做：贴图上再次标注、文本/HTML/颜色贴图、贴图分�
 
 - 用户反馈 11.16 的贴到屏幕图钉太大、与其他 icon 不协调。量测 96px 预览的暗像素包围盒：其他 12 个一级图标为 58–80px（marker 73×74，pencil 72×72，shape 80×74），而 Snipaste 原版图钉是 16×16 viewbox 的满幅斜向形状 → 96×96px，确实偏大。
 - 仅对 pin 的 4 个填充子路径加 `ScaleTransform(0.78, 0.78, 8, 8)`（围绕 16×16 中心，共用同一 transform），不改变 viewbox、布局、其他图标；缩放后量测为 75×75px（bbox 27,26–101,100），与 marker/pencil 等同一量级。重新构建 exe 393,728 bytes，SHA-256 `CAB6E5FA30D7CF7C034E9659B882C3D3DF052D33CE4CC650BBBBD00990228E59`，pid 74472，helper startup 正常。
+
+### 11.18 初始笔画粗细设置（2026-12-20）
+
+- 用户要求新增设置项，让用户自己调初始笔画粗细，并把默认 4 px 改为 6 px。新增配置 `screenshotStrokeWidth`（整数 1–24，默认 6）：`logic.js` 导出 `SCREENSHOT_STROKE_WIDTH_MIN/MAX/DEFAULT`，DEFAULTS/normalizeConfig/helperConfig 全链路；`index.js` Config 使用 `z.number().min(1).max(24).step(1).default(6).volatile()`。非法/越界值 normalize 回 6。
+- 设置 UI：`client.js` DEFAULTS/normalize 加 `screenshotStrokeWidth: 6`，ZH/EN 文案与 `commitScreenshotStrokeWidth` 校验（仅 1–24 的整数，否则 `screenshotStrokeWidthInvalid` 并返回 false）。`DraftRow` 放在截图组（完成时自动复制之后、贴图默认保存路径之前），值显示为字符串，`inputClass: is-number`（96px 右对齐）。新截图使用新值；当前截图的滚轮、1/2、[ ] 与样式面板仍可临时调整本次粗细，设置不会被修改。
+- 原生：`HelperConfig.ScreenshotStrokeWidth=6`（Clone、ApplyFrom 只接受 1–24 的 Json.Int、Describe 带 `screenshotStrokeWidth=`），`ScreenshotOverlayWindow.DefaultWidthPx` 改为 6；构造增加可选 `initialStrokeWidth` 参数（clamp 到 1–24），在 BuildVisualTree 之前设置 `_strokeWidth`；`ScreenshotController.StartSession` 传 `_cfg.ScreenshotStrokeWidth`，`DevState` 暴露 `configuredStrokeWidth`。
+- 验证：`node --test test/logic.test.mjs` 8/8（含 DEFAULT=6、边界 1/24、25 与 6.5 回退、helperConfig 含新键）；csc 构建成功 native/GlobalSelection.exe 394,240 bytes SHA-256 `3D711946A046C7D431962D21B9639C3523DB1D3942F475DA5D41F22BFD34A8A5`，pid 74332；重载后 helper.log 默认 `screenshotStrokeWidth=6`。实际设置页把该值改为 9 → helper.log config applied `screenshotStrokeWidth=9`；再改回 6 → helper.log `screenshotStrokeWidth=6`。临时 WPF harness 以 `ScreenshotOverlayWindow(..., 9)` 得 `CurrentWidthPx=9`，省略参数得 6，99 被夹到 24。用户随后确认实际测试通过。

@@ -4,6 +4,9 @@ import {
   BUILTIN_TRANSLATION_PROMPT,
   DEFAULTS,
   MAX_TEXT_CHARS,
+  SCREENSHOT_STROKE_WIDTH_DEFAULT,
+  SCREENSHOT_STROKE_WIDTH_MAX,
+  SCREENSHOT_STROKE_WIDTH_MIN,
   TARGETS,
   buildSystemPrompt,
   detectSourceLanguage,
@@ -21,6 +24,10 @@ test('target languages and default config stay aligned', () => {
   assert.equal(DEFAULTS.screenshotEnabled, true)
   assert.equal(DEFAULTS.screenshotHotkey, 'Alt+Q')
   assert.equal(DEFAULTS.screenshotAutoCopy, true)
+  assert.equal(DEFAULTS.screenshotStrokeWidth, 6)
+  assert.equal(SCREENSHOT_STROKE_WIDTH_DEFAULT, 6)
+  assert.equal(SCREENSHOT_STROKE_WIDTH_MIN, 1)
+  assert.equal(SCREENSHOT_STROKE_WIDTH_MAX, 24)
   assert.equal(DEFAULTS.pinSaveDir, '')
   assert.equal(DEFAULTS.pinHotkey, 'Alt+W')
   assert.equal(DEFAULTS.pinClickThroughHotkey, '')
@@ -44,6 +51,7 @@ test('normalizeConfig fills defaults and rejects bad enum values', () => {
     screenshotEnabled: 'no',
     screenshotHotkey: '  Alt+Q ',
     screenshotAutoCopy: 1,
+    screenshotStrokeWidth: 0,
     pinSaveDir: '  C:\\shots  ',
     pinHotkey: '  Alt+W ',
     pinClickThroughHotkey: '  Alt+F10 ',
@@ -62,6 +70,11 @@ test('normalizeConfig fills defaults and rejects bad enum values', () => {
   assert.equal(value.screenshotEnabled, true)
   assert.equal(value.screenshotHotkey, 'Alt+Q')
   assert.equal(value.screenshotAutoCopy, true)
+  assert.equal(value.screenshotStrokeWidth, 6)
+  assert.equal(normalizeConfig({ ...DEFAULTS, screenshotStrokeWidth: 1 }).screenshotStrokeWidth, 1)
+  assert.equal(normalizeConfig({ ...DEFAULTS, screenshotStrokeWidth: 24 }).screenshotStrokeWidth, 24)
+  assert.equal(normalizeConfig({ ...DEFAULTS, screenshotStrokeWidth: 25 }).screenshotStrokeWidth, 6)
+  assert.equal(normalizeConfig({ ...DEFAULTS, screenshotStrokeWidth: 6.5 }).screenshotStrokeWidth, 6)
   assert.equal(value.pinSaveDir, 'C:\\shots')
   assert.equal(value.pinHotkey, 'Alt+W')
   assert.equal(value.pinClickThroughHotkey, 'Alt+F10')
@@ -73,13 +86,14 @@ test('normalizeConfig fills defaults and rejects bad enum values', () => {
 
 test('helperConfig exposes only helper keys', () => {
   const helper = helperConfig({ ...DEFAULTS, model: 'x', translatePrompt: 'secret' })
-  assert.deepEqual(Object.keys(helper).sort(), ['appearance', 'autoCapture', 'enabled', 'hotkey', 'pinClickThroughHotkey', 'pinHistoryRetention', 'pinHotkey', 'pinSaveDir', 'screenshotAutoCopy', 'screenshotEnabled', 'screenshotHotkey', 'showSource', 'skipDSH', 'targetLanguage'])
+  assert.deepEqual(Object.keys(helper).sort(), ['appearance', 'autoCapture', 'enabled', 'hotkey', 'pinClickThroughHotkey', 'pinHistoryRetention', 'pinHotkey', 'pinSaveDir', 'screenshotAutoCopy', 'screenshotEnabled', 'screenshotHotkey', 'screenshotStrokeWidth', 'showSource', 'skipDSH', 'targetLanguage'])
   assert.equal('model' in helper, false)
   assert.equal('translatePrompt' in helper, false)
   assert.equal(helper.screenshotHotkey, 'Alt+Q')
   assert.equal(helper.pinHotkey, 'Alt+W')
   assert.equal(helper.pinClickThroughHotkey, '')
   assert.equal(helper.pinHistoryRetention, '7d')
+  assert.equal(helper.screenshotStrokeWidth, 6)
 })
 
 test('auto target: Chinese to English, other languages to Chinese', () => {

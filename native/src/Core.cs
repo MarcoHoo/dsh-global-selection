@@ -197,6 +197,7 @@ namespace DshGlobalSelection
         public bool ScreenshotEnabled = true;
         public string ScreenshotHotkey = "Alt+Q";
         public bool ScreenshotAutoCopy = true;
+        public int ScreenshotStrokeWidth = 6;
         public string PinSaveDir = "";
         public string PinHotkey = "Alt+W";
         public string PinClickThroughHotkey = "";
@@ -215,6 +216,7 @@ namespace DshGlobalSelection
             c.ScreenshotEnabled = ScreenshotEnabled;
             c.ScreenshotHotkey = ScreenshotHotkey;
             c.ScreenshotAutoCopy = ScreenshotAutoCopy;
+            c.ScreenshotStrokeWidth = ScreenshotStrokeWidth;
             c.PinSaveDir = PinSaveDir;
             c.PinHotkey = PinHotkey;
             c.PinClickThroughHotkey = PinClickThroughHotkey;
@@ -233,6 +235,7 @@ namespace DshGlobalSelection
             b = Json.Bool(cfg, "skipDSH"); if (b.HasValue) target.SkipDSH = b.Value;
             b = Json.Bool(cfg, "screenshotEnabled"); if (b.HasValue) target.ScreenshotEnabled = b.Value;
             b = Json.Bool(cfg, "screenshotAutoCopy"); if (b.HasValue) target.ScreenshotAutoCopy = b.Value;
+            int? iw = Json.Int(cfg, "screenshotStrokeWidth"); if (iw.HasValue && iw.Value >= 1 && iw.Value <= 24) target.ScreenshotStrokeWidth = iw.Value;
             string s = Json.Str(cfg, "hotkey");
             if (s != null) target.Hotkey = s.Trim();
             s = Json.Str(cfg, "screenshotHotkey");
@@ -264,7 +267,7 @@ namespace DshGlobalSelection
         {
             return "enabled=" + Enabled + " autoCapture=" + AutoCapture + " hotkey='" + Hotkey + "' appearance=" + Appearance
                 + " showSource=" + ShowSource + " skipDSH=" + SkipDSH + " targetLanguage=" + TargetLanguage
-                + " screenshotEnabled=" + ScreenshotEnabled + " screenshotHotkey='" + ScreenshotHotkey + "' screenshotAutoCopy=" + ScreenshotAutoCopy
+                + " screenshotEnabled=" + ScreenshotEnabled + " screenshotHotkey='" + ScreenshotHotkey + "' screenshotAutoCopy=" + ScreenshotAutoCopy + " screenshotStrokeWidth=" + ScreenshotStrokeWidth
                 + " pinSaveDir='" + PinSaveDir + "'"
                 + " pinHotkey='" + PinHotkey + "' pinClickThroughHotkey='" + PinClickThroughHotkey + "'"
                 + " pinHistoryRetention='" + PinHistoryRetention + "'";

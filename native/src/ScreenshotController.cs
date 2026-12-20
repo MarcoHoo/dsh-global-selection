@@ -142,7 +142,7 @@ namespace DshGlobalSelection
                 _lastAction = "started";
                 _lastError = "";
                 Palette p = Theme.Resolve(_cfg.Appearance);
-                ScreenshotOverlayWindow w = new ScreenshotOverlayWindow(snap.Image, snap.Bounds, p, _cfg.ScreenshotAutoCopy);
+                ScreenshotOverlayWindow w = new ScreenshotOverlayWindow(snap.Image, snap.Bounds, p, _cfg.ScreenshotAutoCopy, _cfg.ScreenshotStrokeWidth);
                 w.CopyRequested += delegate { OnCopyRequested(); };
                 w.SaveRequested += delegate { OnSaveRequested(); };
                 w.PinRequested += delegate { OnPinRequested(); };
@@ -513,6 +513,7 @@ namespace DshGlobalSelection
             d["hotkeyRegistered"] = IsHotkeyRegistered;
             d["hotkeyError"] = HotkeyError;
             d["autoCopy"] = _cfg.ScreenshotAutoCopy;
+            d["configuredStrokeWidth"] = _cfg.ScreenshotStrokeWidth;
             d["active"] = _overlay != null;
             d["overlayVisible"] = _overlay != null && _overlay.IsVisible;
             d["phase"] = _overlay != null ? _overlay.Phase : "idle";
