@@ -13,10 +13,15 @@ const messages = code => JSON.parse(read('i18n/' + code + '.json'))
 const locales = Object.keys(UI_LANGUAGES)
 
 test('plugin titles match the tray and README in Chinese and English', () => {
-  for (const [lang, code, doc] of [['zh', 'zh-CN', 'README.md'], ['en', 'en-US', 'README.en.md']]) {
+  for (const [lang, code, doc, other] of [
+    ['en', 'en-US', 'README.md', 'README.zh.md'],
+    ['zh', 'zh-CN', 'README.zh.md', 'README.md'],
+  ]) {
     const { title } = JSON.parse(read('locale/' + lang + '.json')).meta
     assert.equal(messages(code).appTitle, title)
-    assert.ok(read(doc).startsWith('# ' + title + ' · '))
+    const guide = read(doc)
+    assert.ok(guide.startsWith('# ' + title + ' · '))
+    assert.ok(guide.includes('](' + other + ')'))
   }
 })
 

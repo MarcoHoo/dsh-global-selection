@@ -1,226 +1,233 @@
-# 划词翻译与截图录屏 · dsh-screenkit
+# Translate, Screenshot & Record · dsh-screenkit
 
-[English](README.en.md) · **v1.3.1** · [更新日志](CHANGELOG.md) · [设置](#设置) · [常见问题](#常见问题)
+**English** · [简体中文](README.zh.md) · **v1.3.1** · [Changelog](CHANGELOG.md) · [Settings](#settings) · [Troubleshooting](#troubleshooting)
 
-在 Windows 上用一个 DeepSeek Harness（DSH）插件完成**划词翻译、截图和录屏**。选中文字即可翻译、复制原文或回看历史，界面和翻译目标均支持 66 种语言及地区版本。按 `Alt+Q` 框选后，可以标注截图、把图片置顶到桌面，也可以直接录制 MP4 视频或 GIF 动图。
+**Translate selected text, take screenshots and record your screen** with one DeepSeek Harness (DSH) plugin for Windows. Select text to translate it, copy the original or review your history. The interface and translation targets support 66 languages and regional variants. Press `Alt+Q` and select an area to annotate a screenshot, pin it above other windows, or record an MP4 video or animated GIF.
 
-翻译使用 DSH 已配置的模型。截图、贴图、录屏文件和历史记录都保存在本机。
+Translation uses the model configured in DSH. Screenshots, pinned images, recordings and history stay on your device.
 
-| 想做什么 | 默认操作 |
+| Task | Default action |
 | --- | --- |
-| [翻译或复制文字](#划词翻译) | 选中文字后点击悬浮条，或按 `Alt+Shift+T` 手动唤起 |
-| [截取并标注一块区域](#截图与标注) | `Alt+Q`，拖出选区。按 `Enter` 复制，按 `Ctrl+S` 另存为 PNG |
-| [把截图留在屏幕上](#桌面贴图) | 框选后按 `Alt+W`，也可以点图钉、按 `Ctrl+T` 或单击鼠标中键 |
-| [找回贴图或截图](#找回贴图) | 在截图模式外反复按 `Alt+W`，每次恢复一张 |
-| 直接贴出剪贴板图片 | 右键点击托盘图标，选择「从剪贴板贴图」 |
-| [录制 MP4 或 GIF](#录屏) | `Alt+Q` 框选后切到「录屏」，点击三角形开始。再按 `Alt+Q` 停止并保存 |
+| [Translate or copy text](#translate-selected-text) | Select text and use the toolbar, or press `Alt+Shift+T` to open it manually |
+| [Capture and annotate a region](#capture-and-annotate) | Press `Alt+Q` and drag. Press `Enter` to copy or `Ctrl+S` to save a PNG |
+| [Keep a screenshot on screen](#pin-images) | With a region selected, press `Alt+W` or `Ctrl+T`, click the pin button or middle-click |
+| [Bring back a pin or screenshot](#restore-an-image) | Outside the screenshot editor, press `Alt+W` once per image |
+| Pin the clipboard image immediately | Right-click the tray icon and choose **Pin image from clipboard** |
+| [Record MP4 or GIF](#screen-recording) | Press `Alt+Q`, select an area, choose **Video** and click the triangle. Press `Alt+Q` again to stop and save |
 
-## 安装与启动
+## Installation
 
-1. 准备 Windows 10/11 x64、.NET Framework 4.8 和兼容 `^0.3.0-rc.2` 的 DSH。
-2. 使用本地目录安装时，下载并解压 [v1.3.1 完整插件 ZIP](https://github.com/MarcoHoo/dsh-screenkit/releases/download/v1.3.1/dsh-screenkit-v1.3.1.zip)。在 DSH 的「插件 → 添加插件」中选择包含 `package.json` 和 `cordis.patch.yml` 的目录。
-3. 启用「划词翻译与截图录屏」。托盘出现插件图标后即可使用。完整包已经包含 Windows 助手，DSH 会自动启动它。
+1. Use Windows 10/11 x64 with .NET Framework 4.8 and a DSH version compatible with `^0.3.0-rc.2`.
+2. To install from a local directory, extract the [complete v1.3.1 plugin ZIP](https://github.com/MarcoHoo/dsh-screenkit/releases/download/v1.3.1/dsh-screenkit-v1.3.1.zip). In DSH, open **Plugins → Add plugin** and choose the folder containing `package.json` and `cordis.patch.yml`.
+3. Enable **Translate, Screenshot & Record**. The archive includes the Windows helper. DSH starts it automatically and a tray icon appears when it is ready.
 
-插件 ID、ZIP 内的目录名和默认数据目录名均为 `dsh-screenkit`。Windows 助手位于 `native\dsh-screenkit.exe`。
+The plugin ID, the folder inside the ZIP and the default data folder are all named `dsh-screenkit`. The Windows helper is `native\dsh-screenkit.exe`.
 
-### 从 v1.3.0 或更早的版本升级
+### Upgrading from v1.3.0 or earlier
 
-1. 结束录屏，保存需要保留的贴图，记下自定义设置、保存路径和截图保留期限。停用旧插件并退出 DSH。
-2. 在 `%LOCALAPPDATA%` 下找到与旧版插件 ID 同名的目录（旧版 `package.json` 的 `name` 字段）。备份该目录。若新目录尚不存在，可将旧目录改名为 `dsh-screenkit`。若两者都存在，请先备份两边，分别检查 `history.json`、`pin-history` 和 `Recordings`，避免覆盖同名文件。
-3. 将新版解压到独立目录，按上面的步骤添加。DSH 会按新 ID 加载配置，请重新确认自定义目录、快捷键和截图保留期限。只启用一个版本，避免快捷键冲突。
+1. Stop recording, save any pins you need and note your preferences, custom folders and screenshot retention period. Disable the old plugin and quit DSH.
+2. In `%LOCALAPPDATA%`, find the folder named after the old plugin ID (the `name` field in its `package.json`). Back it up. If the new folder does not exist, rename the old one to `dsh-screenkit`. If both exist, back up both and check `history.json`, `pin-history` and `Recordings` before copying files. Avoid overwriting files with matching names.
+3. Extract the new ZIP into a separate folder and add it as described above. DSH loads settings under the new ID. Review your custom folders, hotkeys and screenshot retention period. Keep only one version enabled to avoid hotkey conflicts.
 
-## 划词翻译
+## Translate selected text
 
-在浏览器、文档或聊天窗口选中文字。拖选、双击或三击后，光标旁会出现悬浮条。也可以先选中文字，再按 `Alt+Shift+T`。
+Drag to select text, double-click a word or triple-click in a browser, document or chat window. The toolbar appears beside the pointer. You can also select text and press `Alt+Shift+T`.
 
-![选中文字后，悬浮条提供翻译、复制和历史三个操作](docs/screenshots/toolbar.png)
+![Selection toolbar with Translate, Copy and History buttons](docs/screenshots/toolbar-en.png)
 
-- **翻译**调用 DSH 的模型，在卡片中逐步显示译文。可以停止、重试或复制译文。
-- **复制**直接复制选中的原文。**历史**打开最近一次翻译。这两项都不发起新的模型请求。
-- 悬浮条默认显示 **10 秒**，每次唤起重新计时。设置为 `0` 可关闭自动隐藏。计时只影响悬浮条，阅读长译文时卡片不会因此消失。
+- **Translate** streams the result from your DSH model into a card. You can stop, retry or copy the translation.
+- **Copy** puts the original text on the clipboard. **History** opens the most recent translation. Neither action makes a new model request.
+- The toolbar hides after **10 seconds** by default. Each selection restarts the timer. Set the duration to `0` to disable automatic dismissal. This timer leaves the translation card open.
 
-![深色译文卡片，左侧为翻译历史，右侧为原文、译文和复制按钮](docs/screenshots/translation-card.png)
+![Dark translation card showing the Spanish source, its English translation and the history sidebar](docs/screenshots/translation-card-en.png)
 
-### 选择语言
+### Choose a language
 
-**界面语言**和**翻译目标语言**各支持 66 种语言及地区版本。设置页和译文卡片的目标语言菜单都能搜索。试试输入「日语」「日本語」「Japanese」或 `ja-JP`，用方向键选择、`Enter` 确认、`Esc` 关闭。
+The interface and translation target each support 66 languages and regional variants. Search for a target in settings or on the translation card. Try “Japanese”, “日本語”, “日语” or `ja-JP`. Use the arrow keys to navigate, `Enter` to choose and `Esc` to close the menu.
 
-| 选项 | 使用方式 |
+| Option | Behaviour |
 | --- | --- |
-| 界面语言 → 自动检测 | 跟随系统语言，无法匹配时使用英语。也可手动指定。设置页、悬浮条、卡片、截图编辑器、贴图和托盘菜单一起切换 |
-| 翻译目标语言 → 自动判断 | 新翻译跟随当前界面语言。例如界面为简体中文，目标就是简体中文。内置提示词要求同语言原文保持不变 |
-| 固定目标语言 | 在设置页指定默认目标，之后切换界面语言也不会改变它 |
-| 临时重译 | 点击卡片标题栏的目标语言，选择新目标后立即重译当前原文。本次运行会记住选择，在设置中更改默认目标后，下次划词使用新设置 |
+| Interface language → Detect automatically | Uses the system language, falling back to English. You can also choose a language manually. Settings, toolbar, card, editor, pins and tray menu update together |
+| Translation target → Auto | New requests use the current interface language. For example, an English interface gives you English translations. The built-in prompt asks the model to preserve text already in the target language |
+| Fixed target | Set a default target in settings. It stays selected when the interface language changes |
+| Translate again | Choose another target in the card title bar to translate the current source again. The choice lasts for this session. If you change the default in settings, the next selection uses the new default |
 
-仅切换界面语言不会重译内容或改写历史。语言文件随插件安装，切换界面无需联网。DSH 插件列表与 Windows 系统对话框使用各自的语言设置。
+Switching the interface language alone leaves existing translations and history intact. The language files are bundled and work offline. The DSH plugin list and Windows system dialogs use their own language settings.
 
 <details>
-<summary>查看浅色外观、长文本对照与窗口操作</summary>
+<summary>Light theme, longer passages and window controls</summary>
 
-![浅色译文卡片](docs/screenshots/translation-card-light.png)
+![Translation card in the light theme](docs/screenshots/translation-card-light-en.png)
 
-拖动标题栏移动窗口，拖动右下角调整大小。拖动原文框下边缘改变原文区高度，双击边缘复原。长文本底部的渐隐提示还有内容，滚动到底后消失。
+Drag the title bar to move the card or its bottom-right corner to resize it. Drag the lower edge of the source panel to change its height and double-click that edge to reset it. A fade indicates more text below and disappears when you reach the end.
 
-![拉高原文区后，卡片同时显示更多原文与可滚动的译文](docs/screenshots/translation-card-source-expanded.png)
+![Expanded source panel with independently scrollable source text and translation](docs/screenshots/translation-card-source-expanded-en.png)
 
-本次运行会记住位置、大小与原文区高度。双击标题栏可重置布局。按 `Esc`、点窗口外或点关闭按钮可关闭卡片，正在进行的翻译也会取消。
+The card remembers its position, size and source height during the session. Double-click the title bar to reset the layout. Press `Esc`, click outside or use the close button to close the card and cancel any pending translation.
 
 </details>
 
-## 截图与标注
+## Capture and annotate
 
-按 `Alt+Q` 或在托盘选择「截图…」。桌面冻结后，按住鼠标左键拖出选区。拖动蓝框上的 **8 个圆点**调整边界，左上角显示最终导出的像素尺寸。
+Press `Alt+Q` or choose **Screenshot** from the tray. Once the desktop freezes, drag to select a region. Adjust its edges and corners with the **eight round handles**. The label above the upper-left corner shows the export dimensions in pixels.
 
-![截图编辑器中选中了 905 × 1424 像素的区域，底部展开直线和颜色面板，红线标出两段文字](docs/screenshots/screenshot-editor.png)
+![The editor shows a 905 × 1424 pixel selection, two red underlines, a line tool and its colour palette](docs/screenshots/screenshot-editor.png)
 
-*图中的选区为 905 × 1424 px。要画出同样的红色下划线，点箭头工具，在下方选直线和红色，按住 `Shift` 水平拖动。*
+*The selection measures 905 × 1424 px. To reproduce the underlines, click the arrow tool, choose the straight line and red swatch, then hold `Shift` while dragging horizontally.*
 
-### 调整选区与标注
+### Adjust the region and annotations
 
-- **移动或重选**。再次点击当前工具即可退出绘制。拖动选区内部可移动蓝框。在框外单击，松开鼠标后恢复原选区。在框外拖出新区域即可重选。已有标注会留在原处，框外部分变暗，导出时只保留最终选区内的内容。
-- **逐像素微调**。方向键移动选区，`Ctrl+方向键` 扩大，`Shift+方向键` 缩小，每次 1 px。
-- **修改标注**。最后绘制的非文字标注可以拖动，用手柄拉伸或按 `Delete` 删除。点已提交的文字可重新编辑。`Ctrl+Z` 撤销，`Ctrl+Y` 重做，`Ctrl+Shift+Z` 清除全部标注。
+- **Move or reselect.** Click the active tool again to stop drawing. Drag inside the selection to move it. Clicking outside restores the selection on release. Drag outside to select a new area. Annotations stay in place. Parts outside the selection appear dimmed and are excluded from the export.
+- **Fine-tune by one pixel.** Use the arrow keys to move the selection, `Ctrl+Arrow` to expand it and `Shift+Arrow` to shrink it.
+- **Edit a mark.** Drag the last non-text annotation to move it, use its handles to resize it or press `Delete` to remove it. Click previously committed text to edit it again. Use `Ctrl+Z` to undo, `Ctrl+Y` to redo and `Ctrl+Shift+Z` to clear all annotations.
 
-| 工具 | 操作 |
+| Tool | Controls |
 | --- | --- |
-| 形状、箭头和直线 | `R` 选矩形，`A` 选箭头。`Tab` 在矩形与椭圆、箭头与直线之间切换。形状可切换描边与实心填充。按住 `Shift` 可画正方形、圆或按 45° 对齐的线 |
-| 铅笔与马克笔 | `B` 选铅笔，或点击马克笔高亮正文。用色板选色，滚轮、`1` / `2` 或 `[` / `]` 调整粗细 |
-| 马赛克与高斯模糊 | 按 `M` 后拖出矩形，用 `Tab` 切换效果。调整类型或强度只影响当前带手柄的区域，其他区域保留各自设置 |
-| 文字 | `T` 开始输入。可选字体、字号、颜色、白色描边，`Ctrl+B` 加粗，`Ctrl+I` 斜体。拖边框移动、拖角等比缩放、拖顶部手柄旋转，按住 `Shift` 每 15° 对齐 |
-| 橡皮擦 | `E` 擦除经过的标注，露出原始截图内容，可撤销 |
+| Shapes, arrows and lines | `R` selects the rectangle and `A` selects the arrow. `Tab` switches rectangle/ellipse or arrow/line. Choose a solid fill or outline. Hold `Shift` for squares, circles or lines snapped to 45° increments |
+| Pencil and marker | Press `B` for the pencil or click the marker to highlight text. Choose a colour and use the wheel, `1` / `2` or `[` / `]` to adjust stroke width |
+| Mosaic and Gaussian blur | Press `M` and drag out a rectangle. `Tab` switches the effect. Changing the type or strength affects only the region with visible handles |
+| Text | Press `T` to type. Choose a font, size, colour or white outline. Use `Ctrl+B` for bold and `Ctrl+I` for italic. Drag the border to move, a corner to scale or the top handle to rotate. Hold `Shift` to snap to 15° increments |
+| Eraser | Press `E` and drag through annotations to reveal the original pixels. You can undo erasing |
 
-输入文字时，输入框随内容扩展。按 `Enter` 换行，`Ctrl+Enter` 或点框外提交，`Esc` 取消本次文字编辑。
+The text box grows as you type. Press `Enter` for a line break, `Ctrl+Enter` or click outside to commit, and `Esc` to cancel the current text edit.
 
-### 完成截图
+### Finish a screenshot
 
-| 操作 | 结果 |
+| Action | Result |
 | --- | --- |
-| `Enter`、`Ctrl+C` 或复制按钮 | 把选区与标注合成 PNG，复制到剪贴板 |
-| `Ctrl+S` 或保存按钮 | 选择 PNG 的保存位置。默认还会复制到剪贴板，可在设置中关闭 |
-| `Alt+W`、`Ctrl+T`、鼠标中键或图钉 | 在选区原位生成一张置顶贴图，保留原剪贴板内容 |
-| `Esc`、右键或取消按钮 | 取消截图，不生成历史文件。正在编辑文字时先退出文字编辑 |
+| `Enter`, `Ctrl+C` or Copy | Copy the final selection and its annotations to the clipboard as a PNG |
+| `Ctrl+S` or Save | Choose where to save a PNG. Saving also copies it by default. This can be turned off in settings |
+| `Alt+W`, `Ctrl+T`, middle-click or the pin button | Pin the selection in place and leave the clipboard unchanged |
+| `Esc`, right-click or Cancel | Cancel without creating a history file. While typing, exit the text editor first |
 
-**截图历史**会自动保存每次成功复制、保存或贴出的截图，包括其中的标注。即使只按 `Enter` 复制，电脑上也会保留一份 PNG。可在[本地历史](#本地历史)查看目录与清理规则。
+**Screenshot history** automatically saves an annotated PNG after a successful copy, save or pin. Even pressing `Enter` just to copy a region leaves a local file. See [Local history](#local-history) for the folder and retention options.
 
-### 桌面贴图
+### Pin images
 
-框选一张图后按 `Alt+W`，再用 `Alt+Q` 截取第二张。把两张图拖到需要的位置，分别滚动鼠标滚轮，就能对照阅读。
+Capture a region and press `Alt+W` to pin it. Press `Alt+Q` again to capture a second region. Drag the two pins into place and scroll over each one to compare details at different sizes.
 
-![桌面上同时置顶两张带红色标注的贴图，后方贴图显示大小 83%，前方贴图显示大小 91%](docs/screenshots/pinned-images.png)
+![Two annotated images pinned above the desktop, with 83% shown on the rear image and 91% on the front image](docs/screenshots/pinned-images.png)
 
-*两张贴图左上角分别显示「大小: 83%」和「大小: 91%」。比例随缩放实时更新，指的是显示大小相对原图的百分比。*
+*The back image is displayed at 83% of its original size and the front one at 91%. Each upper-left label updates independently as you zoom.*
 
-| 操作 | 效果 |
+| Control | Result |
 | --- | --- |
-| 左键拖动 | 移动当前贴图。可同时放置最多 50 张，选中的一张带蓝色光晕 |
-| 滚轮向上或向下、`+` / `-` | 固定贴图左上角缩放，范围 10%–400%。靠近屏幕边缘时自动保留可拖动的区域。停止后恢复高清显示和外发光 |
-| `Ctrl+滚轮` 或按住 `Ctrl` 再按 `+` / `-` | 调整不透明度，范围 10%–100% |
-| `1` / `2`，`3` / `4` | 分别顺时针或逆时针旋转 90°，水平或垂直翻转 |
-| 单击中键 | 保持左上角不动，大小和不透明度都恢复为 100%，保留旋转与翻转 |
-| 右键菜单 | 复制、另存为 PNG、切换鼠标穿透或关闭 |
-| 双击、`Esc` 或 `Ctrl+W` | 关闭当前贴图 |
+| Left-drag | Move the pin. Up to 50 images can stay on top at once. A blue glow identifies the selected pin |
+| Mouse wheel or `+` / `-` | Zoom from 10% to 400% with the top-left corner fixed. Full-quality scaling and the glow return when scrolling stops |
+| `Ctrl+wheel` or hold `Ctrl` and press `+` / `-` | Adjust opacity from 10% to 100% |
+| `1` / `2` and `3` / `4` | Rotate 90° clockwise or anticlockwise, or flip horizontally or vertically |
+| Middle-click | Reset size and opacity to 100%, keeping the top-left corner fixed and preserving rotation and flips |
+| Right-click | Copy, save as PNG, toggle click-through or close |
+| Double-click, `Esc` or `Ctrl+W` | Close this pin |
 
-**复制和另存为**保留原图像素和旋转、翻转结果。屏幕缩放、不透明度、边框、光晕和比例标签都不会写入图片。
+**Copy and Save** preserve the original pixel resolution with rotations and flips applied. The display scale, opacity, border, glow and percentage label stay out of the output.
 
-**鼠标穿透**让你隔着贴图操作下方窗口。开启后，右键也会穿透。可从托盘选择「取消全部贴图的鼠标穿透」，或设置穿透切换快捷键。托盘还可一次隐藏或显示全部贴图。
+**Allow clicks through this image** lets you work in the window underneath. Right-clicks also pass through. Use **Restore clicks on all images** in the tray or set a click-through hotkey to regain control. The tray menu can also hide and show all pins at once.
 
-#### 找回贴图
+#### Restore an image
 
-拖动或缩放时，贴图会在一块屏幕的工作区内至少保留 60 × 60 像素。小于 60 像素的边会完整保留。
+Dragging or zooming leaves at least 60 × 60 pixels within one monitor's work area. If either dimension is smaller than 60 pixels, that dimension stays fully visible.
 
-在截图模式外，按 `Alt+W` 优先将完全离屏的贴图移到鼠标附近，每次一张。没有离屏贴图时，按**截图时间从新到旧**逐张取回历史，关闭顺序不影响排序。
+Outside the screenshot editor, `Alt+W` first brings any fully off-screen pins back near the pointer, one per press. Once all pins are on screen, it restores screenshots **newest capture first**, regardless of the order in which you closed the pins.
 
-- 已打开的贴图会跳过，关闭后可再次取回。最近关闭的 32 张贴图会保留位置、缩放、旋转、翻转和不透明度。
-- 重启助手后，从磁盘中最新的截图开始取回。
-- 历史取完后，再按 `Alt+W` 会把剪贴板图片贴到鼠标附近。想跳过历史，直接从托盘选择「从剪贴板贴图」。
+- Open pins are skipped until you close them. The last 32 pins you closed keep their position, scale, rotation, flips and opacity.
+- After the helper restarts, recall begins with the newest screenshot on disk.
+- Once history runs out, press `Alt+W` to pin the clipboard image near the pointer. To skip history entirely, choose **Pin image from clipboard** from the tray.
 
-## 录屏
+## Screen recording
 
-按 `Alt+Q` 框选，点击左侧「录屏」，即可沿用截图选区。选区可以跨相邻显示器，但不能包含屏幕之间的空白。
+Press `Alt+Q`, select an area and choose **Video** on the left to keep the same selection. The area can span adjacent monitors if every pixel is on a display.
 
-![从上到下分别为截图、高清 MP4 和高清 GIF 工具栏。选 GIF 后两个声音按钮及设备菜单均置灰。](docs/screenshots/recording-toolbar-plan.png)
+![Screenshot, HD MP4 and HD GIF toolbars, from top to bottom. Both audio controls and device menus are disabled for GIF.](docs/screenshots/recording-toolbar-plan-en.png)
 
-1. **选择格式和声音。** 默认录制高清 MP4，系统声音开启，麦克风关闭。点声音图标可开关，点旁边的箭头可换设备。系统声音包括所选播放设备上的通知声。GIF 无声，两路声音及设备菜单均不可选。切回 MP4 会恢复本次的声音设置。
-2. **确认画面并开始。** 点击右侧三角形，倒数 3 秒后开始录制。倒数时按 `Esc` 可返回选区。**截图里的马赛克和模糊不会遮住实时画面。**
-3. **暂停或结束。** 在控制条或托盘菜单中暂停、继续。点「停止并保存」或再按截图快捷键即可结束。全屏录制时控制条隐藏，仍可用快捷键或托盘操作。
+1. **Choose a format and audio sources.** The default is HD MP4 with system audio on and the microphone off. Click an audio icon to toggle it or use the arrow to choose a device. System audio includes notifications on the selected output. GIF is silent and disables both audio controls and device menus. Switching back restores your MP4 audio settings.
+2. **Check the area and start.** Click the triangle on the right. Recording begins after a three-second countdown. Press `Esc` during the countdown to return to the selection. **Screenshot blur and mosaic do not hide live content.**
 
-### 选择清晰度
+   ![Countdown with the Alt+Q shortcut, tray controls and Cancel countdown button](docs/screenshots/recording-countdown-en.png)
 
-在[设置](#设置)的「录屏 → 默认录制清晰度」中选择常用档位，下次打开选区时生效。只想临时调整时，点击工具栏中的画质菜单。MP4 和 GIF 分别记住当前选区的选择，不会改写默认值。
+3. **Pause or finish.** Pause or resume from the control bar or tray menu. Choose **Stop & save** or press the screenshot hotkey again to finish. For full-screen recording, use the hotkey or tray menu while the control bar is hidden.
 
-| 默认录制清晰度 | MP4（目标 30 帧/秒） | GIF（循环播放） |
+   ![Recording control bar with elapsed time, Pause and Stop & save](docs/screenshots/recording-controls-en.png)
+
+### Choose recording quality
+
+In [Settings](#settings), choose **Screen recording → Default recording quality**. The setting applies to the next selection. To change quality just for the current selection, use the toolbar menu. MP4 and GIF remember separate choices for that selection.
+
+| Default recording quality | MP4 (target 30 fps) | GIF (loops automatically) |
 | --- | --- | --- |
-| 标清 | 最高 1280 × 720 | 最长边 800 像素，10 帧/秒 |
-| **高清（默认）** | **最高 1920 × 1080** | **最长边 1280 像素，15 帧/秒** |
-| 原画 | 保留选区尺寸 | 使用高清 |
+| SD | Up to 1280 × 720 | Up to 800 px on the long edge at 10 fps |
+| **HD (default)** | **Up to 1920 × 1080** | **Up to 1280 px on the long edge at 15 fps** |
+| Full | Original selection size | Uses HD |
 
-竖屏时 MP4 的宽高上限对调。大选区等比缩小，小选区不放大。MP4 编码需要偶数尺寸时，会在右侧或下方复制边缘像素补齐。
+For portrait selections, MP4 swaps the width and height limits. Large areas scale down proportionally and smaller areas retain their size. If MP4 needs even dimensions, the encoder repeats the last column or row of pixels.
 
-### 保存与恢复
+### Save and recover recordings
 
-两个格式都使用设置中的录屏目录，文件名以 `Recording_` 开头。录屏结束后，在右下角的保存提示中点击「播放」或「打开文件夹」。录屏文件不进入 `Alt+W` 截图历史。
+Both formats use the recording folder and the `Recording_` filename prefix. Choose **Play** or **Open folder** in the notification at the bottom right after saving. Recordings stay separate from the `Alt+W` screenshot history.
 
-如果录制意外中断，助手启动时会检查当前录屏目录。右键托盘图标，在「未完成的录屏」中尝试恢复或清理。未封装完成的 MP4 可能无法恢复。中断的 GIF 可将完整帧另存为动图，原临时文件保留，清理前需要确认。
+![Recording saved notification with the MP4 filename, duration, Play, Open folder and Close](docs/screenshots/recording-saved-en.png)
 
-## 设置
+After an interruption, the helper checks the configured folder at startup. Right-click the tray icon and open **Unfinished recordings** to recover or remove files. MP4 files missing a movie header may be unrecoverable. Complete GIF frames can be saved to a new animation. The original partial file stays in place until you confirm deletion.
 
-打开 DSH「插件 → 已安装 → 划词翻译与截图录屏」。顶部选择界面语言，下方分为「划词翻译」「截图」和「录屏」。右上角的组件开关控制整个插件。划词和截图可单独启用，录屏使用截图入口。
+## Settings
 
-| 划词翻译 | 默认值与用法 |
+Open **Plugins → Installed → Translate, Screenshot & Record** in DSH. Below the interface language, you’ll find settings for translation, screenshots and screen recording. The switch at the top right controls the entire plugin. You can enable translation and screenshots independently. Recording uses the screenshot tool.
+
+| Selection translation | Defaults and options |
 | --- | --- |
-| 启用划词功能、选中后自动弹出 | 默认都开启。关闭自动弹出仍可用快捷键。托盘可以暂停或继续划词 |
-| 划词悬浮条显示时长（秒） | 0–3600 的整数，默认 10。按 `Enter` 或移出输入框保存 |
-| 唤起快捷键、在 DSH 窗口内不弹出 | 默认 `Alt+Shift+T`。默认跳过 DSH，避免与内置菜单重叠 |
-| 在译文中显示原文、弹窗外观 | 默认显示原文、深色外观。也可选浅色或跟随系统 |
-| 高级设置 | 可指定模型提供方和模型 ID。自定义提示词中的 `{target}` 会替换为目标语言，省略时自动补上目标说明。按 `Ctrl+Enter` 或移出输入框保存 |
+| Enable selection actions, Show after selecting | Both on. Disable automatic display to use just the hotkey. You can pause and resume selection from the tray |
+| Toolbar display time (seconds) | Whole seconds from 0 to 3600, default 10. Press `Enter` or leave the field to save |
+| Capture hotkey, Skip DSH windows | `Alt+Shift+T`. DSH windows are skipped by default to avoid overlapping menus |
+| Show source text in results, Popup appearance | Source visible, dark theme. Light and system themes are also available |
+| Advanced settings | Override the model provider and model ID or set a custom prompt. `{target}` expands to the target language. If omitted, a target instruction is appended. Press `Ctrl+Enter` or leave the field to save |
 
-| 截图 | 默认值与用法 |
+| Screenshot | Defaults and options |
 | --- | --- |
-| 启用截图与贴图功能 | 默认开启。关闭时注销相关快捷键并关闭所有贴图，磁盘历史仍按保留时间管理 |
-| 截图快捷键、贴图快捷键 | 默认 `Alt+Q` 和 `Alt+W`。清空快捷键后仍可用托盘入口 |
-| 鼠标穿透切换快捷键 | 默认留空。设置后可切换光标下贴图的穿透状态。光标下无贴图时取消全部穿透 |
-| 完成时自动复制到剪贴板 | 默认开启。关闭后另存 PNG 不再复制，明确执行复制的操作仍有效 |
-| 初始笔画粗细 | 1–24 px，默认 6 px。也用作马赛克颗粒、模糊强度和橡皮擦的初值 |
-| 初始字体、初始字体大小 | 默认 Microsoft YaHei UI，30 px。可选本机已安装的字体，字号范围 6–300 px |
-| 贴图默认保存路径、贴图历史保留时间 | 可填写绝对路径，点「打开文件夹」查看历史。默认保留 7 天 |
+| Enable screenshots and pinning | On. Turning it off unregisters the relevant hotkeys and closes all pins. Files on disk keep their retention settings |
+| Screenshot hotkey, Pin hotkey | `Alt+Q` and `Alt+W`. Clear either shortcut to use the tray instead |
+| Click-through toggle hotkey | Unset. Toggles the pin under the pointer or restores clicks on all pins if none is underneath |
+| Copy to clipboard on completion | On. Turn off to save PNGs without copying. Explicit copy commands still work |
+| Initial stroke width | 1–24 px, default 6 px. Also sets the initial mosaic size, blur strength and eraser width |
+| Initial font, Initial text font size | Microsoft YaHei UI, 30 px. Choose an installed font and a size from 6 to 300 px |
+| Pin default save path, Pin history retention | Enter an absolute path or open the current folder. The default retention period is 7 days |
 
-| 录屏 | 默认值与用法 |
+| Screen recording | Defaults and options |
 | --- | --- |
-| 默认录制清晰度 | 标清、高清或原画，默认高清。选原画时 GIF 使用高清。详见[各档尺寸和帧率](#选择清晰度) |
-| 录屏默认保存路径 | 填写完整文件夹路径，例如 `D:\Recordings`，按回车或移出输入框保存。点「打开文件夹」查看视频。修改从下次录屏生效，已有文件保留在原处 |
+| Default recording quality | Choose SD, HD (default) or Full. GIF uses HD when you select Full. See [dimensions and frame rates](#choose-recording-quality) |
+| Recording save folder | Enter a full folder path such as `D:\Recordings` and press Enter or leave the field to save. Select **Open folder** to view the videos. The new path applies to future recordings. Existing files stay in place |
 
-## 本地历史
+## Local history
 
-| 数据 | 默认位置 | 保存与清理 |
+| Data | Default location | Storage and cleanup |
 | --- | --- | --- |
-| 翻译历史 | `%LOCALAPPDATA%\dsh-screenkit\history.json` | 保存原文、译文、目标语言、模型和时间等，最多 100 条。同一原文再次翻译后更新并置顶。悬停侧栏条目，点击垃圾桶可立即删除 |
-| 截图历史 | `%LOCALAPPDATA%\dsh-screenkit\pin-history\` | 成功截图保存为带时间戳的 PNG。没有历史文件的贴图（如剪贴板图片）在普通关闭时也会保存 |
-| 录屏 | `%LOCALAPPDATA%\dsh-screenkit\Recordings\` | MP4 和 GIF 单独保存，截图历史的保留时间不影响录屏 |
-| 运行日志 | `%LOCALAPPDATA%\dsh-screenkit\` 下的 `helper.log` 与 `host.log` | 用于排查快捷键、选区读取与模型调用问题，不写入所选原文、译文或提示词 |
+| Translation history | `%LOCALAPPDATA%\dsh-screenkit\history.json` | Up to 100 entries with source, translation, target, model and time. Retranslating the same text updates the entry and moves it to the top. Hover over a title and click the trash icon to delete it immediately |
+| Screenshot history | `%LOCALAPPDATA%\dsh-screenkit\pin-history\` | Completed screenshots are saved as timestamped PNGs. Pins without an existing history file, such as clipboard images, are also saved when closed individually |
+| Screen recordings | `%LOCALAPPDATA%\dsh-screenkit\Recordings\` | MP4 and GIF files are independent of screenshot history retention |
+| Logs | `helper.log` and `host.log` in `%LOCALAPPDATA%\dsh-screenkit\` | Used to diagnose hotkeys, selection capture and model calls. Selected text, translations and prompts are excluded |
 
-截图历史可以保留 1 天、3 天、7 天、一个月（30 天）或永久。**缩短保留时间时会先要求确认，确认后立即删除过期历史，不进回收站。** 需要长期保存的图片请单独另存。更换目录后，助手从新目录读取历史，原目录的文件不会自动迁移。
+Keep screenshots for 1, 3, 7 or 30 days, or forever. **Shortening the retention period asks for confirmation. Confirming immediately removes expired history files without using the Recycle Bin.** Save a separate copy of images you want to keep. Changing the folder leaves old files in their original location.
 
-### 数据如何处理
+### How data is handled
 
-- 划词优先通过 Windows UI Automation 读取选区。读取不到时，助手会尝试备份剪贴板、模拟 `Ctrl+C` 读取文本，再恢复剪贴板。终端、部分 IDE 和系统外壳等场景会跳过模拟复制。
-- 翻译通过 DSH 的模型服务发送给所选提供方，助手本身不读取 API 密钥。翻译独立于 DSH 对话，不占用当前对话上下文。每次最多 8,000 字符，超时为 90 秒。默认使用 DSH 的默认模型，也可在高级设置中覆盖。
-- 启用截图后，助手会预热图形设备。触发截图时抓取桌面，录屏倒数结束后才连续采集选区。GIF 全程不打开音频设备。截图、标注、贴图和录屏文件均在本地处理。
+- The helper tries Windows UI Automation first. If needed, it can back up the clipboard, simulate `Ctrl+C` to read the selection, then restore the clipboard. It skips simulated copying in terminals, some IDEs and shell windows.
+- Translation requests go to your chosen provider through DSH. The Windows helper does not read API keys. Translations run independently of DSH conversations and use none of the current chat context. Each request has an 8,000-character limit and a 90-second timeout. DSH's default model can be overridden in advanced settings.
+- Enabling screenshots warms up the graphics device. The helper takes a snapshot when requested and begins continuous region capture after the recording countdown. GIF never opens audio devices. Screenshots, annotations, pins and recordings stay on the device.
 
-## 常见问题
+## Troubleshooting
 
-| 现象 | 建议 |
+| Symptom | What to check |
 | --- | --- |
-| 选中文字后没有悬浮条 | 检查托盘是否暂停、是否跳过 DSH 窗口，试按 `Alt+Shift+T`。图片、扫描件和部分自绘窗口无法提供文本选区，管理员窗口也可能受权限限制 |
-| 快捷键没有反应 | 确认对应功能已开启。若其他应用占用快捷键，请换一个组合。托盘仍能打开截图和贴图 |
-| 贴图无法点击 | 从托盘选择「取消全部贴图的鼠标穿透」 |
-| 翻译失败或复制失败 | 翻译时检查 DSH 的模型与网络后重试。剪贴板被占用时稍后再复制 |
-| 助手没有响应 | 查看运行日志。保存需要的贴图后，在详情页停用再启用整个插件组件，或重启 DSH |
+| No toolbar | Check whether selection is paused or DSH windows are skipped. Try `Alt+Shift+T`. Images, scanned documents and some custom controls have no accessible text selection. Elevated windows may restrict access |
+| Hotkey does nothing | Check the feature switch and choose another combination if another app has registered it. The tray still offers screenshot and pin commands |
+| A pin ignores clicks | Choose **Restore clicks on all images** in the tray |
+| Translation or copy failed | Check the model and connection, then retry. If another app is using the clipboard, try copying again shortly |
+| Helper is unresponsive | Check the logs. Save any pins you need, then disable and re-enable the entire plugin component or restart DSH |
 
-## 架构与开发
+## Architecture and development
 
-`index.js` 负责 DSH 模型调用和助手生命周期，`logic.js` 处理设置与提示词。`client.js` 渲染设置页。Windows 助手使用 C#、WPF 和 Per-Monitor V2 DPI，通过 UTF-8 NDJSON 标准输入输出与 DSH 通信。
+`index.js` manages DSH model calls and the helper lifecycle. `logic.js` handles settings and prompts. `client.js` renders the settings page. The C# and WPF helper supports Per-Monitor V2 DPI and exchanges UTF-8 NDJSON over standard input and output with DSH.
 
-`languages.js` 定义语言匹配规则，`i18n/` 存放 66 份界面词典，`locale/` 存放中英文插件信息。修改语言后先生成设置页与语言目录，再构建助手。
+`languages.js` defines locale matching. `i18n/` contains 66 interface dictionaries, and `locale/` holds Chinese and English plugin metadata. After editing language files, regenerate the settings strings and language catalog before rebuilding the helper.
 
 ```powershell
 npm run build:languages
@@ -231,16 +238,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\native\build.ps1 -TestReco
 npm run build:native
 ```
 
-原生测试使用合成图像。构建正式版本前请先停用插件组件，或使用 `-OutputDirectory` 在其他目录构建。修改 Host 或替换助手后重新启用组件。更多细节见[原生助手文档](native/README.md)、[测试记录](docs/VERIFICATION.md)和[截图设计](docs/SCREENSHOT_PLAN.md)。
+Native tests use synthetic images. Disable the component before replacing a running executable or use `-OutputDirectory` to stage a separate build. Re-enable the component after updating the Host or helper. See the [native helper guide](native/README.md), [verification record](docs/VERIFICATION.md) and [screenshot design](docs/SCREENSHOT_PLAN.md).
 
-## 赞赏支持
+## Support this project
 
-如果这个插件对你有所帮助，欢迎扫码请作者喝杯咖啡。收款码仅用于自愿赞赏，不影响插件的任何功能。
+If this plugin has been helpful, you are welcome to scan either code below to buy the author a coffee. Tips are purely optional and do not affect any feature.
 
-| 微信支付 | 支付宝 |
+| WeChat Pay | Alipay |
 | :---: | :---: |
-| [![微信支付收款码](docs/support/wechat-pay-thumb.png)](docs/support/wechat-pay.png) | [![支付宝收款码](docs/support/alipay-thumb.png)](docs/support/alipay.jpg) |
+| [![WeChat Pay QR code](docs/support/wechat-pay-thumb.png)](docs/support/wechat-pay.png) | [![Alipay QR code](docs/support/alipay-thumb.png)](docs/support/alipay.jpg) |
 
 ## License
 
-本项目采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)（SPDX：`LicenseRef-MITNC-1.0`）。该许可证基于 MIT 条款，但排除了 Anthropic, PBC 及其关联方，属于源码可用许可，不是 OSI 认可的开源许可。许可文本取自 [the-shop/mitnc](https://github.com/the-shop/mitnc)，第三方依赖仍遵循各自许可证。
+This project is licensed under the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE) (SPDX: `LicenseRef-MITNC-1.0`). Based on MIT terms, it excludes Anthropic, PBC and its affiliates. It is a source-available license, not an OSI-approved open-source license. The license text comes from [the-shop/mitnc](https://github.com/the-shop/mitnc). Third-party dependencies remain under their respective licenses.
