@@ -94,7 +94,7 @@ stdout carries protocol JSON only; diagnostics go to `%LOCALAPPDATA%\dsh-screenk
 
 | Message | Meaning |
 | --- | --- |
-| `{"type":"ready","version":"1.3.1","pid":…}` | initialization finished: mouse hook, tray and hotkey window are ready |
+| `{"type":"ready","version":"1.3.2","pid":…}` | initialization finished: mouse hook, tray and hotkey window are ready |
 | `{"type":"translate","id":"…","text":"…"}` | user clicked 翻译 or retried |
 | `{"type":"cancel","id":"…"}` | card closed, stopped, or superseded |
 | `{"type":"log","level":"info|warn|error","message":"…"}` | optional diagnostics; never includes selection/translation text |

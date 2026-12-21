@@ -30,6 +30,8 @@ namespace DshScreenKit
                 TestPinPlacement();
                 TestOversizedPin();
                 TestPinRecallOrder();
+                TestPinRecallAfterDeletedHistoryFile();
+                TestPinRecallAfterHistoryDirectoryChange();
                 TestMask(1);
                 TestMask(1.5);
                 TestMask(2);
@@ -398,6 +400,69 @@ namespace DshScreenKit
             }
             finally { Directory.Delete(dir, true); }
             Console.WriteLine("PASS pin recall by capture time across closed pins and saved screenshots");
+        }
+
+        private static void TestPinRecallAfterDeletedHistoryFile()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "dsh-pin-delete-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                var cfg = new HelperConfig { PinSaveDir = dir, PinHistoryRetention = "forever" };
+                var image = PinManager.MakeDevPattern(50, 30);
+                byte[] png = ScreenCaptureService.EncodePng(image);
+                string oldFile = Path.Combine(dir, "DSH_PinHistory_2026-12-21_08-58-06-001.png");
+                string newFile = Path.Combine(dir, "DSH_PinHistory_2026-12-21_08-58-06-002.png");
+                File.WriteAllBytes(oldFile, png);
+                File.WriteAllBytes(newFile, png);
+                using (var manager = new PinManager(null, cfg, null, null, null))
+                {
+                    foreach (string file in new[] { oldFile, newFile })
+                    {
+                        var pin = new PinWindow(manager, 1, image, 75, 50, 0.8, "screenshot");
+                        pin.HistoryFilePath = file;
+                        pin.Close();
+                    }
+                    Require(manager.GetRecallCandidates().Count == 2, "closed pins cached before deletion");
+                    File.Delete(newFile);
+                    var entries = manager.GetRecallCandidates();
+                    Require(entries.Count == 1 && entries[0].HistoryPath == oldFile,
+                        "deleted cached file must leave pin recall history");
+                    File.Delete(oldFile);
+                    Require(manager.GetRecallCandidates().Count == 0, "empty pin-history must not recall cached files");
+                }
+            }
+            finally { Directory.Delete(dir, true); }
+            Console.WriteLine("PASS pin recall ignores deleted history files");
+        }
+
+
+        private static void TestPinRecallAfterHistoryDirectoryChange()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "dsh-pin-dir-" + Guid.NewGuid().ToString("N"));
+            string oldDir = Path.Combine(root, "old");
+            string newDir = Path.Combine(root, "new");
+            Directory.CreateDirectory(oldDir);
+            Directory.CreateDirectory(newDir);
+            try
+            {
+                var cfg = new HelperConfig { PinSaveDir = oldDir, PinHistoryRetention = "forever" };
+                var image = PinManager.MakeDevPattern(50, 30);
+                string oldFile = Path.Combine(oldDir, "DSH_PinHistory_2026-12-21_08-58-06-001.png");
+                File.WriteAllBytes(oldFile, ScreenCaptureService.EncodePng(image));
+                using (var manager = new PinManager(null, cfg, null, null, null))
+                {
+                    var pin = new PinWindow(manager, 1, image, 75, 50, 0.8, "screenshot");
+                    pin.HistoryFilePath = oldFile;
+                    pin.Close();
+                    Require(manager.GetRecallCandidates().Count == 1, "cached pin belongs to its original history folder");
+                    cfg.PinSaveDir = newDir;
+                    Require(manager.GetRecallCandidates().Count == 0,
+                        "cached pin from the old history folder must not be recalled");
+                }
+            }
+            finally { Directory.Delete(root, true); }
+            Console.WriteLine("PASS pin recall only uses the current history folder");
         }
 
         private static void TestLanguages()

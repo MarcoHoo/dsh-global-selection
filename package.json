@@ -1,6 +1,6 @@
 {
   "name": "dsh-screenkit",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "private": true,
   "description": "Translate selected text, annotate and pin screenshots, and record MP4 videos or GIFs with DeepSeek Harness on Windows 10/11 x64. Supports 66 languages and regional variants.",
   "keywords": [

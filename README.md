@@ -1,6 +1,6 @@
 # Translate, Screenshot & Record · dsh-screenkit
 
-**English** · [简体中文](README.zh.md) · **v1.3.1** · [Changelog](CHANGELOG.md) · [Settings](#settings) · [Troubleshooting](#troubleshooting)
+**English** · [简体中文](README.zh.md) · **v1.3.2** · [Changelog](CHANGELOG.md) · [Settings](#settings) · [Troubleshooting](#troubleshooting)
 
 **Translate selected text, take screenshots and record your screen** with one DeepSeek Harness (DSH) plugin for Windows. Select text to translate it, copy the original or review your history. The interface and translation targets support 66 languages and regional variants. Press `Alt+Q` and select an area to annotate a screenshot, pin it above other windows, or record an MP4 video or animated GIF.
 
@@ -18,7 +18,7 @@ Translation uses the model configured in DSH. Screenshots, pinned images, record
 ## Installation
 
 1. Use Windows 10/11 x64 with .NET Framework 4.8 and a DSH version compatible with `^0.3.0-rc.2`.
-2. To install from a local directory, extract the [complete v1.3.1 plugin ZIP](https://github.com/MarcoHoo/dsh-screenkit/releases/download/v1.3.1/dsh-screenkit-v1.3.1.zip). In DSH, open **Plugins → Add plugin** and choose the folder containing `package.json` and `cordis.patch.yml`.
+2. To install from a local directory, extract the [complete v1.3.2 plugin ZIP](https://github.com/MarcoHoo/dsh-screenkit/releases/download/v1.3.2/dsh-screenkit-v1.3.2.zip). In DSH, open **Plugins → Add plugin** and choose the folder containing `package.json` and `cordis.patch.yml`.
 3. Enable **Translate, Screenshot & Record**. The archive includes the Windows helper. DSH starts it automatically and a tray icon appears when it is ready.
 
 The plugin ID, the folder inside the ZIP and the default data folder are all named `dsh-screenkit`. The Windows helper is `native\dsh-screenkit.exe`.
@@ -130,7 +130,7 @@ Dragging or zooming leaves at least 60 × 60 pixels within one monitor's work ar
 
 Outside the screenshot editor, `Alt+W` first brings any fully off-screen pins back near the pointer, one per press. Once all pins are on screen, it restores screenshots **newest capture first**, regardless of the order in which you closed the pins.
 
-- Open pins are skipped until you close them. The last 32 pins you closed keep their position, scale, rotation, flips and opacity.
+- Open pins are skipped until you close them. The last 32 pins you closed keep their position, scale, rotation, flips and opacity while their PNG remains in the current history folder. Deleting that PNG discards the cached state; changing the history folder uses only the new folder.
 - After the helper restarts, recall begins with the newest screenshot on disk.
 - Once history runs out, press `Alt+W` to pin the clipboard image near the pointer. To skip history entirely, choose **Pin image from clipboard** from the tray.
 

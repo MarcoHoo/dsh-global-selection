@@ -411,6 +411,15 @@ namespace DshScreenKit
 
         internal List<PinHistoryEntry> GetRecallCandidates()
         {
+            string dir = GetPinHistoryDir();
+            for (int i = _closedHistory.Count - 1; i >= 0; i--)
+            {
+                PinHistoryEntry cached = _closedHistory[i];
+                if (IsRecallableHistoryFile(cached.HistoryPath, dir)) continue;
+                _closedHistory.RemoveAt(i);
+                if (!string.IsNullOrEmpty(cached.HistoryPath)) _consumedHistoryFiles.Remove(cached.HistoryPath);
+                Log.Info("pin: dropped cached history without a file in the current history folder: " + (Path.GetFileName(cached.HistoryPath ?? "") ?? ""));
+            }
             var entries = new List<PinHistoryEntry>(_closedHistory);
             foreach (string file in ListScreenshotHistoryFiles())
             {
@@ -419,6 +428,19 @@ namespace DshScreenKit
             }
             entries.Sort((a, b) => string.CompareOrdinal(b.SortName, a.SortName));
             return entries;
+        }
+
+        private static bool IsRecallableHistoryFile(string path, string directory)
+        {
+            if (string.IsNullOrEmpty(path)) return false;
+            try
+            {
+                if (!File.Exists(path)) return false;
+                string fullPath = Path.GetFullPath(path);
+                string root = directory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+                return fullPath.StartsWith(root, StringComparison.OrdinalIgnoreCase);
+            }
+            catch { return false; }
         }
 
         private static BitmapSource LoadScreenshotHistoryImage(string path)
