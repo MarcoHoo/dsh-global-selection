@@ -1,90 +1,27 @@
-# Translate & Screenshot · dsh-global-selection
+# Translate, Screenshot & Record · dsh-global-selection
 
-[中文](README.md) · **v1.2.0** · [Changelog](CHANGELOG.md) · [Settings](#settings) · [Troubleshooting](#troubleshooting)
+[中文](README.md) · **v1.3.0** · [Changelog](CHANGELOG.md) · [Settings](#settings) · [Troubleshooting](#troubleshooting)
 
-Translate selected text, mark up a screenshot, or keep several reference images above your other windows with DeepSeek Harness (DSH) on Windows. Translation uses the model configured in DSH. Screen capture, annotation and pinning run locally.
+**Translate selected text, take screenshots and record your screen** with one DeepSeek Harness (DSH) plugin for Windows. Select text to translate it, copy the original or review your history. The interface and translation targets support 66 languages and regional variants. Press `Alt+Q` and select an area to annotate a screenshot, pin it above other windows, or record an MP4 video or animated GIF.
+
+Translation uses the model configured in DSH. Screenshots, pinned images, recordings and history stay on your device.
 
 | Task | Default action |
 | --- | --- |
+| [Translate or copy text](#translate-selected-text) | Select text and use the toolbar, or press `Alt+Shift+T` to open it manually |
 | [Capture and annotate a region](#capture-and-annotate) | Press `Alt+Q` and drag. Press `Enter` to copy or `Ctrl+S` to save a PNG |
 | [Keep a screenshot on screen](#pin-images) | With a region selected, press `Alt+W` or `Ctrl+T`, click the pin button or middle-click |
 | [Bring back a pin or screenshot](#restore-an-image) | Outside the screenshot editor, press `Alt+W` once per image |
 | Pin the clipboard image immediately | Right-click the tray icon and choose **Pin image from clipboard** |
-| [Translate or copy text](#translate-selected-text) | Select text and use the toolbar, or press `Alt+Shift+T` to open it manually |
+| [Record MP4 or GIF](#screen-recording) | Press `Alt+Q`, select an area, choose **Video** and click the triangle. Press `Alt+Q` again to stop and save |
 
 ## Installation
 
 1. Use Windows 10/11 x64 with .NET Framework 4.8 and a DSH version compatible with `^0.3.0-rc.2`.
-2. To install from a local directory, extract the [complete v1.2.0 archive](https://github.com/MarcoHoo/dsh-global-selection/archive/refs/tags/v1.2.0.zip). In DSH, open **Plugins → Add plugin** and choose the folder containing `package.json` and `cordis.patch.yml`.
-3. Enable **Translate & Screenshot**. The archive includes the Windows helper. DSH starts it automatically and a tray icon appears when it is ready.
+2. To install from a local directory, extract the [complete v1.3.0 plugin ZIP](https://github.com/MarcoHoo/dsh-screenkit/releases/download/v1.3.0/dsh-screenkit-v1.3.0.zip). In DSH, open **Plugins → Add plugin** and choose the folder containing `package.json` and `cordis.patch.yml`.
+3. Enable **Translate, Screenshot & Record**. The archive includes the Windows helper. DSH starts it automatically and a tray icon appears when it is ready.
 
-When upgrading, save any pins you want to keep before replacing the plugin files and re-enabling the component. Changes made on the settings page take effect immediately.
-
-## Capture and annotate
-
-Press `Alt+Q` or choose **Screenshot** from the tray. Once the desktop freezes, drag to select a region. Adjust its edges and corners with the **eight round handles**. The label above the upper-left corner shows the export dimensions in pixels.
-
-![The editor shows a 905 × 1424 pixel selection, two red underlines, a line tool and its colour palette](docs/screenshots/screenshot-editor.png)
-
-*The selection measures 905 × 1424 px. To reproduce the underlines, click the arrow tool, choose the straight line and red swatch, then hold `Shift` while dragging horizontally.*
-
-### Adjust the region and annotations
-
-- **Move or reselect.** Click the active tool again to stop drawing. Drag inside the selection to move it or outside to select a new area. Annotations stay in place. Parts outside the selection appear dimmed and are excluded from the export.
-- **Fine-tune by one pixel.** Use the arrow keys to move the selection, `Ctrl+Arrow` to expand it and `Shift+Arrow` to shrink it.
-- **Edit a mark.** Drag the last non-text annotation to move it, use its handles to resize it or press `Delete` to remove it. Click previously committed text to edit it again. Use `Ctrl+Z` to undo, `Ctrl+Y` to redo and `Ctrl+Shift+Z` to clear all annotations.
-
-| Tool | Controls |
-| --- | --- |
-| Shapes, arrows and lines | `R` selects the rectangle and `A` selects the arrow. `Tab` switches rectangle/ellipse or arrow/line. Choose a solid fill or outline. Hold `Shift` for squares, circles or lines snapped to 45° increments |
-| Pencil and marker | Press `B` for the pencil or click the marker to highlight text. Choose a colour and use the wheel, `1` / `2` or `[` / `]` to adjust stroke width |
-| Mosaic and Gaussian blur | Press `M` and drag out a rectangle. `Tab` switches the effect. Changing the type or strength affects only the region with visible handles |
-| Text | Press `T` to type. Choose a font, size, colour or white outline. Use `Ctrl+B` for bold and `Ctrl+I` for italic. Drag the border to move, a corner to scale or the top handle to rotate. Hold `Shift` to snap to 15° increments |
-| Eraser | Press `E` and drag through annotations to reveal the original pixels. You can undo erasing |
-
-The text box grows as you type. Press `Enter` for a line break, `Ctrl+Enter` or click outside to commit, and `Esc` to cancel the current text edit.
-
-### Finish a screenshot
-
-| Action | Result |
-| --- | --- |
-| `Enter`, `Ctrl+C` or Copy | Copy the final selection and its annotations to the clipboard as a PNG |
-| `Ctrl+S` or Save | Choose where to save a PNG. Saving also copies it by default. This can be turned off in settings |
-| `Alt+W`, `Ctrl+T`, middle-click or the pin button | Pin the selection in place and leave the clipboard unchanged |
-| `Esc`, right-click or Cancel | Cancel without creating a history file. While typing, exit the text editor first |
-
-**Screenshot history** automatically saves an annotated PNG after a successful copy, save or pin. Even pressing `Enter` just to copy a region leaves a local file. See [Local history](#local-history) for the folder and retention options.
-
-## Pin images
-
-Capture a region and press `Alt+W` to pin it. Press `Alt+Q` again to capture a second region. Drag the two pins into place and scroll over each one to compare details at different sizes.
-
-![Two annotated images pinned above the desktop, with 83% shown on the rear image and 91% on the front image](docs/screenshots/pinned-images.png)
-
-*The back image is displayed at 83% of its original size and the front one at 91%. Each upper-left label updates independently as you zoom.*
-
-| Control | Result |
-| --- | --- |
-| Left-drag | Move the pin. Up to 50 images can stay on top at once. A blue glow identifies the selected pin |
-| Mouse wheel | Smoothly zoom around the pointer from 10% to 400%. Full-quality scaling and the glow return when scrolling stops |
-| `+` / `-` | Zoom around the centre of the pin |
-| `Ctrl+wheel` or hold `Ctrl` and press `+` / `-` | Adjust opacity from 10% to 100% |
-| `1` / `2` and `3` / `4` | Rotate 90° clockwise or anticlockwise, or flip horizontally or vertically |
-| Middle-click | Reset size and opacity to 100%, keeping rotation and flips |
-| Right-click | Copy, save as PNG, toggle click-through or close |
-| Double-click, `Esc` or `Ctrl+W` | Close this pin |
-
-**Copy and Save** preserve the original pixel resolution with rotations and flips applied. The display scale, opacity, border, glow and percentage label stay out of the output.
-
-**Allow clicks through this image** lets you work in the window underneath. Right-clicks also pass through. Use **Restore clicks on all images** in the tray or set a click-through hotkey to regain control. The tray menu can also hide and show all pins at once.
-
-### Restore an image
-
-Outside the screenshot editor, each press of `Alt+W` returns one image in this order.
-
-1. **Recently closed pins** come back most recently closed first. Up to 32 keep their position, scale, rotation, flips and opacity during the session.
-2. **Saved screenshot history** comes back newest first. Files already recalled during this session are skipped until the helper restarts.
-3. **The clipboard image** appears near the pointer once history runs out. To skip history entirely, choose **Pin image from clipboard** from the tray.
+The GitHub repository is now [dsh-screenkit](https://github.com/MarcoHoo/dsh-screenkit). The plugin ID and the folder inside the ZIP remain `dsh-global-selection`. To upgrade, finish any recording and save any pins you need. Disable the plugin, replace the entire plugin folder and re-enable it. Existing settings and local history carry over.
 
 ## Translate selected text
 
@@ -124,9 +61,104 @@ The card remembers its position, size and source height during the session. Doub
 
 </details>
 
+## Capture and annotate
+
+Press `Alt+Q` or choose **Screenshot** from the tray. Once the desktop freezes, drag to select a region. Adjust its edges and corners with the **eight round handles**. The label above the upper-left corner shows the export dimensions in pixels.
+
+![The editor shows a 905 × 1424 pixel selection, two red underlines, a line tool and its colour palette](docs/screenshots/screenshot-editor.png)
+
+*The selection measures 905 × 1424 px. To reproduce the underlines, click the arrow tool, choose the straight line and red swatch, then hold `Shift` while dragging horizontally.*
+
+### Adjust the region and annotations
+
+- **Move or reselect.** Click the active tool again to stop drawing. Drag inside the selection to move it. Clicking outside restores the selection on release. Drag outside to select a new area. Annotations stay in place. Parts outside the selection appear dimmed and are excluded from the export.
+- **Fine-tune by one pixel.** Use the arrow keys to move the selection, `Ctrl+Arrow` to expand it and `Shift+Arrow` to shrink it.
+- **Edit a mark.** Drag the last non-text annotation to move it, use its handles to resize it or press `Delete` to remove it. Click previously committed text to edit it again. Use `Ctrl+Z` to undo, `Ctrl+Y` to redo and `Ctrl+Shift+Z` to clear all annotations.
+
+| Tool | Controls |
+| --- | --- |
+| Shapes, arrows and lines | `R` selects the rectangle and `A` selects the arrow. `Tab` switches rectangle/ellipse or arrow/line. Choose a solid fill or outline. Hold `Shift` for squares, circles or lines snapped to 45° increments |
+| Pencil and marker | Press `B` for the pencil or click the marker to highlight text. Choose a colour and use the wheel, `1` / `2` or `[` / `]` to adjust stroke width |
+| Mosaic and Gaussian blur | Press `M` and drag out a rectangle. `Tab` switches the effect. Changing the type or strength affects only the region with visible handles |
+| Text | Press `T` to type. Choose a font, size, colour or white outline. Use `Ctrl+B` for bold and `Ctrl+I` for italic. Drag the border to move, a corner to scale or the top handle to rotate. Hold `Shift` to snap to 15° increments |
+| Eraser | Press `E` and drag through annotations to reveal the original pixels. You can undo erasing |
+
+The text box grows as you type. Press `Enter` for a line break, `Ctrl+Enter` or click outside to commit, and `Esc` to cancel the current text edit.
+
+### Finish a screenshot
+
+| Action | Result |
+| --- | --- |
+| `Enter`, `Ctrl+C` or Copy | Copy the final selection and its annotations to the clipboard as a PNG |
+| `Ctrl+S` or Save | Choose where to save a PNG. Saving also copies it by default. This can be turned off in settings |
+| `Alt+W`, `Ctrl+T`, middle-click or the pin button | Pin the selection in place and leave the clipboard unchanged |
+| `Esc`, right-click or Cancel | Cancel without creating a history file. While typing, exit the text editor first |
+
+**Screenshot history** automatically saves an annotated PNG after a successful copy, save or pin. Even pressing `Enter` just to copy a region leaves a local file. See [Local history](#local-history) for the folder and retention options.
+
+### Pin images
+
+Capture a region and press `Alt+W` to pin it. Press `Alt+Q` again to capture a second region. Drag the two pins into place and scroll over each one to compare details at different sizes.
+
+![Two annotated images pinned above the desktop, with 83% shown on the rear image and 91% on the front image](docs/screenshots/pinned-images.png)
+
+*The back image is displayed at 83% of its original size and the front one at 91%. Each upper-left label updates independently as you zoom.*
+
+| Control | Result |
+| --- | --- |
+| Left-drag | Move the pin. Up to 50 images can stay on top at once. A blue glow identifies the selected pin |
+| Mouse wheel or `+` / `-` | Zoom from 10% to 400% with the top-left corner fixed. Full-quality scaling and the glow return when scrolling stops |
+| `Ctrl+wheel` or hold `Ctrl` and press `+` / `-` | Adjust opacity from 10% to 100% |
+| `1` / `2` and `3` / `4` | Rotate 90° clockwise or anticlockwise, or flip horizontally or vertically |
+| Middle-click | Reset size and opacity to 100%, keeping the top-left corner fixed and preserving rotation and flips |
+| Right-click | Copy, save as PNG, toggle click-through or close |
+| Double-click, `Esc` or `Ctrl+W` | Close this pin |
+
+**Copy and Save** preserve the original pixel resolution with rotations and flips applied. The display scale, opacity, border, glow and percentage label stay out of the output.
+
+**Allow clicks through this image** lets you work in the window underneath. Right-clicks also pass through. Use **Restore clicks on all images** in the tray or set a click-through hotkey to regain control. The tray menu can also hide and show all pins at once.
+
+#### Restore an image
+
+Dragging or zooming leaves at least 60 × 60 pixels within one monitor's work area. If either dimension is smaller than 60 pixels, that dimension stays fully visible.
+
+Outside the screenshot editor, `Alt+W` first brings any fully off-screen pins back near the pointer, one per press. Once all pins are on screen, it restores screenshots **newest capture first**, regardless of the order in which you closed the pins.
+
+- Open pins are skipped until you close them. The last 32 pins you closed keep their position, scale, rotation, flips and opacity.
+- After the helper restarts, recall begins with the newest screenshot on disk.
+- Once history runs out, press `Alt+W` to pin the clipboard image near the pointer. To skip history entirely, choose **Pin image from clipboard** from the tray.
+
+## Screen recording
+
+Press `Alt+Q`, select an area and choose **Video** on the left to keep the same selection. The area can span adjacent monitors if every pixel is on a display.
+
+![Screenshot, HD MP4 and HD GIF toolbars, from top to bottom. Both audio controls and device menus are disabled for GIF.](docs/screenshots/recording-toolbar-plan-en.png)
+
+1. **Choose a format and audio sources.** The default is HD MP4 with system audio on and the microphone off. Click an audio icon to toggle it or use the arrow to choose a device. System audio includes notifications on the selected output. GIF is silent and disables both audio controls and device menus. Switching back restores your MP4 audio settings.
+2. **Check the area and start.** Click the triangle on the right. Recording begins after a three-second countdown. Press `Esc` during the countdown to return to the selection. **Screenshot blur and mosaic do not hide live content.**
+3. **Pause or finish.** Pause or resume from the control bar or tray menu. Choose **Stop & save** or press the screenshot hotkey again to finish. For full-screen recording, use the hotkey or tray menu while the control bar is hidden.
+
+### Choose recording quality
+
+In [Settings](#settings), choose **Screen recording → Default recording quality**. The setting applies to the next selection. To change quality just for the current selection, use the toolbar menu. MP4 and GIF remember separate choices for that selection.
+
+| Default recording quality | MP4 (target 30 fps) | GIF (loops automatically) |
+| --- | --- | --- |
+| SD | Up to 1280 × 720 | Up to 800 px on the long edge at 10 fps |
+| **HD (default)** | **Up to 1920 × 1080** | **Up to 1280 px on the long edge at 15 fps** |
+| Full | Original selection size | Uses HD |
+
+For portrait selections, MP4 swaps the width and height limits. Large areas scale down proportionally and smaller areas retain their size. If MP4 needs even dimensions, the encoder repeats the last column or row of pixels.
+
+### Save and recover recordings
+
+Both formats use the recording folder and the `Recording_` filename prefix. Choose **Play** or **Open folder** in the notification at the bottom right after saving. Recordings stay separate from the `Alt+W` screenshot history.
+
+After an interruption, the helper checks the configured folder at startup. Right-click the tray icon and open **Unfinished recordings** to recover or remove files. MP4 files missing a movie header may be unrecoverable. Complete GIF frames can be saved to a new animation. The original partial file stays in place until you confirm deletion.
+
 ## Settings
 
-Open **Plugins → Installed → Translate & Screenshot** in DSH. The interface language appears at the top. The component switch in the top-right corner controls the entire plugin. Selection translation and screenshots can be enabled independently.
+Open **Plugins → Installed → Translate, Screenshot & Record** in DSH. Below the interface language, you’ll find settings for translation, screenshots and screen recording. The switch at the top right controls the entire plugin. You can enable translation and screenshots independently. Recording uses the screenshot tool.
 
 | Selection translation | Defaults and options |
 | --- | --- |
@@ -146,12 +178,18 @@ Open **Plugins → Installed → Translate & Screenshot** in DSH. The interface 
 | Initial font, Initial text font size | Microsoft YaHei UI, 30 px. Choose an installed font and a size from 6 to 300 px |
 | Pin default save path, Pin history retention | Enter an absolute path or open the current folder. The default retention period is 7 days |
 
+| Screen recording | Defaults and options |
+| --- | --- |
+| Default recording quality | Choose SD, HD (default) or Full. GIF uses HD when you select Full. See [dimensions and frame rates](#choose-recording-quality) |
+| Recording save folder | Enter a full folder path such as `D:\Recordings` and press Enter or leave the field to save. Select **Open folder** to view the videos. The new path applies to future recordings. Existing files stay in place |
+
 ## Local history
 
 | Data | Default location | Storage and cleanup |
 | --- | --- | --- |
 | Translation history | `%LOCALAPPDATA%\dsh-global-selection\history.json` | Up to 100 entries with source, translation, target, model and time. Retranslating the same text updates the entry and moves it to the top. Hover over a title and click the trash icon to delete it immediately |
 | Screenshot history | `%LOCALAPPDATA%\dsh-global-selection\pin-history\` | Completed screenshots are saved as timestamped PNGs. Pins without an existing history file, such as clipboard images, are also saved when closed individually |
+| Screen recordings | `%LOCALAPPDATA%\dsh-global-selection\Recordings\` | MP4 and GIF files are independent of screenshot history retention |
 | Logs | `helper.log` and `host.log` in `%LOCALAPPDATA%\dsh-global-selection\` | Used to diagnose hotkeys, selection capture and model calls. Selected text, translations and prompts are excluded |
 
 Keep screenshots for 1, 3, 7 or 30 days, or forever. **Shortening the retention period asks for confirmation. Confirming immediately removes expired history files without using the Recycle Bin.** Save a separate copy of images you want to keep. Changing the folder leaves old files in their original location.
@@ -160,7 +198,7 @@ Keep screenshots for 1, 3, 7 or 30 days, or forever. **Shortening the retention 
 
 - The helper tries Windows UI Automation first. If needed, it can back up the clipboard, simulate `Ctrl+C` to read the selection, then restore the clipboard. It skips simulated copying in terminals, some IDEs and shell windows.
 - Translation requests go to your chosen provider through DSH. The Windows helper does not read API keys. Translations run independently of DSH conversations and use none of the current chat context. Each request has an 8,000-character limit and a 90-second timeout. DSH's default model can be overridden in advanced settings.
-- Enabling screenshots warms up the graphics device. Desktop capture starts only when requested, using DXGI with GDI as a fallback. Selection updates follow the display refresh and reuse rendered annotations. Screenshots, annotations and pins stay on the device.
+- Enabling screenshots warms up the graphics device. The helper takes a snapshot when requested and begins continuous region capture after the recording countdown. GIF never opens audio devices. Screenshots, annotations, pins and recordings stay on the device.
 
 ## Troubleshooting
 
@@ -183,6 +221,7 @@ npm run build:languages
 npm run test:languages
 npm run test:logic
 powershell -NoProfile -ExecutionPolicy Bypass -File .\native\build.ps1 -TestScreenshots
+powershell -NoProfile -ExecutionPolicy Bypass -File .\native\build.ps1 -TestRecording
 npm run build:native
 ```
 
@@ -198,4 +237,4 @@ If this plugin has been helpful, you are welcome to scan either code below to bu
 
 ## License
 
-[MIT](LICENSE)
+This project is licensed under the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE) (SPDX: `LicenseRef-MITNC-1.0`). Based on MIT terms, it excludes Anthropic, PBC and its affiliates. It is a source-available license, not an OSI-approved open-source license. The license text comes from [the-shop/mitnc](https://github.com/the-shop/mitnc). Third-party dependencies remain under their respective licenses.

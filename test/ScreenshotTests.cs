@@ -2,9 +2,12 @@
 // Uses synthetic pixels only. Does not show a window, read the desktop, touch
 // the clipboard, register global hotkeys, or start the helper.
 using System;
+using System.IO;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Threading;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -24,12 +27,18 @@ namespace DshGlobalSelection
                 TestToolbarTimeout();
                 TestLanguages();
                 TestPinZoom();
+                TestPinPlacement();
+                TestOversizedPin();
+                TestPinRecallOrder();
                 TestMask(1);
                 TestMask(1.5);
                 TestMask(2);
                 TestDetachedCrop();
+                TestOutsideSelection();
                 TestOverlay();
                 TestRedaction();
+                TestRecordingToolbar();
+                TestSwitchGeometry();
                 app.Shutdown();
                 Console.WriteLine("PASS screenshot mask, selection, crop, cache, annotation editing and export");
                 return 0;
@@ -190,7 +199,7 @@ namespace DshGlobalSelection
             var source = PinManager.MakeDevPattern(1000, 500);
             using (var manager = new PinManager(null, new HelperConfig(), null, null, null))
             {
-                var pin = new PinWindow(manager, 1, source, -600, 90, 0.8, "test");
+                var pin = new PinWindow(manager, 1, source, 100, 90, 0.8, "test");
                 pin.HistoryFilePath = "synthetic"; // Never persist to the user's screenshot history.
                 var root = (Grid)pin.Content;
                 var image = (Image)root.Children[0];
@@ -207,40 +216,188 @@ namespace DshGlobalSelection
                 UiText.SetLanguage("en-US");
                 pin.RefreshLanguage();
                 Require(label.Text == "Size: 80%", "live pin language");
-                pin.DevWheel(60, false, -400, 390);
-                pin.DevWheel(60, false, -400, 390);
-                pin.DevWheel(120, false, -400, 390);
+                var surface = new Rect(pin.Left, pin.Top, pin.Width, pin.Height);
+                double originalLayout = root.Width;
+                int previousWidth = pin.WidthPx;
+                bool stable = true;
+                EventHandler checkFrame = delegate
+                {
+                    if (pin.LeftPx != 100 || pin.TopPx != 90 || pin.WidthPx < previousWidth || pin.WidthPx > 968 ||
+                        new Rect(pin.Left, pin.Top, pin.Width, pin.Height) != surface) stable = false;
+                    if (pin.WidthPx < 968 && (root.Width != originalLayout ||
+                        Math.Abs(image.RenderTransform.Value.M11 * 800 - pin.WidthPx) > 0.01))
+                        stable = false;
+                    previousWidth = pin.WidthPx;
+                };
+                CompositionTarget.Rendering += checkFrame;
+                pin.DevWheel(60, false);
+                pin.DevWheel(60, false);
+                pin.DevWheel(120, false);
                 Require(pin.WidthPx == 800 && image.Effect == null, "coalesce wheel deltas before the next frame");
                 PumpFor(220);
+                CompositionTarget.Rendering -= checkFrame;
+                Require(stable && new Rect(pin.Left, pin.Top, pin.Width, pin.Height) == surface,
+                    "zoom must progress without overshoot, repeated layout or moving the window");
+                Require(image.RenderTransform.Value.IsIdentity && root.Margin == new Thickness(0),
+                    "settled pin must use native layout");
                 Require(pin.WidthPx == 968 && pin.HeightPx == 484 && label.Text == "Size: 97%", "pin zoom target");
-                Require(pin.LeftPx == -642 && pin.TopPx == 27, "pin off-centre anchor");
+                Require(pin.LeftPx == 100 && pin.TopPx == 90, "wheel zoom keeps the top left fixed");
                 Require(image.Effect == shadow && RenderOptions.GetBitmapScalingMode(image) == BitmapScalingMode.HighQuality,
                     "pin quality restored");
                 Require(ReferenceEquals(pin.LogicalImage, source) && ReferenceEquals(image.Source, source), "pin export stays original");
-                pin.DevWheel(-120, true, 0, 0);
+                pin.DevWheel(-120, true);
                 Require(pin.PinOpacity == 0.95 && label.Text == "Size: 97%", "opacity leaves zoom alone");
-                pin.DevWheel(-240, false, -400, 390);
-                pin.DevDragBegin(-400, 390);
+                pin.DevWheel(-240, false);
+                pin.DevDragBegin(300, 390);
                 pin.DevDragEnd();
-                Require(pin.WidthPx == 800 && pin.LeftPx == -600 && pin.TopPx == 90, "finish zoom before dragging");
-                pin.DevWheel(12000, false, -400, 390);
+                Require(pin.WidthPx == 800 && pin.LeftPx == 100 && pin.TopPx == 90, "finish zoom before dragging");
+                foreach (int delta in new[] { -600, 240, 360, 840, -840 })
+                {
+                    pin.DevWheel(delta, false);
+                    PumpFor(220);
+                    Require(pin.LeftPx == 100 && pin.TopPx == 90 && pin.Left == surface.Left && pin.Top == surface.Top,
+                        "resizing the image or its surface must not shift the top left");
+                }
+                Require(pin.WidthPx == 800, "round trip zoom");
+                pin.DevWheel(12000, false);
                 pin.DevKey("1");
                 Require(pin.ScaleFactor == PinWindow.MaxScale && label.Text == "Size: 400%" && pin.WidthPx == 2000,
                     "rotate at maximum zoom");
-                pin.DevWheel(-12000, false, pin.LeftPx + 10, pin.TopPx + 10);
+                pin.DevWheel(-12000, false);
                 PumpFor(220);
                 Require(pin.ScaleFactor == PinWindow.MinScale && label.Text == "Size: 10%", "minimum zoom");
+                int left = pin.LeftPx, top = pin.TopPx;
+                Require(PinPlacement.IsOnScreen(left, top, pin.WidthPx, pin.HeightPx, PinPlacement.WorkAreas()),
+                    "rotated pin must still be reachable after shrinking");
                 pin.DevKey("+");
+                PumpFor(220);
+                Require(pin.WidthPx == 55 && pin.LeftPx == left && pin.TopPx == top, "keyboard zoom keeps top left");
                 pin.DevResetSizeAndOpacity();
                 PumpFor(180);
-                Require(pin.ScaleFactor == 1 && pin.PinOpacity == 1 && label.Text == "Size: 100%" &&
+                Require(pin.LeftPx == left && pin.TopPx == top && pin.ScaleFactor == 1 && pin.PinOpacity == 1 && label.Text == "Size: 100%" &&
                     image.Effect == shadow, "no pending animation after reset");
                 pin.DevKey("-");
                 pin.Close();
                 Require(image.Effect == shadow, "close stops pin animation");
             }
             UiText.SetLanguage(original);
-            Console.WriteLine("PASS pin zoom, anchoring, reset, display quality and localized size");
+            Console.WriteLine("PASS pin zoom, fixed top left, reset, display quality and localized size");
+        }
+
+        private static void TestPinPlacement()
+        {
+            var areas = new[] { new System.Drawing.Rectangle(-1920, 400, 1920, 1040),
+                                new System.Drawing.Rectangle(0, 0, 2560, 1400) };
+            int x = -500, y = 50;
+            Require(!PinPlacement.IsOnScreen(x, y, 200, 100, areas), "gap between offset monitors");
+            PinPlacement.KeepVisible(ref x, ref y, 200, 100, areas);
+            Require(x == -500 && y == 360, "nearest grip in a monitor gap");
+            x = -1800; y = 420;
+            PinPlacement.KeepVisible(ref x, ref y, 200, 100, areas);
+            Require(x == -1800 && y == 420, "negative monitor coordinates are valid");
+            x = 2559; y = 1399;
+            PinPlacement.KeepVisible(ref x, ref y, 23, 37, areas);
+            Require(x == 2537 && y == 1363, "keep tiny pins fully visible above the taskbar");
+            x = 500; y = -1000;
+            PinPlacement.KeepVisible(ref x, ref y, 500, 1060, areas);
+            Require(y == -1000, "preserve top left while 60 pixels are visible");
+            PinPlacement.KeepVisible(ref x, ref y, 100, 130, areas);
+            Require(x == 500 && y == -70, "shrink leaves exactly 60 pixels on screen");
+
+            using (var manager = new PinManager(null, new HelperConfig(), null, null, null))
+            {
+                var work = PinPlacement.WorkAreas()[0];
+                var pin = new PinWindow(manager, 1, PinManager.MakeDevPattern(646, 1171),
+                    work.Left + 100, work.Top + 100, 2, "test");
+                pin.HistoryFilePath = "synthetic";
+                pin.DevDragBegin(200, 200);
+                pin.DevDragMove(200, -50000);
+                pin.DevDragEnd();
+                var screens = PinPlacement.WorkAreas();
+                int highest = work.Top;
+                foreach (var screen in screens) highest = Math.Min(screen.Top, highest);
+                Require(pin.TopPx + pin.HeightPx >= highest + 60, "drag grip");
+                pin.DevWheel(-12000, false);
+                PumpFor(250);
+                Require(pin.ScaleFactor == 0.1 && pin.TopPx + pin.HeightPx >= highest + 60 &&
+                    PinPlacement.IsOnScreen(pin.LeftPx, pin.TopPx, pin.WidthPx, pin.HeightPx, screens),
+                    "rapid wheel shrink after dragging above the screen");
+                pin.Close();
+            }
+            Console.WriteLine("PASS pin visibility, small pins, monitor gaps and rapid shrink after dragging");
+        }
+
+        private static void TestOversizedPin()
+        {
+            using (var manager = new PinManager(null, new HelperConfig(), null, null, null))
+            {
+                var pin = new PinWindow(manager, 1, PinManager.MakeDevPattern(646, 1171), 300, -340, 1, "test");
+                pin.HistoryFilePath = "synthetic";
+                try
+                {
+                    // Layout alone can report the full height even when Windows clips the HWND.
+                    IntPtr hwnd = new WindowInteropHelper(pin).EnsureHandle();
+                    pin.DevWheel(12000, false);
+                    pin.DevDragBegin(400, 100);
+                    pin.DevDragEnd();
+                    Native.RECT actual = Native.GetWindowRectSafe(hwnd);
+                    Require(!pin.IsVisible && pin.HeightPx == 4684 && actual.Top + pin.ShadowPadPx == -340 &&
+                        actual.Height >= pin.HeightPx + 2 * pin.ShadowPadPx, "tall pin clipped at the desktop height");
+                    pin.DevKey("1");
+                    actual = Native.GetWindowRectSafe(hwnd);
+                    Require(pin.WidthPx == 4684 && actual.Width >= pin.WidthPx + 2 * pin.ShadowPadPx &&
+                        actual.Height >= pin.HeightPx + 2 * pin.ShadowPadPx, "rotated pin clipped by the window");
+                }
+                finally { pin.Close(); }
+            }
+            Console.WriteLine("PASS full native window bounds for tall and rotated pins at 400%");
+        }
+
+        private static void TestPinRecallOrder()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "dsh-pin-recall-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                var cfg = new HelperConfig { PinSaveDir = dir, PinHistoryRetention = "forever" };
+                var image = PinManager.MakeDevPattern(50, 30);
+                byte[] png = ScreenCaptureService.EncodePng(image);
+                string[] files = new string[5];
+                for (int i = 0; i < files.Length; i++)
+                    files[i] = Path.Combine(dir, "DSH_PinHistory_2026-12-21_08-58-06-00" + i + ".png");
+                using (var manager = new PinManager(null, cfg, null, null, null))
+                {
+                    // The oldest pin is closed last. A newer copy is then saved to disk.
+                    foreach (int i in new[] { 2, 0 })
+                    {
+                        File.WriteAllBytes(files[i], png);
+                        var pin = new PinWindow(manager, i + 1, image, 75, 50, 0.8, "screenshot");
+                        pin.HistoryFilePath = files[i];
+                        pin.RestoreOpacity(0.65);
+                        pin.Close();
+                    }
+                    File.WriteAllBytes(files[3], png);
+                    File.WriteAllBytes(files[1], png);
+                    File.WriteAllBytes(files[4], png);
+                    manager.MarkHistoryFileConsumed(files[4]); // Still open.
+                    var entries = manager.GetRecallCandidates();
+                    Require(entries.Count == 4, "skip open pins and deduplicate cached files");
+                    for (int i = 0; i < entries.Count; i++)
+                        Require(entries[i].HistoryPath == files[3 - i], "capture order at " + i);
+                    var cached = entries[1];
+                    Require(ReferenceEquals(cached.Image, image) && cached.LeftPx == 75 && cached.TopPx == 50 &&
+                        cached.Scale == 0.8 && cached.Opacity == 0.65, "restore cached pin state");
+                    manager.MarkHistoryFileConsumed(files[3]);
+                    Require(manager.GetRecallCandidates()[0].HistoryPath == files[2], "next press skips restored file");
+                }
+                using (var manager = new PinManager(null, cfg, null, null, null))
+                {
+                    var entries = manager.GetRecallCandidates();
+                    Require(entries.Count == files.Length && entries[0].HistoryPath == files[4], "restart from newest PNG");
+                }
+            }
+            finally { Directory.Delete(dir, true); }
+            Console.WriteLine("PASS pin recall by capture time across closed pins and saved screenshots");
         }
 
         private static void TestLanguages()
@@ -253,6 +410,10 @@ namespace DshGlobalSelection
             card.SetTargetChoice("ja");
             card.ApplyDone("Result 456", "model", "日文");
             var editor = Editor(Pattern());
+            var video = Editor(Pattern());
+            Drag(video, 60, 80, 1000, 550);
+            video.DevClickButton("video-mode");
+            video.Options.Gif = true;
             int count = 0;
             foreach (var name in typeof(UiText).Assembly.GetManifestResourceNames())
             {
@@ -263,6 +424,16 @@ namespace DshGlobalSelection
                 toolbar.RefreshLanguage();
                 card.RefreshLanguage();
                 editor.RefreshLanguage();
+                video.RefreshLanguage();
+                var videoRoot = (FrameworkElement)video.Content;
+                videoRoot.UpdateLayout();
+                var switcher = FindVisual<RecordingModeSwitch>(videoRoot);
+                Require(UiText.Rec("gifSilent").Contains("GIF") && ((string)switcher.ToolTip).Contains(UiText.Rec("record")),
+                    "localized silent GIF and switch " + code);
+                var pair = (StackPanel)VisualTreeHelper.GetParent(switcher);
+                var row = (Grid)((StackPanel)((Border)pair.Children[1]).Child).Children[0];
+                Require(!row.Children[4].IsEnabled && !row.Children[5].IsEnabled &&
+                    (string)((Grid)row.Children[4]).ToolTip == UiText.Rec("gifSilent"), "GIF on language change " + code);
                 Require(System.Windows.Automation.AutomationProperties.GetName(toolbar.TranslateButton)
                     == UiText.T("translate"), "toolbar " + code);
                 Require(card.LanguageButtonText == UiText.T("target.ja-JP") &&
@@ -274,6 +445,7 @@ namespace DshGlobalSelection
                 count++;
             }
             editor.Close();
+            video.Close();
             TestTargetPicker(card);
             Require(count == 66, "language count " + count);
             UiText.SetLanguage("unknown");
@@ -332,6 +504,41 @@ namespace DshGlobalSelection
             Console.WriteLine("PASS 66 translation targets, menu filtering, regions, legacy choices and automatic history");
         }
 
+        private static void TestOutsideSelection()
+        {
+            var w = Editor(Pattern());
+            try
+            {
+                w.DevPointerDown(40, 30);
+                w.DevPointerUp(40, 30);
+                Require(!w.HasSelection && !w.ToolbarVisible && w.HintText.Length > 0, "first click stays unselected");
+                Drag(w, 100, 120, 800, 620);
+                foreach (bool video in new[] { false, true })
+                {
+                    if (video) w.DevClickButton("video-mode");
+                    var original = w.SelectionPx;
+                    w.DevPointerDown(30, 20);
+                    Require(!w.ToolbarVisible && w.IsDragging, "outside press begins reselection");
+                    w.DevPointerUp(30, 20);
+                    Require(w.SelectionPx == original && w.ToolbarVisible && w.HandleCount == 8 && w.VideoMode == video,
+                        "outside click restores the selection and mode");
+                    Drag(w, 40, 50, 80, 50);
+                    Require(w.SelectionPx == original, "zero-height drag restores the selection");
+                    w.DevPointerDown(20, 20);
+                    w.DevPointerMove(410, 380);
+                    ((UIElement)w.Content).RaiseEvent(new System.Windows.Input.MouseEventArgs(Mouse.PrimaryDevice, 0)
+                        { RoutedEvent = UIElement.LostMouseCaptureEvent });
+                    Require(!w.IsDragging && w.ToolbarVisible && w.SelectionPx == original, "interrupted reselection");
+                    int right = video ? 1180 : 1100;
+                    Drag(w, right, 700, 200, 180);
+                    Require(w.SelectionPx == new Int32Rect(200, 180, right - 200, 520) && w.ToolbarVisible,
+                        "drag outside replaces region");
+                }
+                Console.WriteLine("PASS outside click, interrupted drag and reselection in screenshot and recording modes");
+            }
+            finally { w.CloseSilently(); }
+        }
+
         private static void TestOverlay()
         {
             var frame = Pattern();
@@ -376,6 +583,224 @@ namespace DshGlobalSelection
                 Require(ScreenCaptureService.EncodePng(result).Length > 100, "export PNG");
             }
             finally { w.CloseSilently(); }
+        }
+
+        private static T FindVisual<T>(DependencyObject root) where T : DependencyObject
+        {
+            T candidate = root as T;
+            if (candidate != null) return candidate;
+            int n = VisualTreeHelper.GetChildrenCount(root);
+            for (int i = 0; i < n; i++)
+            {
+                candidate = FindVisual<T>(VisualTreeHelper.GetChild(root, i));
+                if (candidate != null) return candidate;
+            }
+            return null;
+        }
+
+        private static void TestSwitchGeometry()
+        {
+            string previous = UiText.Language;
+            BitmapSource image = Pattern();
+            try
+            {
+                foreach (double scale in new double[] { 1, 1.5, 2, 2.5 })
+                for (int corner = 0; corner < 4; corner++)
+                {
+                    UiText.SetLanguage(corner == 0 ? "zh-CN" : corner == 1 ? "en-US" : corner == 2 ? "de-DE" : "ar");
+                    var w = Editor(image);
+                    try
+                    {
+                        var root = (FrameworkElement)w.Content;
+                        var size = new Size(Width / scale, Height / scale);
+                        root.Measure(size); root.Arrange(new Rect(size)); root.UpdateLayout();
+                        int x = corner % 2 == 0 ? 0 : Width - 260;
+                        int y = corner < 2 ? 0 : Height - 188;
+                        Drag(w, x, y, x + 260, y + 188);
+                        root.UpdateLayout();
+                        var track = FindVisual<RecordingModeSwitch>(root);
+                        Require(track != null && track.CornerRadius.TopLeft == 8, "switch shape");
+                        var pair = (StackPanel)VisualTreeHelper.GetParent(track);
+                        var layers = (Grid)track.Child;
+                        var top = (Border)layers.Children[1];
+                        var clip = (RectangleGeometry)top.Clip;
+                        var label = FindVisual<TextBlock>(top);
+                        var start = track.TranslatePoint(new Point(), root);
+                        Point original = label.TranslatePoint(new Point(), root);
+                        Require(clip.RadiusX == 5 && clip.Rect.Width == 62 && clip.Rect.Height == 27, "rounded slider");
+                        track.Press(34);
+                        track.DragTo(68);
+                        Require(clip.Rect.X == 34 && label.TranslatePoint(new Point(), root) == original, "stationary label while dragging");
+                        track.Release(108);
+                        root.UpdateLayout();
+                        var bar = (Border)pair.Children[1];
+                        Point location = bar.TranslatePoint(new Point(), root);
+                        Require(w.VideoMode && track.TranslatePoint(new Point(), root) == start, "drag selects video, stable position");
+                        Require(Math.Abs(location.X - start.X - track.ActualWidth - 8) < .5 && bar.CornerRadius.TopRight == 8 &&
+                            Math.Abs(location.Y - start.Y) < .5, "two rounded panels and transparent gap");
+                        Require(start.X >= 0 && start.Y >= 0 && location.X + bar.ActualWidth <= size.Width + 1 &&
+                            location.Y + bar.ActualHeight <= size.Height + 1, "panels stay on screen " + corner + " " + scale);
+                        Require((bar.ActualHeight > 40) == (scale == 2.5), "compact wrap");
+                        var actions = RecordingActions(bar);
+                        foreach (var button in actions)
+                            Require(Math.Abs(button.ActualWidth - 31.5) < 1 && Math.Abs(button.ActualHeight - 31) < 1,
+                                "recording action hit size at " + scale);
+                        track.Press(22); track.Release(22);
+                        Require(!w.VideoMode && track.TranslatePoint(new Point(), root) == start, "click returns to shot");
+                    }
+                    finally { w.CloseSilently(); }
+                }
+                Console.WriteLine("PASS click/drag, stationary text, 8 DIP gap, corners and wrapping at 100/150/200/250 percent");
+            }
+            finally { UiText.SetLanguage(previous); }
+        }
+
+        private static Border[] RecordingActions(Border bar)
+        {
+            var lines = ((StackPanel)bar.Child).Children;
+            var items = ((Grid)lines[lines.Count - 1]).Children;
+            var exit = (Border)items[items.Count - 2];
+            var start = (Border)items[items.Count - 1];
+            Require((string)exit.ToolTip == UiText.Rec("exit") && (string)start.ToolTip == UiText.Rec("start")
+                && exit.Child is Viewbox && start.Child is Viewbox, "exit then start, icons only");
+            var cross = FindVisual<System.Windows.Shapes.Path>(exit);
+            var triangle = FindVisual<System.Windows.Shapes.Path>(start);
+            Require(cross.Stroke != null && cross.Stroke == triangle.Fill && triangle.Stroke == null &&
+                triangle.Data.FillContains(new Point(8, 8)), "solid play icon matches exit color");
+            return new[] { exit, start };
+        }
+
+        private static void ClickOption(UIElement option)
+        {
+            option.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) {
+                RoutedEvent = UIElement.MouseLeftButtonDownEvent });
+        }
+
+        private static void TestGifControls(ScreenshotOverlayWindow w, FrameworkElement root, string previews)
+        {
+            var pair = (StackPanel)VisualTreeHelper.GetParent(FindVisual<RecordingModeSwitch>(root));
+            Func<UIElementCollection> commands = delegate {
+                return ((Grid)((StackPanel)((Border)pair.Children[1]).Child).Children[0]).Children;
+            };
+            int enumerations = 0;
+            w.GetRecordingDevices = delegate { enumerations++; throw new InvalidOperationException(); };
+            Require(w.Options.CurrentQuality == RecordingQuality.High &&
+                FindVisual<TextBlock>(commands()[3]).Text == UiText.Rec("hd"), "default MP4 quality");
+            w.Options.SpeakersId = "headphones";
+            w.Options.MicrophoneId = "external";
+            w.Options.Quality = RecordingQuality.Original;
+            RecordingOptions requested = null;
+            Action<RecordingOptions> capture = delegate(RecordingOptions o) { requested = o; };
+            w.RecordingRequested += capture;
+            ClickOption(commands()[1]);
+            Require(w.Options.Gif && w.Options.CurrentQuality == RecordingQuality.High &&
+                FindVisual<TextBlock>(commands()[3]).Text == UiText.Rec("hd"), "default GIF quality");
+            w.Options.CurrentQuality = RecordingQuality.Standard;
+            w.DevClickButton("mic"); w.DevClickButton("speaker");
+            if (!string.IsNullOrEmpty(previews))
+                File.WriteAllBytes(Path.Combine(previews, "gif.png"), ScreenCaptureService.EncodePng(Render(root, Width, Height, 1)));
+            foreach (int index in new[] { 4, 5 })
+            {
+                var audio = (Grid)commands()[index];
+                Require(!audio.IsEnabled && audio.Opacity < .5 && audio.Children.Count == 2 &&
+                    (string)audio.ToolTip == UiText.Rec("gifSilent"), "disabled sound controls");
+                foreach (UIElement child in audio.Children)
+                {
+                    Require(!child.IsEnabled, "disabled icon and device menu");
+                    ClickOption(child);
+                }
+            }
+            ClickOption(commands()[8]);
+            w.RecordingRequested -= capture;
+            Require(requested != null && requested.Gif && requested.CurrentQuality == RecordingQuality.Standard &&
+                !requested.Microphone && !requested.Speakers &&
+                requested.SpeakersId == "" && requested.MicrophoneId == "" && enumerations == 0, "silent GIF request");
+            ClickOption(commands()[0]);
+            Require(!w.Options.Gif && commands()[4].IsEnabled && commands()[5].IsEnabled &&
+                w.Options.Microphone && !w.Options.Speakers && w.Options.MicrophoneId == "external" &&
+                w.Options.SpeakersId == "headphones" && w.Options.CurrentQuality == RecordingQuality.Original &&
+                w.Options.GifQuality == RecordingQuality.Standard, "restore MP4 choices");
+            w.GetRecordingDevices = null;
+            Console.WriteLine("PASS GIF disabled audio icons and arrows, no device enumeration, MP4 settings restored");
+        }
+
+        private static void TestRecordingToolbar()
+        {
+            string language = UiText.Language;
+            UiText.SetLanguage("zh-CN");
+            var frame = Pattern();
+            var w = Editor(frame);
+            int output = 0, record = 0, cancel = 0;
+            w.CancelRequested += delegate { cancel++; };
+            w.CopyRequested += delegate { output++; };
+            w.SaveRequested += delegate { output++; };
+            w.PinRequested += delegate { output++; };
+            w.RecordingRequested += delegate { record++; };
+            var root = (FrameworkElement)w.Content;
+            try
+            {
+                Drag(w, 60, 80, 1000, 550);
+                BitmapSource shot = Render(root, Width, Height, 1);
+                double left = w.ToolbarLeftDip;
+                Require(!w.VideoMode && Math.Abs(w.MainToolbarWidthDip - 564) < 1, "screenshot default and combined width");
+                Require(w.DevClickButton("video-mode") && w.Options.Speakers && !w.Options.Microphone, "recording defaults");
+                PumpFor(230);
+                BitmapSource video = Render(root, Width, Height, 1);
+                Require(w.ToolbarLeftDip == left && !w.StylePanelVisible, "stable toolbar anchor");
+                string previews = Environment.GetEnvironmentVariable("DSH_TOOLBAR_PREVIEWS");
+                if (!string.IsNullOrEmpty(previews))
+                {
+                    Directory.CreateDirectory(previews);
+                    File.WriteAllBytes(Path.Combine(previews, "capture.png"), ScreenCaptureService.EncodePng(shot));
+                    File.WriteAllBytes(Path.Combine(previews, "record.png"), ScreenCaptureService.EncodePng(video));
+                }
+                w.DevClickButton("copy"); w.DevClickButton("save"); w.DevClickButton("pin");
+                Require(!w.TryPinFromShortcut() && output == 0, "no screenshot operations in video mode");
+                w.DevClickButton("mic"); w.DevClickButton("speaker");
+                root.UpdateLayout();
+                var pair = (StackPanel)VisualTreeHelper.GetParent(FindVisual<RecordingModeSwitch>(root));
+                var actions = RecordingActions((Border)pair.Children[1]);
+                foreach (Border button in actions)
+                {
+                    Require(button.Background == Brushes.Transparent, "recording button default background");
+                    button.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = UIElement.MouseEnterEvent });
+                    Require(((SolidColorBrush)button.Background).Color == Color.FromRgb(225, 225, 225) &&
+                        (button == actions[0] ? actions[1] : actions[0]).Background == Brushes.Transparent, "hover only one icon");
+                    button.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = UIElement.MouseLeaveEvent });
+                    Require(button.Background == Brushes.Transparent, "restore recording button background");
+                    button.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) {
+                        RoutedEvent = UIElement.MouseLeftButtonDownEvent });
+                    Require(cancel == 1 && record == (button == actions[0] ? 0 : 1), "exit and start callbacks");
+                }
+                Require(record == 1 && w.Options.Microphone && !w.Options.Speakers, "audio controls and deliberate start");
+                TestGifControls(w, root, previews);
+                Require(record == 2, "one GIF request");
+                Drag(w, 500, 350, 512, 365);
+                var moved = w.SelectionPx;
+                Require(w.DevClickButton("capture-mode") && moved.X == 72 && w.SelectionPx == moved, "share unannotated selection");
+                w.DevActivateTool("blur");
+                Drag(w, 240, 195, 650, 400);
+                Drag(w, 700, 430, 810, 490);
+                w.DevUndo();
+                string draft = w.AnnotationSummary;
+                for (int i = 0; i < 20; i++)
+                {
+                    Require(w.DevClickButton("video-mode") && w.AnnotationHandleCount == 0 && !w.StylePanelVisible, "hidden draft");
+                    Drag(w, 360, 310, 380, 350);
+                    Require(w.SelectionPx.X == moved.X + 20 && w.AnnotationSummary == draft, "only move the selection");
+                    Require(w.DevClickButton("capture-mode") && w.SelectionPx == moved && w.CanRedo && w.ToolName == "Blur",
+                        "restore annotation, region, active tool and redo");
+                }
+                w.DevClickButton("video-mode");
+                w.DevClickButton("record-start");
+                Require(record == 2 && w.HandleRecordingCancel(), "redaction must be acknowledged");
+                Require(w.Options.Microphone && !w.Options.Speakers, "audio choices survive mode switch");
+                w.DevClickButton("capture-mode");
+                w.DevRedo();
+                Require(w.AnnotationCount == 2, "redo restored");
+                Console.WriteLine("PASS recording controls, 20 round trips, draft and redaction safety");
+            }
+            finally { w.CloseSilently(); UiText.SetLanguage(language); }
         }
 
         private static void TestRedaction()

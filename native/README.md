@@ -1,6 +1,6 @@
 # Native Windows helper
 
-`GlobalSelection.exe` is the native half of **划词翻译与截图** (`dsh-global-selection`). It is a C# 5 / .NET Framework 4.8 WPF application with no installer and no external runtime dependencies beyond what Windows 10/11 ships. It is started and supervised by the DSH Host plugin (`../index.js`) and exits when DSH or the plugin stops.
+`GlobalSelection.exe` is the native half of **划词翻译与截图录屏** (`dsh-global-selection`). It is a C# 5 / .NET Framework 4.8 WPF application with no installer and no external runtime dependencies beyond what Windows 10/11 ships. It is started and supervised by the DSH Host plugin (`../index.js`) and exits when DSH or the plugin stops.
 
 For the real-desktop verification record, what remains unverified, and screenshots, see [`../docs/VERIFICATION.md`](../docs/VERIFICATION.md).
 
@@ -17,6 +17,13 @@ For the real-desktop verification record, what remains unverified, and screensho
 | `src/ScreenshotAnnotation.cs` | Physical-pixel annotations, filter and drawing caches, live preview and export |
 | `src/SelectionMask.cs` | Four independent dimming strips above the snapshot and marks |
 | `src/ScreenshotToolbarIcons.cs` | Snipaste-style vector icons for the screenshot toolbar |
+| `src/RecordingModeSwitch.cs`, `src/ScreenshotRecordingToolbar.cs` | Each new selection reads `recordingQuality` (`standard`, `high` by default, or `original`). GIF uses HD for `original`. Toolbar changes stay local to each format and selection. |
+| `src/RecordingController.cs`, `src/RecordingHud.cs` | Countdown, input handoff, controls outside the selection, tray coordination and save result |
+| `src/RecordingOptions.cs`, `src/RecordingSession.cs`, `src/RecordingFiles.cs` | Monitor coverage, quality, capture clock, pause/resume and publication. Each start snapshots `recordingSaveDir` (default `%LOCALAPPDATA%\dsh-global-selection\Recordings`). A folder picked after a storage error overrides it for that selection only. |
+| `src/RecordingFrames.cs`, `src/RecordingDuplication.cs` | DXGI capture on one screen, GDI fallback, per-display GDI crops for multi-monitor selections, cursor and MP4 padding |
+| `src/GifWriter.cs`, `src/RecordingRecovery.cs` | Streaming GIF89a, local palettes, LZW, frame timing, file checks and user-initiated recovery from the tray |
+| `src/WasapiInput.cs`, `src/RecordingAudio.cs` | WASAPI endpoint selection, loopback, optional microphone and stereo mixing |
+| `src/RecordingCom.cs`, `src/RecordingEncoder.cs`, `src/Mp4Writer.cs` | One local encoder process per recording, one shared sample buffer, H.264 and optional AAC using Windows Media Foundation |
 | `src/ScreenCaptureService.cs` | Frozen desktop snapshot, GDI fallback, pixel-exact crop, PNG saving and clipboard |
 | `src/DesktopDuplication.cs` | On-demand DXGI capture using the system D3D11 runtime |
 | `src/Capture.cs` | UIA `TextPattern` capture (Document/descendant + focused routes), stale-selection guard, timeout handling |
@@ -47,6 +54,26 @@ Use `-OutputDirectory <folder>` to stage a build while the installed helper runs
 powershell -NoProfile -ExecutionPolicy Bypass -File .\native\build.ps1 -TestScreenshots
 ```
 
+### Recording tests
+
+The default suite uses synthetic frames and generated audio. It writes MP4 and GIF test files to a unique temp folder, or to `DSH_TEST_VIDEO_DIR` if set. It never opens real audio devices or samples the desktop by default. The GIF tests assert zero audio opens, verify the last pixel of an odd-sized frame with GDI+, check infinite looping and per-frame delays, then salvage a deliberately truncated file.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\native\build.ps1 -TestRecording
+node --test test/recording-bridge.test.mjs
+```
+
+Set one optional environment variable to `1` for a specific test, then clear it before running another suite.
+
+| Option | Coverage |
+| --- | --- |
+| `DSH_TEN_MINUTE_MIX` | Adds a ten-minute run with four pauses. A white patch and 440/880 Hz tones turn on together for 300 ms every two seconds. |
+| `DSH_TEST_RECORDING_STRESS` | Simulated slow capture, moving 1080p and 4K patterns, both GIF presets, 20 recording cycles per format and resource counts. |
+| `DSH_TEST_RECORDING_UI` | Opens the WPF controls and exercises hotkey handlers and tray actions with synthetic media. Run on a test desktop. |
+| `DSH_TEST_PATTERN_WINDOW` | Opens a small moving test chart on each display and across shared vertical edges. Checks the entire chart interior before encoding each frame. Individual displays use MP4, shared edges use GIF. Sound is off. |
+
+The helper starts a temporary copy of its own process in encoder mode for each MP4. The capture process alone opens the screen and audio devices. It shares a single unnamed buffer with a read-only view in the encoder. The encoder exits after finalization to release Media Foundation and driver resources. Only lifecycle states cross the DSH host bridge.
+
 ## Launch and lifecycle
 
 ```
@@ -67,11 +94,12 @@ stdout carries protocol JSON only; diagnostics go to `%LOCALAPPDATA%\dsh-global-
 
 | Message | Meaning |
 | --- | --- |
-| `{"type":"ready","version":"1.2.0","pid":…}` | initialization finished: mouse hook, tray and hotkey window are ready |
+| `{"type":"ready","version":"1.3.0","pid":…}` | initialization finished: mouse hook, tray and hotkey window are ready |
 | `{"type":"translate","id":"…","text":"…"}` | user clicked 翻译 or retried |
 | `{"type":"cancel","id":"…"}` | card closed, stopped, or superseded |
 | `{"type":"log","level":"info|warn|error","message":"…"}` | optional diagnostics; never includes selection/translation text |
 | `{"type":"suspended","suspended":true|false}` | local tray pause/resume changed |
+| `{"type":"recording-state","state":"Saving"}` | MP4 or GIF lifecycle. An active session increases the host shutdown grace period from 600 ms to 15 s. `Finished` restores the normal timeout. |
 
 **Host → Helper**
 
@@ -181,9 +209,9 @@ The original M2 notes below describe the editor at that milestone. The later pin
 
 - **Pin hotkey in screenshot + rainbow glow (2026-12-20 follow-up)**: `PinManager.OnPinHotkey` routes to `ScreenshotController.TryPinFromShortcut()` → `ScreenshotOverlayWindow.TryPinFromShortcut()` while the overlay is active (commits text, pins the selection, ignores with no selection; does not read the clipboard). `PinWindow` content stays at the selection rect but the window adds 16 DIP transparent padding for a light `DropShadowEffect` glow + 1px border; on load a 1.5 s `ColorAnimationUsingKeyFrames` sweeps the glow/border through the hue wheel before settling to white. New dev state field `shadowPadPx`.
 
-- **Pin selection glow + history (2026-12-20 follow-up)**: `PinManager` tracks `_selectedPin` (`SelectPin`/`ClearPinSelection`); new and clicked pins are selected and use a blue glow/border, others return to the white glow; a global `SelectionController.MouseDownObserver` clears selection on any outside mouse-down. `_closedHistory` (max 32) is filled on normal close and Alt+W restores the last closed pin first (new id, selection, logical image/pos/scale/opacity) before disk screenshot history and clipboard; `CloseAllPins` clears history. DevState adds `selected`, `glowColor`, `borderColor`, `selectedId`, `historyCount`. (2026-12-20 later: `ShadowOpacityScale` uniformly dims inactive/selected/rainbow glow and border alpha; initially 0.65, then lowered again to 0.45; DevState adds `glowOpacity`.)
+- **Pin selection glow + history (2026-12-20 follow-up)**: `PinManager` tracks `_selectedPin` (`SelectPin`/`ClearPinSelection`); new and clicked pins are selected and use a blue glow/border, others return to the white glow; a global `SelectionController.MouseDownObserver` clears selection on any outside mouse-down. `_closedHistory` caches the last 32 normally closed pins so Alt+W can restore their logical image, position, scale and opacity in capture order; `CloseAllPins` clears history. DevState adds `selected`, `glowColor`, `borderColor`, `selectedId`, `historyCount`. (2026-12-20 later: `ShadowOpacityScale` uniformly dims inactive/selected/rainbow glow and border alpha; initially 0.65, then lowered again to 0.45; DevState adds `glowOpacity`.)
 
-- **Persistent screenshot history + retention (2026-12-20)**: `PinManager.ResolvePinHistoryDir()` is `<helper.log dir>\pin-history` (production `%LOCALAPPDATA%\dsh-global-selection\pin-history`). `SaveScreenshotHistory()` writes `DSH_PinHistory_yyyy-MM-dd_HH-mm-ss-fff.png`; ScreenshotController calls it on successful copy/save/quick-save/pin (cancel does not). On Alt+W: closed-pin memory → newest unconsumed disk history (`pin-history-file`, source `history`, centered at pointer) → clipboard. `_consumedHistoryFiles` prevents repeats within one run; `PinWindow.HistoryFilePath` avoids duplicate saves; pins without a screenshot file are saved on close. `PruneScreenshotHistory()` removes files older than `pinHistoryRetention` (30 days for `1m`, forever skips), creates the directory, and runs on config apply/before saves/recall. DevState adds `historyDir`, `historyFileCount`, `historyUnconsumed`, `lastHistorySavedPath`, `pinHistoryRetention`; PinWindow adds `historyFile`.
+- **Persistent screenshot history + retention (2026-12-20)**: `PinManager.ResolvePinHistoryDir()` is `<helper.log dir>\pin-history` (production `%LOCALAPPDATA%\dsh-global-selection\pin-history`). `SaveScreenshotHistory()` writes `DSH_PinHistory_yyyy-MM-dd_HH-mm-ss-fff.png`; ScreenshotController calls it on successful copy/save/quick-save/pin (cancel does not). Alt+W sorts cached pins and available PNGs together by the capture timestamp in the filename, newest first. Disk images open at the pointer (`pin-history-file`, source `history`). The clipboard is used after history runs out. `_consumedHistoryFiles` skips PNGs already open or cached in memory; `PinWindow.HistoryFilePath` avoids duplicate saves; pins without a screenshot file are saved on close. `PruneScreenshotHistory()` removes files older than `pinHistoryRetention` (30 days for `1m`, forever skips), creates the directory, and runs on config apply/before saves/recall. DevState adds `historyDir`, `historyFileCount`, `historyUnconsumed`, `lastHistorySavedPath`, `pinHistoryRetention`; PinWindow adds `historyFile`.
 
 - **Pin default save path, quick-save removal, hollow handles (2026-12-20)**: removed `screenshotQuickSaveDir`, the overlay `QuickSaveRequested`/Ctrl+Shift+S/Shift+click quick-save flow, controller handler and `ResolveQuickSaveDir`; `DefaultQuickSaveDir` becomes `DefaultScreenshotSaveDir` (Save-as dialog initial folder only). New `pinSaveDir` (HelperConfig.PinSaveDir) drives `PinManager.GetPinHistoryDir()`; empty falls back to `DefaultPinHistoryDir()` (`<helper.log dir>\pin-history`), env vars and full paths supported. Used for screenshot history auto-save/recall/retention and pin Save-as initial directory. `_annotationHandleEls` now `Background = Brushes.Transparent` (blue border & hit areas unchanged; selection circle handles still white).
 

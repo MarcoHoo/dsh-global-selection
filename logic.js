@@ -14,6 +14,7 @@ export const TOOLBAR_TIMEOUT_MAX = 3600
 export const TARGET_LANGUAGES = Object.freeze(['auto', ...Object.keys(UI_LANGUAGES)])
 
 export const PIN_HISTORY_RETENTION_VALUES = Object.freeze(['1d', '3d', '7d', '1m', 'forever'])
+export const RECORDING_QUALITY_VALUES = Object.freeze(['standard', 'high', 'original'])
 export const SCREENSHOT_STROKE_WIDTH_MIN = 1
 export const SCREENSHOT_STROKE_WIDTH_MAX = 24
 export const SCREENSHOT_STROKE_WIDTH_DEFAULT = 6
@@ -58,6 +59,8 @@ export const DEFAULTS = Object.freeze({
   screenshotTextFontSize: SCREENSHOT_TEXT_FONT_SIZE_DEFAULT,
   screenshotTextFontFamily: 'Microsoft YaHei UI',
   pinSaveDir: '',
+  recordingSaveDir: '',
+  recordingQuality: 'high',
   pinHotkey: 'Alt+W',
   pinClickThroughHotkey: '',
   pinHistoryRetention: '7d',
@@ -106,6 +109,9 @@ export function normalizeConfig(raw) {
       : DEFAULTS.screenshotTextFontSize,
     screenshotTextFontFamily: stringValue(input.screenshotTextFontFamily, DEFAULTS.screenshotTextFontFamily).trim().slice(0, 100) || DEFAULTS.screenshotTextFontFamily,
     pinSaveDir: stringValue(input.pinSaveDir, DEFAULTS.pinSaveDir).trim().slice(0, 500),
+    recordingSaveDir: stringValue(input.recordingSaveDir, DEFAULTS.recordingSaveDir).trim(),
+    recordingQuality: RECORDING_QUALITY_VALUES.includes(input.recordingQuality)
+      ? input.recordingQuality : DEFAULTS.recordingQuality,
     pinHotkey: stringValue(input.pinHotkey, DEFAULTS.pinHotkey).trim().slice(0, 80),
     pinClickThroughHotkey: stringValue(input.pinClickThroughHotkey, DEFAULTS.pinClickThroughHotkey).trim().slice(0, 80),
     pinHistoryRetention: PIN_HISTORY_RETENTION_VALUES.includes(input.pinHistoryRetention)
@@ -137,6 +143,8 @@ export function helperConfig(config) {
     screenshotTextFontSize: c.screenshotTextFontSize,
     screenshotTextFontFamily: c.screenshotTextFontFamily,
     pinSaveDir: c.pinSaveDir,
+    recordingSaveDir: c.recordingSaveDir,
+    recordingQuality: c.recordingQuality,
     pinHotkey: c.pinHotkey,
     pinClickThroughHotkey: c.pinClickThroughHotkey,
     pinHistoryRetention: c.pinHistoryRetention,

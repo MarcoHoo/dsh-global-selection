@@ -22,6 +22,7 @@ namespace DshGlobalSelection
         public const int WM_MOUSEWHEEL = 0x020A;
         public const int WM_MOUSEHWHEEL = 0x020E;
         public const int WM_HOTKEY = 0x0312;
+        public const int WM_GETMINMAXINFO = 0x0024;
         public const int WM_MOUSEACTIVATE = 0x0021;
         public const int MA_NOACTIVATE = 3;
 
@@ -74,6 +75,16 @@ namespace DshGlobalSelection
             public int X;
             public int Y;
             public POINT(int x, int y) { X = x; Y = y; }
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct MINMAXINFO
+        {
+            public POINT ptReserved;
+            public POINT ptMaxSize;
+            public POINT ptMaxPosition;
+            public POINT ptMinTrackSize;
+            public POINT ptMaxTrackSize;
         }
 
         [StructLayout(LayoutKind.Sequential)]

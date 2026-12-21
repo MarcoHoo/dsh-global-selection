@@ -11,7 +11,7 @@ using System.Windows.Media.Imaging;
 
 namespace DshGlobalSelection
 {
-    internal sealed class DesktopDuplication : IDisposable
+    internal sealed partial class DesktopDuplication : IDisposable
     {
         private readonly object _gate = new object();
         private IntPtr _device, _context;

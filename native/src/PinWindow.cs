@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -28,11 +29,14 @@ namespace DshGlobalSelection
         private int _leftPx, _topPx, _widthPx, _heightPx;
         private double _scale = 1.0;
         private bool _zooming;
-        private double _zoomTarget, _anchorFractionX, _anchorFractionY;
-        private int _anchorX, _anchorY;
+        private double _zoomTarget, _zoomVelocity;
         private long _zoomLastTick, _zoomEndTick;
         private TimeSpan _lastRenderTime;
-        private Native.RECT _zoomViewport;
+        private int _viewportLeft, _viewportTop, _viewportWidth, _viewportHeight;
+        private System.Drawing.Rectangle[] _workAreas;
+        private readonly TranslateTransform _edgeOffset = new TranslateTransform();
+        private readonly ScaleTransform _imageScale = new ScaleTransform();
+        private int _layoutWidth, _layoutHeight;
         private double _pinOpacity = 1.0;
         private int _rotationDeg;
         private bool _flipH, _flipV;
@@ -47,7 +51,9 @@ namespace DshGlobalSelection
         private bool _selected;
 
         private const double ScaleStep = 1.1;
-        private const int ZoomDurationMs = 100;
+        private const int ZoomDurationMs = 155;
+        private const double ZoomResponse = 48.0;
+        private const double ViewportReservePixels = 6 * 1024 * 1024 / 4;
         private const double ShadowPadDip = 16.0;
         // One global factor keeps every glow state (inactive, selected, rainbow flash) in proportion.
         private const double ShadowOpacityScale = 0.45;
@@ -60,7 +66,6 @@ namespace DshGlobalSelection
         private static readonly Color SelectedGlowColor = Color.FromRgb(0x2B, 0x8C, 0xFF);
         private static readonly Color SelectedBorderColor = Color.FromArgb((byte)Math.Round(235 * ShadowOpacityScale), 0x2B, 0x8C, 0xFF);
         private const double OpacityStep = 0.05;
-        private const int MinVisiblePx = 24;
         public const double MinScale = 0.1;
         public const double MaxScale = 4.0;
         public const double MinOpacity = 0.1;
@@ -84,6 +89,8 @@ namespace DshGlobalSelection
         public int LogicalWidth { get { return _logical != null ? _logical.PixelWidth : 0; } }
         public int LogicalHeight { get { return _logical != null ? _logical.PixelHeight : 0; } }
         public int ShadowPadPx { get { return (int)Math.Round(ShadowPadDip * _dpiScale); } }
+        private int WindowWidthPx { get { return _viewportWidth + 2 * ShadowPadPx; } }
+        private int WindowHeightPx { get { return _viewportHeight + 2 * ShadowPadPx; } }
 
         public PinWindow(PinManager owner, int id, BitmapSource image, int leftPx, int topPx, double scale, string source)
         {
@@ -129,10 +136,15 @@ namespace DshGlobalSelection
             _image.Effect = _shadow;
 
             _root = new Grid();
+            _root.HorizontalAlignment = HorizontalAlignment.Left;
+            _root.VerticalAlignment = VerticalAlignment.Top;
+            _root.RenderTransform = _edgeOffset;
+            _image.RenderTransform = _imageScale;
             _root.Background = Brushes.Transparent;
             _root.Children.Add(_image);
             _border = new Border();
             _border.Margin = new Thickness(ShadowPadDip);
+            _border.RenderTransform = _imageScale;
             _border.BorderThickness = new Thickness(1);
             _borderBrush = new SolidColorBrush(BorderGlowColor);
             _border.BorderBrush = _borderBrush;
@@ -171,8 +183,7 @@ namespace DshGlobalSelection
             Closed += delegate { _hwnd = IntPtr.Zero; FinishZoom(); _owner.OnPinClosed(this); };
 
             BuildContextMenu();
-            _dpiScale = DpiScaleForPoint(_leftPx + _widthPx / 2, _topPx + _heightPx / 2);
-            SetPhysicalBounds(_leftPx, _topPx, _widthPx, _heightPx);
+            SetPhysicalBounds(_leftPx, _topPx, _widthPx, _heightPx, true);
         }
 
         private static double Clamp(double v, double min, double max)
@@ -195,7 +206,23 @@ namespace DshGlobalSelection
         private void OnPinSourceInitialized(object sender, EventArgs e)
         {
             _hwnd = new WindowInteropHelper(this).Handle;
+            HwndSource source = HwndSource.FromHwnd(_hwnd);
+            if (source != null) source.AddHook(PinWindowProc);
             ApplyExtendedStyles();
+        }
+
+        private IntPtr PinWindowProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            if (msg == Native.WM_GETMINMAXINFO && lParam != IntPtr.Zero)
+            {
+                // The desktop's default tracking limit can silently clamp SetWindowPos.
+                // Let WPF see the full pin surface, including the glow on both sides.
+                var info = (Native.MINMAXINFO)Marshal.PtrToStructure(lParam, typeof(Native.MINMAXINFO));
+                info.ptMaxTrackSize.X = Math.Max(info.ptMaxTrackSize.X, WindowWidthPx);
+                info.ptMaxTrackSize.Y = Math.Max(info.ptMaxTrackSize.Y, WindowHeightPx);
+                Marshal.StructureToPtr(info, lParam, false);
+            }
+            return IntPtr.Zero;
         }
 
         private void OnPinLoaded(object sender, RoutedEventArgs e)
@@ -311,27 +338,83 @@ namespace DshGlobalSelection
             catch { }
         }
 
-        private void SetPhysicalBounds(int left, int top, int width, int height)
+        private void SetPhysicalBounds(int left, int top, int width, int height, bool restore = false)
         {
             _leftPx = left; _topPx = top;
             _widthPx = Math.Max(1, width); _heightPx = Math.Max(1, height);
-            SetWindowBounds(left, top, _widthPx, _heightPx);
+            _workAreas = PinPlacement.WorkAreas();
+            if (restore && !PinPlacement.IsOnScreen(left, top, _widthPx, _heightPx, _workAreas))
+                CenterAtCursor();
+            else
+                PinPlacement.KeepVisible(ref _leftPx, ref _topPx, _widthPx, _heightPx, _workAreas);
+            ReserveViewport();
         }
 
-        private void SetWindowBounds(int left, int top, int w, int h)
+        private void CenterAtCursor()
         {
-            double ds = DpiScaleForPoint(left + w / 2, top + h / 2);
-            if (ds > 0.1) _dpiScale = ds;
+            Native.RECT work;
+            Native.POINT cursor = PinPlacement.Cursor(out work);
+            Native.POINT position = PinPlacement.Centered(cursor, work, _widthPx, _heightPx);
+            _leftPx = position.X;
+            _topPx = position.Y;
+        }
+
+        public bool RecoverIfOffscreen(System.Drawing.Rectangle[] areas)
+        {
+            if (!IsVisible || _hwnd == IntPtr.Zero) return false;
+            // Windows may reposition the HWND independently after a display change.
+            Native.RECT window = Native.GetWindowRectSafe(_hwnd);
+            int left = _leftPx, top = _topPx;
+            if (!_zooming && window.Width > 0 && window.Height > 0)
+            {
+                left = window.Left + ShadowPadPx;
+                top = window.Top + ShadowPadPx;
+            }
+            if (PinPlacement.IsOnScreen(left, top, _widthPx, _heightPx, areas)) return false;
+            FinishZoom();
+            CenterAtCursor();
+            PositionViewport();
+            return true;
+        }
+
+        // Keep both the image and the layered window anchored at the top left.
+        // Reserve space only to the right and below, even when resizing mid-zoom.
+        private void ReserveViewport()
+        {
+            double area = (double)_widthPx * _heightPx;
+            double factor = Math.Min(1.66, Math.Sqrt(1 + ViewportReservePixels / area));
+            _viewportWidth = (int)Math.Round(_widthPx * factor);
+            _viewportHeight = (int)Math.Round(_heightPx * factor);
+            PositionViewport();
+        }
+
+        private void PositionViewport()
+        {
+            _viewportLeft = _leftPx;
+            _viewportTop = _topPx;
+            _edgeOffset.X = _edgeOffset.Y = 0;
+            _dpiScale = DpiScaleForPoint(CenterX, CenterY);
+            LayoutImage();
             int pad = ShadowPadPx;
+            int w = WindowWidthPx, h = WindowHeightPx;
             // Once shown, WPF synchronizes its window properties from WM_MOVE
             // and WM_SIZE. Setting all four individually resizes twice per frame.
             if (_hwnd != IntPtr.Zero && Native.SetWindowPos(_hwnd, IntPtr.Zero,
-                left - pad, top - pad, w + 2 * pad, h + 2 * pad, Native.SWP_NOACTIVATE | Native.SWP_NOZORDER))
+                _leftPx - pad, _topPx - pad, w, h, Native.SWP_NOACTIVATE | Native.SWP_NOZORDER))
                 return;
-            Left = (left - pad) / _dpiScale;
-            Top = (top - pad) / _dpiScale;
-            Width = (w + 2 * pad) / _dpiScale;
-            Height = (h + 2 * pad) / _dpiScale;
+            Left = (_leftPx - pad) / _dpiScale;
+            Top = (_topPx - pad) / _dpiScale;
+            Width = w / _dpiScale;
+            Height = h / _dpiScale;
+        }
+
+        private void LayoutImage()
+        {
+            _layoutWidth = _widthPx;
+            _layoutHeight = _heightPx;
+            _root.Width = (_layoutWidth + 2 * ShadowPadPx) / _dpiScale;
+            _root.Height = (_layoutHeight + 2 * ShadowPadPx) / _dpiScale;
+            _imageScale.ScaleX = _imageScale.ScaleY = 1;
         }
 
         public bool ContainsScreenPoint(int x, int y)
@@ -368,7 +451,7 @@ namespace DshGlobalSelection
         public void ShowAgain()
         {
             Show();
-            if (_hwnd != IntPtr.Zero) SetPhysicalBounds(_leftPx, _topPx, _widthPx, _heightPx);
+            if (_hwnd != IntPtr.Zero) SetPhysicalBounds(_leftPx, _topPx, _widthPx, _heightPx, true);
         }
 
         // ------------------------------------------------------------------
@@ -386,10 +469,7 @@ namespace DshGlobalSelection
             }
             Native.POINT p;
             if (!Native.GetCursorPos(out p)) return;
-            FinishZoom();
-            _dragging = true;
-            _dragStartCursorX = p.X; _dragStartCursorY = p.Y;
-            _dragStartLeftPx = _leftPx; _dragStartTopPx = _topPx;
+            BeginDrag(p.X, p.Y);
             try { _root.CaptureMouse(); } catch { }
             e.Handled = true;
         }
@@ -402,21 +482,24 @@ namespace DshGlobalSelection
             ContinueDrag(p.X, p.Y);
         }
 
+        private void BeginDrag(int cursorX, int cursorY)
+        {
+            FinishZoom();
+            _workAreas = PinPlacement.WorkAreas();
+            _dragging = true;
+            _dragStartCursorX = cursorX; _dragStartCursorY = cursorY;
+            _dragStartLeftPx = _leftPx; _dragStartTopPx = _topPx;
+        }
+
         private void ContinueDrag(int cursorX, int cursorY)
         {
             FinishZoom();
             int nl = _dragStartLeftPx + (cursorX - _dragStartCursorX);
             int nt = _dragStartTopPx + (cursorY - _dragStartCursorY);
-            Native.RECT v = Native.GetVirtualScreenRect();
-            int minL = v.Left - _widthPx + MinVisiblePx;
-            int maxL = v.Right - MinVisiblePx;
-            int minT = v.Top - _heightPx + MinVisiblePx;
-            int maxT = v.Bottom - MinVisiblePx;
-            if (minL > maxL) minL = maxL = v.Left;
-            if (minT > maxT) minT = maxT = v.Top;
-            nl = Math.Max(minL, Math.Min(maxL, nl));
-            nt = Math.Max(minT, Math.Min(maxT, nt));
-            if (nl != _leftPx || nt != _topPx) SetPhysicalBounds(nl, nt, _widthPx, _heightPx);
+            PinPlacement.KeepVisible(ref nl, ref nt, _widthPx, _heightPx, _workAreas);
+            if (nl == _leftPx && nt == _topPx) return;
+            _leftPx = nl; _topPx = nt;
+            PositionViewport();
         }
 
         private void OnMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
@@ -441,42 +524,37 @@ namespace DshGlobalSelection
         private void OnMouseWheel(object sender, MouseWheelEventArgs e)
         {
             if (_clickThrough) return;
-            bool ctrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
-            if (ctrl) AdjustOpacity((e.Delta / 120.0) * OpacityStep);
-            else
-            {
-                Native.POINT p;
-                if (Native.GetCursorPos(out p)) ZoomBy(Math.Pow(ScaleStep, e.Delta / 120.0), p.X, p.Y);
-            }
+            ApplyWheel(e.Delta, (Keyboard.Modifiers & ModifierKeys.Control) != 0);
             e.Handled = true;
+        }
+
+        private void ApplyWheel(int delta, bool ctrl)
+        {
+            if (ctrl) AdjustOpacity((delta / 120.0) * OpacityStep);
+            else ZoomBy(Math.Pow(ScaleStep, delta / 120.0));
         }
 
         private int CenterX { get { return _leftPx + _widthPx / 2; } }
         private int CenterY { get { return _topPx + _heightPx / 2; } }
 
-        private void ZoomBy(double factor, int anchorX, int anchorY)
+        private void ZoomBy(double factor)
         {
             // Accumulate every wheel delta against the target, even when several
-            // arrive between frames. Keep one unrounded anchor for the whole gesture.
+            // arrive between frames.
             double previous = _zooming ? _zoomTarget : _scale;
             double target = Clamp(previous * factor, MinScale, MaxScale);
             if (Math.Abs(target - previous) < 0.000001) return;
-            if (!_zooming || anchorX != _anchorX || anchorY != _anchorY)
-            {
-                _anchorX = Math.Max(_leftPx, Math.Min(anchorX, _leftPx + _widthPx));
-                _anchorY = Math.Max(_topPx, Math.Min(anchorY, _topPx + _heightPx));
-                _anchorFractionX = (_anchorX - _leftPx) / (double)_widthPx;
-                _anchorFractionY = (_anchorY - _topPx) / (double)_heightPx;
-            }
             _zoomTarget = target;
             long now = Stopwatch.GetTimestamp();
             _zoomEndTick = now + Stopwatch.Frequency * ZoomDurationMs / 1000;
+            // Stop residual motion immediately if the new target reverses direction.
+            if ((_zoomTarget - _scale) * _zoomVelocity < 0) _zoomVelocity = 0;
             if (_zooming) return;
+            _workAreas = PinPlacement.WorkAreas();
             _zooming = true;
+            _zoomVelocity = 0;
             _zoomLastTick = now;
             _lastRenderTime = TimeSpan.MinValue;
-            _zoomViewport = new Native.RECT { Left = _leftPx, Top = _topPx,
-                Right = _leftPx + _widthPx, Bottom = _topPx + _heightPx };
             _image.Effect = null;
             RenderOptions.SetBitmapScalingMode(_image, BitmapScalingMode.Linear);
             CompositionTarget.Rendering += OnZoomFrame;
@@ -489,11 +567,21 @@ namespace DshGlobalSelection
             _lastRenderTime = frame;
             long now = Stopwatch.GetTimestamp();
             if (now >= _zoomEndTick) { FinishZoom(); return; }
-            // Quadratic ease-out over the remaining time. Retargeting never
-            // restarts the frame clock or queues a trail of animations.
-            double remaining = (_zoomEndTick - now) / (double)(_zoomEndTick - _zoomLastTick);
+            // A critically damped spring in log scale keeps velocity continuous
+            // between notches. Its exact time step works at different refresh rates.
+            double dt = (now - _zoomLastTick) / (double)Stopwatch.Frequency;
             _zoomLastTick = now;
-            ApplyZoom(_zoomTarget + (_scale - _zoomTarget) * remaining * remaining);
+            double offset = Math.Log(_scale / _zoomTarget);
+            double step = (_zoomVelocity + ZoomResponse * offset) * dt;
+            double decay = Math.Exp(-ZoomResponse * dt);
+            _zoomVelocity = (_zoomVelocity - ZoomResponse * step) * decay;
+            double next = _zoomTarget * Math.Exp((offset + step) * decay);
+            if ((next - _zoomTarget) * offset <= 0)
+            {
+                next = _zoomTarget;
+                _zoomVelocity = 0;
+            }
+            ApplyZoom(next);
         }
 
         private void FinishZoom()
@@ -506,43 +594,45 @@ namespace DshGlobalSelection
             _image.Effect = _shadow;
         }
 
-        private Native.RECT ZoomBounds(double scale)
-        {
-            int nw = Math.Max(1, (int)Math.Round(_logical.PixelWidth * scale));
-            int nh = Math.Max(1, (int)Math.Round(_logical.PixelHeight * scale));
-            int nl = (int)Math.Round(_anchorX - _anchorFractionX * nw);
-            int nt = (int)Math.Round(_anchorY - _anchorFractionY * nh);
-            return new Native.RECT { Left = nl, Top = nt, Right = nl + nw, Bottom = nt + nh };
-        }
-
         private void ApplyZoom(double scale)
         {
             _scale = scale;
             UpdateScaleText();
-            Native.RECT r = ZoomBounds(scale);
-            if (!_zooming)
+            _widthPx = Math.Max(1, (int)Math.Round(_logical.PixelWidth * scale));
+            _heightPx = Math.Max(1, (int)Math.Round(_logical.PixelHeight * scale));
+            PinPlacement.KeepVisible(ref _leftPx, ref _topPx, _widthPx, _heightPx, _workAreas);
+            if (_widthPx > _viewportWidth || _heightPx > _viewportHeight)
             {
-                _root.Margin = new Thickness(0);
-                SetPhysicalBounds(r.Left, r.Top, r.Width, r.Height);
-                return;
+                double extra = Math.Min(0.4, 512.0 / Math.Max(_widthPx, _heightPx));
+                double capacity = Math.Min(MaxScale, Math.Max(_zoomTarget, scale * (1 + extra)));
+                _viewportWidth = Math.Max(1, (int)Math.Round(_logical.PixelWidth * capacity));
+                _viewportHeight = Math.Max(1, (int)Math.Round(_logical.PixelHeight * capacity));
+                PositionViewport();
             }
-
-            // Resizing a layered HWND can block on the compositor. Animate inside
-            // the current surface, growing it only when the image reaches an edge.
-            // Keep the visible (hit test / history) bounds independent of the slack.
-            if (_widthPx == r.Width && _heightPx == r.Height) return;
-            _leftPx = r.Left; _topPx = r.Top; _widthPx = r.Width; _heightPx = r.Height;
-            if (r.Left < _zoomViewport.Left || r.Top < _zoomViewport.Top ||
-                r.Right > _zoomViewport.Right || r.Bottom > _zoomViewport.Bottom)
+            else if (!_zooming)
             {
-                // Reserve about three wheel steps, capped for large desktop captures.
-                double extra = Math.Min(0.33, 384.0 / Math.Max(r.Width, r.Height));
-                _zoomViewport = ZoomBounds(Math.Min(MaxScale, Math.Max(_zoomTarget, scale * (1 + extra))));
-                SetWindowBounds(_zoomViewport.Left, _zoomViewport.Top, _zoomViewport.Width, _zoomViewport.Height);
+                // Release oversized surfaces after zooming far out.
+                if ((double)_viewportWidth * _viewportHeight > Math.Max(2 * ViewportReservePixels, 4.0 * _widthPx * _heightPx))
+                    ReserveViewport();
+                else if (_leftPx != _viewportLeft || _topPx != _viewportTop) PositionViewport();
+                else LayoutImage();
             }
-            _root.Margin = new Thickness((r.Left - _zoomViewport.Left) / _dpiScale,
-                (r.Top - _zoomViewport.Top) / _dpiScale, (_zoomViewport.Right - r.Right) / _dpiScale,
-                (_zoomViewport.Bottom - r.Bottom) / _dpiScale);
+            else if (_leftPx < _viewportLeft || _topPx < _viewportTop ||
+                _leftPx + _widthPx > _viewportLeft + _viewportWidth ||
+                _topPx + _heightPx > _viewportTop + _viewportHeight)
+            {
+                // A reversal near an edge can use up the spare space on one side.
+                PositionViewport();
+            }
+            else
+            {
+                // Slide only as far as needed to keep a grip visible. Move the
+                // layered window once at rest instead of moving it every frame.
+                _edgeOffset.X = (_leftPx - _viewportLeft) / _dpiScale;
+                _edgeOffset.Y = (_topPx - _viewportTop) / _dpiScale;
+                _imageScale.ScaleX = _widthPx / (double)_layoutWidth;
+                _imageScale.ScaleY = _heightPx / (double)_layoutHeight;
+            }
         }
 
         private void UpdateScaleText()
@@ -565,14 +655,11 @@ namespace DshGlobalSelection
         private void ResetSizeAndOpacity()
         {
             FinishZoom();
-            int cx = CenterX, cy = CenterY;
-            _scale = 1.0;
-            UpdateScaleText();
+            _workAreas = PinPlacement.WorkAreas();
+            ApplyZoom(1.0);
             _pinOpacity = 1.0;
             Opacity = 1.0;
-            int nw = Math.Max(1, _logical.PixelWidth), nh = Math.Max(1, _logical.PixelHeight);
-            SetPhysicalBounds(cx - nw / 2, cy - nh / 2, nw, nh);
-            Log.Info("pin: reset id=" + Id + " size=" + nw + "x" + nh);
+            Log.Info("pin: reset id=" + Id + " size=" + _widthPx + "x" + _heightPx);
         }
 
         private void Rotate(bool clockwise)
@@ -632,13 +719,13 @@ namespace DshGlobalSelection
             if (key == Key.OemPlus || key == Key.Add)
             {
                 if (ctrl) AdjustOpacity(OpacityStep);
-                else ZoomBy(ScaleStep, CenterX, CenterY);
+                else ZoomBy(ScaleStep);
                 return true;
             }
             if (key == Key.OemMinus || key == Key.Subtract)
             {
                 if (ctrl) AdjustOpacity(-OpacityStep);
-                else ZoomBy(1.0 / ScaleStep, CenterX, CenterY);
+                else ZoomBy(1.0 / ScaleStep);
                 return true;
             }
             return false;
@@ -679,13 +766,7 @@ namespace DshGlobalSelection
         // ------------------------------------------------------------------
         // dev / test helpers
         // ------------------------------------------------------------------
-        public void DevDragBegin(int cursorX, int cursorY)
-        {
-            FinishZoom();
-            _dragging = true;
-            _dragStartCursorX = cursorX; _dragStartCursorY = cursorY;
-            _dragStartLeftPx = _leftPx; _dragStartTopPx = _topPx;
-        }
+        public void DevDragBegin(int cursorX, int cursorY) { BeginDrag(cursorX, cursorY); }
 
         public void DevDragMove(int cursorX, int cursorY) { if (_dragging) ContinueDrag(cursorX, cursorY); }
         public void DevDragEnd() { _dragging = false; }
@@ -713,11 +794,7 @@ namespace DshGlobalSelection
             return HandleKey(key, ctrl);
         }
 
-        public void DevWheel(int delta, bool ctrl, int anchorX, int anchorY)
-        {
-            if (ctrl) AdjustOpacity((delta / 120.0) * OpacityStep);
-            else ZoomBy(Math.Pow(ScaleStep, delta / 120.0), anchorX, anchorY);
-        }
+        public void DevWheel(int delta, bool ctrl) { ApplyWheel(delta, ctrl); }
 
         public Dictionary<string, object> DevState()
         {

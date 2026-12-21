@@ -33,6 +33,8 @@ window.__ModuleLoader__.load({
       screenshotTextFontSize: 30,
       screenshotTextFontFamily: 'Microsoft YaHei UI',
       pinSaveDir: '',
+      recordingSaveDir: '',
+      recordingQuality: 'high',
       pinHotkey: 'Alt+W',
       pinClickThroughHotkey: '',
       pinHistoryRetention: '7d',
@@ -44,6 +46,7 @@ window.__ModuleLoader__.load({
 
     const APPEARANCE_VALUES = ['dark', 'light', 'system']
     const PIN_HISTORY_RETENTION_VALUES = ['1d', '3d', '7d', '1m', 'forever']
+    const RECORDING_QUALITY_VALUES = ['standard', 'high', 'original']
     const SCREENSHOT_STROKE_WIDTH_MIN = 1
     const SCREENSHOT_STROKE_WIDTH_MAX = 24
     const SCREENSHOT_TEXT_FONT_SIZE_MIN = 6
@@ -637,6 +640,74 @@ window.__ModuleLoader__.load({
       "zh-HK": {"targetAuto":"自動判斷","languageAuto":"自動偵測","targetLabel":"翻譯目標語言","languageLabel":"介面語言","targetHint":"選擇「自動判斷」時，一律翻譯成目前的介面語言。","languageHint":"同步更改外掛程式設定、選單及工具提示的語言。","languageSearch":"搜索語言","noResults":"找不到符合的語言","appearanceDark":"深色","appearanceLight":"淺色","appearanceSystem":"跟隨系統","pinHistoryRetention1d":"1 天","pinHistoryRetention3d":"3 天","pinHistoryRetention7d":"7 天","pinHistoryRetention1m":"一個月","pinHistoryRetentionForever":"永久","pinHistoryShortenTitle":"縮短截圖保留時間？","pinHistoryShortenMessage":"超出新保留期限的截圖會即時永久刪除，不會移至資源回收筒。","pinHistoryShortenTargetPrefix":"新的保留時間：","pinHistoryShortenCancel":"取消","pinHistoryShortenConfirm":"確認並切換","saveFailed":"保存失敗，請稍後重試。","loading":"正在讀取設定…","unavailable":"當前 DSH 沒有提供可編輯的插件設定。","toolbarTimeoutInvalid":"請輸入 0 到 3600 之間的整數秒數。","screenshotStrokeWidthInvalid":"請輸入 1–24 的整數像素值。","screenshotTextFontSizeInvalid":"請輸入 6–300 的整數像素值。","pinSaveDirEmpty":"保存路徑不能為空。","pinSaveDirAbsolute":"請填寫絕對路徑，例如 D:\\Pins。","pinSaveDirOpenFailed":"無法打開該文件夾。請確認路徑存在，並確認當前是本機桌面版 DSH。","heroTitle":"選取文字，即刻翻譯或複製","heroDesc":"在任意 Windows 應用中選取文字，光標旁會出現「翻譯」與「複製」。翻譯直接使用 DSH 當前配置的模型，不佔用對話上下文。","heroOn":"已開啓","heroOff":"已關閉","readOnly":"當前配置為只讀，無法在此修改。","groupSelectionTranslation":"選字翻譯","enabledLabel":"啓用劃詞功能","enabledHint":"控制懸浮條與快捷鍵。關閉後它們立即停用，後台助手仍隨 DSH 待命；要完全停用插件，請使用頁面右上角的組件開關。","autoCaptureLabel":"選取後自動彈出","autoCaptureHint":"用滑鼠拖動或按兩下選取文字後自動顯示懸浮條；關閉後仍可用快捷鍵喚起。","toolbarTimeoutLabel":"選字工具列顯示時間（秒）","toolbarTimeoutHint":"預設顯示 10 秒後自動隱藏。設為 0 可關閉自動隱藏。每次選取文字或按快速鍵時重新計時。","hotkeyLabel":"喚起快捷鍵","hotkeyHint":"選取文字後按此組合鍵可手動喚起懸浮條；留空可關閉快捷鍵。示例：Alt+Shift+T。移出輸入框或按 Enter 保存。","hotkeyPlaceholder":"Alt+Shift+T","hotkeyInvalid":"快捷鍵格式無效：請使用 Ctrl / Alt / Shift / Win 加一個主鍵（或 F1–F24），例如 Alt+Shift+T。快捷鍵被其他程序佔用時不會生效，詳情見運行日誌。","skipDSHLabel":"在 DSH 窗口內不彈出","skipDSHHint":"DSH 自帶的劃詞選單已經提供翻譯等操作；開啓可避免兩個彈窗重疊。關閉後 DSH 內也會顯示本插件的懸浮條。","showSourceLabel":"在譯文中顯示原文","showSourceHint":"譯文卡片上方保留選取的原文，方便對照。","appearanceLabel":"彈窗外觀","appearanceHint":"控制懸浮條與譯文卡片的深淺樣式；跟隨系統會隨 Windows 的應用模式切換。","advancedTitle":"高級設定","advancedDesc":"自訂翻譯提示詞、覆蓋翻譯模型","promptLabel":"自訂翻譯提示詞","promptHint":"留空使用內置翻譯提示詞；{target} 會替換為目標語言。移出輸入框或按 Ctrl+Enter 保存。","promptPlaceholder":"留空使用內置提示詞。例如：把下面的內容翻譯為 {target}，只輸出譯文。","providerLabel":"模型提供方","providerHint":"可選，與模型 ID 一起覆蓋翻譯模型；留空跟隨 DSH 當前默認模型。","providerPlaceholder":"留空跟隨 DSH","modelLabel":"模型 ID","modelHint":"可選，留空跟隨 DSH 默認模型。例如 deepseek-flash。","modelPlaceholder":"例如 deepseek-flash","groupScreenshot":"截圖","screenshotEnabledLabel":"啓用截圖與貼圖功能","screenshotEnabledHint":"獨立於劃詞功能：關閉劃詞不會影響截圖。這裏控制截圖/貼圖快捷鍵、貼圖與托盤入口；關閉時現有貼圖也會全部關閉。","screenshotHotkeyLabel":"截圖快捷鍵","screenshotHotkeyHint":"按此快捷鍵進入區域截圖；留空可關閉快捷鍵（仍可從托盤選單選擇「截圖…」）。示例：Alt+Q。移出輸入框或按 Enter 保存。","screenshotHotkeyPlaceholder":"Alt+Q","pinHotkeyLabel":"貼圖快捷鍵","pinHotkeyHint":"按此快捷鍵把剪貼簿裏的圖片貼到螢幕上（示例：Alt+W）；留空可關閉快捷鍵（仍可從托盤選單選擇「從剪貼簿貼圖」）。移出輸入框或按 Enter 保存。","pinHotkeyPlaceholder":"Alt+W","pinClickThroughHotkeyLabel":"滑鼠穿透切換快捷鍵（可選）","pinClickThroughHotkeyHint":"光標位於貼圖上時按此鍵切換它的滑鼠穿透；沒有貼圖時取消全部穿透。留空表示不設定（托盤選單「取消全部貼圖的滑鼠穿透」始終可用）。","pinClickThroughHotkeyPlaceholder":"留空 = 不設定","screenshotAutoCopyLabel":"完成時自動複製到剪貼簿","screenshotAutoCopyHint":"保存（Ctrl+S）或按 Enter 完成截圖時，同時把 PNG 複製到剪貼簿。","screenshotStrokeWidthLabel":"初始筆畫粗細","screenshotStrokeWidthHint":"新截圖的筆畫粗細（1–24 px，默認 6 px），也用作馬賽克顆粒、高斯模糊強度和橡皮擦粗細的初始值。截圖時可用滾輪、1/2、[ ] 或樣式面板調整。馬賽克和模糊只調整當前選取的方框。移出輸入框或按 Enter 保存。","screenshotStrokeWidthPlaceholder":"6","screenshotTextFontSizeLabel":"初始字體大小","screenshotTextFontSizeHint":"新輸入文字時的初始字體大小（6–300 px，默認 30 px）。輸入文字期間仍可從字號下拉臨時調整本次字號。移出輸入框或按 Enter 保存。","screenshotTextFontSizePlaceholder":"30","screenshotTextFontFamilyLabel":"初始字體","screenshotTextFontFamilyHint":"新輸入文字時的初始字體，從系統已安裝的字體列表中選擇。輸入文字期間仍可在文字二級面板裏臨時切換字體；選取的字體若不可用會回退默認字體。","pinSaveDirLabel":"貼圖默認保存路徑","pinSaveDirHint":"成功截圖會自動保存到這裏，貼圖的「另存為 PNG…」也默認從這裏開始。默認路徑為 %LOCALAPPDATA%\\dsh-global-selection\\pin-history；可直接修改為其他絕對路徑。","pinSaveDirPlaceholder":"例如 D:\\Pins","pinSaveDirOpening":"正在打開…","pinSaveDirOpen":"打開文件夾","pinHistoryRetentionLabel":"貼圖歷史保留時間","pinHistoryRetentionHint":"成功截圖會自動保存到上方「貼圖默認保存路徑」；超過這裏所選時間的截圖會自動清理；「永久」不自動清理。","footer":"更改會自動保存並立即生效，無需重啓。翻譯請求直接調用 DSH 模型，不會寫入會話記錄。運行日誌位於 %LOCALAPPDATA%\\dsh-global-selection。","target.en-US":"英文","target.am":"岩哈拉語","target.ar":"阿拉伯文","target.bg-BG":"保加利亞文","target.bn-BD":"孟加拉文","target.bs-BA":"波斯尼亞文","target.ca-ES":"加泰隆尼亞文","target.cs-CZ":"捷克文","target.da-DK":"丹麥文","target.de-DE":"德文","target.el-GR":"希臘文","target.es-419":"西班牙文（拉丁美洲）","target.es-ES":"西班牙文（西班牙）","target.et-EE":"愛沙尼亞文","target.fa":"波斯文","target.fi-FI":"芬蘭文","target.fr-CA":"法文（加拿大）","target.fr-FR":"法文（法國）","target.gu-IN":"古吉拉特文","target.hi-IN":"印地文（印度）","target.hi-Latn":"印地語（拉丁字母）","target.hr-HR":"克羅地亞文","target.hu-HU":"匈牙利文","target.hy-AM":"亞美尼亞文","target.id-ID":"印尼文","target.is-IS":"冰島文","target.it-IT":"意大利文","target.ja-JP":"日文","target.ka-GE":"格魯吉亞文","target.kk":"哈薩克文","target.kn-IN":"坎納達文","target.ko-KR":"韓文","target.lt":"立陶宛文","target.lv-LV":"拉脫維亞文","target.mk-MK":"馬其頓文","target.ml":"馬拉雅拉姆文","target.mn":"蒙古文","target.mr-IN":"馬拉地文","target.ms-MY":"馬來文","target.my-MM":"緬甸文","target.nb-NO":"書面挪威文","target.nl-NL":"荷蘭文","target.pa":"旁遮普文","target.pl-PL":"波蘭文","target.pt-BR":"葡萄牙文（巴西）","target.pt-PT":"葡萄牙文（葡萄牙）","target.ro-RO":"羅馬尼亞文","target.ru-RU":"俄文","target.sk-SK":"斯洛伐克文","target.sl-SI":"斯洛文尼亞文","target.so-SO":"索馬里文","target.sq-AL":"阿爾巴尼亞文","target.sr-RS":"塞爾維亞文","target.sv-SE":"瑞典文","target.sw-TZ":"史瓦希里文","target.ta-IN":"泰米爾文","target.te-IN":"泰盧固文","target.th-TH":"泰文","target.tl":"菲律賓文","target.tr-TR":"土耳其文","target.uk-UA":"烏克蘭文","target.ur":"烏爾都文","target.vi-VN":"越南文","target.zh-CN":"簡體中文","target.zh-HK":"繁體中文（香港）","target.zh-TW":"繁體中文（台灣）"},
       "zh-TW": {"targetAuto":"自動判斷","languageAuto":"自動偵測","targetLabel":"翻譯目標語言","languageLabel":"介面語言","targetHint":"選擇「自動判斷」時，一律翻譯成目前的介面語言。","languageHint":"同步變更外掛程式設定、選單和工具提示的語言。","languageSearch":"搜尋語言","noResults":"找不到符合的語言","appearanceDark":"深色","appearanceLight":"淺色","appearanceSystem":"跟隨系統","pinHistoryRetention1d":"1 天","pinHistoryRetention3d":"3 天","pinHistoryRetention7d":"7 天","pinHistoryRetention1m":"一個月","pinHistoryRetentionForever":"永久","pinHistoryShortenTitle":"縮短截圖保留時間？","pinHistoryShortenMessage":"超過新保留期限的螢幕截圖會立即永久刪除，不會移至資源回收筒。","pinHistoryShortenTargetPrefix":"新的保留時間：","pinHistoryShortenCancel":"取消","pinHistoryShortenConfirm":"確認並切換","saveFailed":"儲存失敗，請稍後重試。","loading":"正在讀取設定…","unavailable":"當前 DSH 沒有提供可編輯的外掛設定。","toolbarTimeoutInvalid":"請輸入 0 到 3600 之間的整數秒數。","screenshotStrokeWidthInvalid":"請輸入 1–24 的整數畫素值。","screenshotTextFontSizeInvalid":"請輸入 6–300 的整數畫素值。","pinSaveDirEmpty":"儲存路徑不能為空。","pinSaveDirAbsolute":"請填寫絕對路徑，例如 D:\\Pins。","pinSaveDirOpenFailed":"無法開啟該資料夾。請確認路徑存在，並確認當前是本機桌面版 DSH。","heroTitle":"選取文字，立即翻譯或複製","heroDesc":"在 Windows 應用程式中選取文字，游標旁會出現「翻譯」與「複製」。翻譯使用 DSH 目前設定的模型，不佔用對話的上下文。","heroOn":"已開啟","heroOff":"已關閉","readOnly":"當前配置為只讀，無法在此修改。","groupSelectionTranslation":"選取文字翻譯","enabledLabel":"啟用劃詞功能","enabledHint":"控制懸浮條與快捷鍵。關閉後它們立即停用，背景助手仍隨 DSH 待命；要完全停用外掛，請使用頁面右上角的元件開關。","autoCaptureLabel":"選取後自動彈出","autoCaptureHint":"用滑鼠拖動或按兩下選取文字後自動顯示懸浮條；關閉後仍可用快捷鍵喚起。","toolbarTimeoutLabel":"選取文字工具列顯示時間（秒）","toolbarTimeoutHint":"預設顯示 10 秒後自動隱藏。設為 0 可關閉自動隱藏。每次選取文字或按快速鍵時重新計時。","hotkeyLabel":"喚起快捷鍵","hotkeyHint":"選取文字後按此組合鍵可手動喚起懸浮條；留空可關閉快捷鍵。示例：Alt+Shift+T。移出輸入框或按 Enter 儲存。","hotkeyPlaceholder":"Alt+Shift+T","hotkeyInvalid":"快捷鍵格式無效：請使用 Ctrl / Alt / Shift / Win 加一個主鍵（或 F1–F24），例如 Alt+Shift+T。快捷鍵被其他程式佔用時不會生效，詳情見執行日誌。","skipDSHLabel":"在 DSH 視窗內不彈出","skipDSHHint":"DSH 自帶的劃詞選單已經提供翻譯等操作；開啟可避免兩個彈窗重疊。關閉後 DSH 內也會顯示本外掛的懸浮條。","showSourceLabel":"在譯文中顯示原文","showSourceHint":"譯文卡片上方保留選取的原文，方便對照。","appearanceLabel":"彈窗外觀","appearanceHint":"控制懸浮條與譯文卡片的深淺樣式；跟隨系統會隨 Windows 的應用模式切換。","advancedTitle":"進階設定","advancedDesc":"自訂翻譯提示詞、覆蓋翻譯模型","promptLabel":"自訂翻譯提示詞","promptHint":"留空使用內建翻譯提示詞；{target} 會替換為目標語言。移出輸入框或按 Ctrl+Enter 儲存。","promptPlaceholder":"留空使用內建提示詞。例如：把下面的內容翻譯為 {target}，只輸出譯文。","providerLabel":"模型提供方","providerHint":"可選，與模型 ID 一起覆蓋翻譯模型；留空跟隨 DSH 當前預設模型。","providerPlaceholder":"留空跟隨 DSH","modelLabel":"模型 ID","modelHint":"可選，留空跟隨 DSH 預設模型。例如 deepseek-flash。","modelPlaceholder":"例如 deepseek-flash","groupScreenshot":"螢幕截圖","screenshotEnabledLabel":"啟用截圖與貼圖功能","screenshotEnabledHint":"獨立於劃詞功能：關閉劃詞不會影響截圖。這裡控制截圖/貼圖快捷鍵、貼圖與托盤入口；關閉時現有貼圖也會全部關閉。","screenshotHotkeyLabel":"螢幕截圖快速鍵","screenshotHotkeyHint":"按此快捷鍵進入區域截圖；留空可關閉快捷鍵（仍可從托盤選單選擇「截圖…」）。示例：Alt+Q。移出輸入框或按 Enter 儲存。","screenshotHotkeyPlaceholder":"Alt+Q","pinHotkeyLabel":"貼圖快捷鍵","pinHotkeyHint":"按此快捷鍵把剪貼簿裡的圖片貼到螢幕上（示例：Alt+W）；留空可關閉快捷鍵（仍可從托盤選單選擇「從剪貼簿貼圖」）。移出輸入框或按 Enter 儲存。","pinHotkeyPlaceholder":"Alt+W","pinClickThroughHotkeyLabel":"滑鼠穿透切換快捷鍵（可選）","pinClickThroughHotkeyHint":"游標位於貼圖上時按此鍵切換它的滑鼠穿透；沒有貼圖時取消全部穿透。留空表示不設定（托盤選單「取消全部貼圖的滑鼠穿透」始終可用）。","pinClickThroughHotkeyPlaceholder":"留空 = 不設定","screenshotAutoCopyLabel":"完成時自動複製到剪貼簿","screenshotAutoCopyHint":"儲存（Ctrl+S）或按 Enter 完成截圖時，同時把 PNG 複製到剪貼簿。","screenshotStrokeWidthLabel":"初始筆畫粗細","screenshotStrokeWidthHint":"新截圖的筆畫粗細（1–24 px，預設 6 px），也用作馬賽克顆粒、高斯模糊強度和橡皮擦粗細的初始值。截圖時可用滾輪、1/2、[ ] 或樣式面板調整。馬賽克和模糊只調整當前選取的方框。移出輸入框或按 Enter 儲存。","screenshotStrokeWidthPlaceholder":"6","screenshotTextFontSizeLabel":"初始字型大小","screenshotTextFontSizeHint":"新輸入文字時的初始字型大小（6–300 px，預設 30 px）。輸入文字期間仍可從字號下拉臨時調整本次字號。移出輸入框或按 Enter 儲存。","screenshotTextFontSizePlaceholder":"30","screenshotTextFontFamilyLabel":"初始字型","screenshotTextFontFamilyHint":"新輸入文字時的初始字型，從系統已安裝的字型列表中選擇。輸入文字期間仍可在文字二級面板裡臨時切換字型；選取的字型若不可用會回退預設字型。","pinSaveDirLabel":"貼圖預設儲存路徑","pinSaveDirHint":"成功截圖會自動儲存到這裡，貼圖的「另存為 PNG…」也預設從這裡開始。預設路徑為 %LOCALAPPDATA%\\dsh-global-selection\\pin-history；可直接修改為其他絕對路徑。","pinSaveDirPlaceholder":"例如 D:\\Pins","pinSaveDirOpening":"正在開啟…","pinSaveDirOpen":"開啟資料夾","pinHistoryRetentionLabel":"貼圖歷史保留時間","pinHistoryRetentionHint":"成功截圖會自動儲存到上方「貼圖預設儲存路徑」；超過這裡所選時間的截圖會自動清理；「永久」不自動清理。","footer":"更改會自動儲存並立即生效，無需重啟。翻譯請求直接呼叫 DSH 模型，不會寫入會話記錄。執行日誌位於 %LOCALAPPDATA%\\dsh-global-selection。","target.en-US":"英文","target.am":"阿姆哈拉文","target.ar":"阿拉伯文","target.bg-BG":"保加利亞文","target.bn-BD":"孟加拉文","target.bs-BA":"波士尼亞文","target.ca-ES":"加泰蘭文","target.cs-CZ":"捷克文","target.da-DK":"丹麥文","target.de-DE":"德文","target.el-GR":"希臘文","target.es-419":"西班牙文（拉丁美洲）","target.es-ES":"西班牙文（西班牙）","target.et-EE":"愛沙尼亞文","target.fa":"波斯文","target.fi-FI":"芬蘭文","target.fr-CA":"法文（加拿大）","target.fr-FR":"法文（法國）","target.gu-IN":"古吉拉特文","target.hi-IN":"印地文（印度）","target.hi-Latn":"印地語（拉丁字母）","target.hr-HR":"克羅埃西亞文","target.hu-HU":"匈牙利文","target.hy-AM":"亞美尼亞文","target.id-ID":"印尼文","target.is-IS":"冰島文","target.it-IT":"義大利文","target.ja-JP":"日文","target.ka-GE":"喬治亞文","target.kk":"哈薩克文","target.kn-IN":"坎那達文","target.ko-KR":"韓文","target.lt":"立陶宛文","target.lv-LV":"拉脫維亞文","target.mk-MK":"馬其頓文","target.ml":"馬來亞拉姆文","target.mn":"蒙古文","target.mr-IN":"馬拉地文","target.ms-MY":"馬來文","target.my-MM":"緬甸文","target.nb-NO":"書面挪威文","target.nl-NL":"荷蘭文","target.pa":"旁遮普文","target.pl-PL":"波蘭文","target.pt-BR":"葡萄牙文（巴西）","target.pt-PT":"葡萄牙文（葡萄牙）","target.ro-RO":"羅馬尼亞文","target.ru-RU":"俄文","target.sk-SK":"斯洛伐克文","target.sl-SI":"斯洛維尼亞文","target.so-SO":"索馬利文","target.sq-AL":"阿爾巴尼亞文","target.sr-RS":"塞爾維亞文","target.sv-SE":"瑞典文","target.sw-TZ":"史瓦希里文","target.ta-IN":"坦米爾文","target.te-IN":"泰盧固文","target.th-TH":"泰文","target.tl":"菲律賓文","target.tr-TR":"土耳其文","target.uk-UA":"烏克蘭文","target.ur":"烏都文","target.vi-VN":"越南文","target.zh-CN":"簡體中文","target.zh-HK":"繁體中文（香港）","target.zh-TW":"繁體中文（台灣）"},
     }
+    const RECORDING_SETTINGS = {
+      "en-US": {"settingsTitle":"Screen recording","saveDirLabel":"Recording save folder","saveDirHint":"Defaults to %LOCALAPPDATA%\\dsh-global-selection\\Recordings. Enter a full path and press Enter. The change applies to future recordings. Existing videos stay in place.","qualityLabel":"Default recording quality","qualityHint":"Applies to new selections. When you choose Full, GIF uses HD.","standard":"SD","high":"HD","original":"Full"},
+      "am": {"settingsTitle":"ማያ ገጽ ቀረጻ","saveDirLabel":"የቀረጻ አቃፊ","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → አስቀምጥ","qualityLabel":"ነባሪ የቀረጻ ጥራት","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "ar": {"settingsTitle":"تسجيل الشاشة","saveDirLabel":"مجلد التسجيلات","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → حفظ","qualityLabel":"جودة التسجيل الافتراضية","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "bg-BG": {"settingsTitle":"Запис на екрана","saveDirLabel":"Папка за записи","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Запази","qualityLabel":"Качество на записа по подразбиране","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "bn-BD": {"settingsTitle":"স্ক্রিন রেকর্ডিং","saveDirLabel":"রেকর্ডিং ফোল্ডার","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → সংরক্ষণ","qualityLabel":"ডিফল্ট রেকর্ডিং মান","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "bs-BA": {"settingsTitle":"Snimanje ekrana","saveDirLabel":"Mapa snimaka","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Sačuvaj","qualityLabel":"Zadani kvalitet snimanja","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "ca-ES": {"settingsTitle":"Enregistrament de pantalla","saveDirLabel":"Carpeta dels enregistraments","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Desa","qualityLabel":"Qualitat de gravació predeterminada","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "cs-CZ": {"settingsTitle":"Záznam obrazovky","saveDirLabel":"Složka záznamů","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Uložit","qualityLabel":"Výchozí kvalita záznamu","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "da-DK": {"settingsTitle":"Skærmoptagelse","saveDirLabel":"Mappe til optagelser","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Gem","qualityLabel":"Standardkvalitet for optagelser","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "de-DE": {"settingsTitle":"Bildschirmaufnahme","saveDirLabel":"Ordner für Aufnahmen","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Speichern","qualityLabel":"Standardqualität für Aufnahmen","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "el-GR": {"settingsTitle":"Εγγραφή οθόνης","saveDirLabel":"Φάκελος εγγραφών","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Αποθήκευση","qualityLabel":"Προεπιλεγμένη ποιότητα εγγραφής","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "es-419": {"settingsTitle":"Grabación de pantalla","saveDirLabel":"Carpeta de grabaciones","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Guardar","qualityLabel":"Calidad de grabación predeterminada","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "es-ES": {"settingsTitle":"Grabación de pantalla","saveDirLabel":"Carpeta de grabaciones","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Guardar","qualityLabel":"Calidad de grabación predeterminada","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "et-EE": {"settingsTitle":"Ekraani salvestamine","saveDirLabel":"Salvestiste kaust","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Salvesta","qualityLabel":"Salvestuse vaikekvaliteet","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "fa": {"settingsTitle":"ضبط صفحه","saveDirLabel":"پوشه ضبط‌ها","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → ذخیره","qualityLabel":"کیفیت پیش‌فرض ضبط","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "fi-FI": {"settingsTitle":"Näytön tallennus","saveDirLabel":"Tallennuskansio","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Tallenna","qualityLabel":"Tallennuksen oletuslaatu","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "fr-CA": {"settingsTitle":"Enregistrement de l’écran","saveDirLabel":"Dossier des enregistrements","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Enregistrer","qualityLabel":"Qualité d’enregistrement par défaut","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "fr-FR": {"settingsTitle":"Enregistrement d’écran","saveDirLabel":"Dossier des enregistrements","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Enregistrer","qualityLabel":"Qualité d’enregistrement par défaut","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "gu-IN": {"settingsTitle":"સ્ક્રીન રેકોર્ડિંગ","saveDirLabel":"રેકોર્ડિંગ ફોલ્ડર","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → સાચવો","qualityLabel":"ડિફૉલ્ટ રેકોર્ડિંગ ગુણવત્તા","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "hi-IN": {"settingsTitle":"स्क्रीन रिकॉर्डिंग","saveDirLabel":"रिकॉर्डिंग फ़ोल्डर","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → सेव करें","qualityLabel":"रिकॉर्डिंग की डिफ़ॉल्ट गुणवत्ता","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "hi-Latn": {"settingsTitle":"Screen recording","saveDirLabel":"Recording folder","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Save karein","qualityLabel":"Default recording quality","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "hr-HR": {"settingsTitle":"Snimanje zaslona","saveDirLabel":"Mapa snimki","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Spremi","qualityLabel":"Zadana kvaliteta snimanja","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "hu-HU": {"settingsTitle":"Képernyőfelvétel","saveDirLabel":"Felvételek mappája","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Mentés","qualityLabel":"Alapértelmezett felvételi minőség","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "hy-AM": {"settingsTitle":"Էկրանի ձայնագրում","saveDirLabel":"Ձայնագրությունների պանակ","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Պահել","qualityLabel":"Ձայնագրման լռելյայն որակ","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "id-ID": {"settingsTitle":"Perekaman layar","saveDirLabel":"Folder rekaman","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Simpan","qualityLabel":"Kualitas rekaman default","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "is-IS": {"settingsTitle":"Skjáupptaka","saveDirLabel":"Upptökumappa","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Vista","qualityLabel":"Sjálfgefin upptökugæði","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "it-IT": {"settingsTitle":"Registrazione schermo","saveDirLabel":"Cartella delle registrazioni","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Salva","qualityLabel":"Qualità di registrazione predefinita","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "ja-JP": {"settingsTitle":"画面録画","saveDirLabel":"録画の保存先","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → 保存","qualityLabel":"録画の初期画質","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "ka-GE": {"settingsTitle":"ეკრანის ჩაწერა","saveDirLabel":"ჩანაწერების საქაღალდე","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → შენახვა","qualityLabel":"ჩაწერის ნაგულისხმევი ხარისხი","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "kk": {"settingsTitle":"Экранды жазу","saveDirLabel":"Жазбалар қалтасы","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Сақтау","qualityLabel":"Әдепкі жазба сапасы","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "kn-IN": {"settingsTitle":"ಸ್ಕ್ರೀನ್ ರೆಕಾರ್ಡಿಂಗ್","saveDirLabel":"ರೆಕಾರ್ಡಿಂಗ್ ಫೋಲ್ಡರ್","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → ಉಳಿಸಿ","qualityLabel":"ಡೀಫಾಲ್ಟ್ ರೆಕಾರ್ಡಿಂಗ್ ಗುಣಮಟ್ಟ","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "ko-KR": {"settingsTitle":"화면 녹화","saveDirLabel":"녹화 저장 폴더","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → 저장","qualityLabel":"기본 녹화 화질","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "lt": {"settingsTitle":"Ekrano įrašymas","saveDirLabel":"Įrašų aplankas","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Įrašyti","qualityLabel":"Numatytoji įrašymo kokybė","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "lv-LV": {"settingsTitle":"Ekrāna ierakstīšana","saveDirLabel":"Ierakstu mape","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Saglabāt","qualityLabel":"Noklusējuma ieraksta kvalitāte","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "mk-MK": {"settingsTitle":"Снимање екран","saveDirLabel":"Папка за снимки","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Зачувај","qualityLabel":"Стандарден квалитет на снимање","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "ml": {"settingsTitle":"സ്‌ക്രീൻ റെക്കോർഡിംഗ്","saveDirLabel":"റെക്കോർഡിംഗ് ഫോൾഡർ","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → സംരക്ഷിക്കുക","qualityLabel":"ഡിഫോൾട്ട് റെക്കോർഡിംഗ് നിലവാരം","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "mn": {"settingsTitle":"Дэлгэц бичих","saveDirLabel":"Бичлэгийн хавтас","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Хадгалах","qualityLabel":"Бичлэгийн үндсэн чанар","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "mr-IN": {"settingsTitle":"स्क्रीन रेकॉर्डिंग","saveDirLabel":"रेकॉर्डिंग फोल्डर","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → सेव्ह करा","qualityLabel":"रेकॉर्डिंगची डीफॉल्ट गुणवत्ता","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "ms-MY": {"settingsTitle":"Rakaman skrin","saveDirLabel":"Folder rakaman","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Simpan","qualityLabel":"Kualiti rakaman lalai","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "my-MM": {"settingsTitle":"မျက်နှာပြင် မှတ်တမ်းတင်ခြင်း","saveDirLabel":"မှတ်တမ်းဖိုင်တွဲ","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → သိမ်းရန်","qualityLabel":"မူရင်း မှတ်တမ်းတင်အရည်အသွေး","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "nb-NO": {"settingsTitle":"Skjermopptak","saveDirLabel":"Opptaksmappe","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Lagre","qualityLabel":"Standard opptakskvalitet","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "nl-NL": {"settingsTitle":"Schermopname","saveDirLabel":"Map voor opnamen","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Opslaan","qualityLabel":"Standaardopnamekwaliteit","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "pa": {"settingsTitle":"ਸਕ੍ਰੀਨ ਰਿਕਾਰਡਿੰਗ","saveDirLabel":"ਰਿਕਾਰਡਿੰਗ ਫੋਲਡਰ","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → ਸੰਭਾਲੋ","qualityLabel":"ਪੂਰਵ-ਨਿਰਧਾਰਤ ਰਿਕਾਰਡਿੰਗ ਗੁਣਵੱਤਾ","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "pl-PL": {"settingsTitle":"Nagrywanie ekranu","saveDirLabel":"Folder nagrań","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Zapisz","qualityLabel":"Domyślna jakość nagrywania","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "pt-BR": {"settingsTitle":"Gravação de tela","saveDirLabel":"Pasta das gravações","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Salvar","qualityLabel":"Qualidade de gravação padrão","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "pt-PT": {"settingsTitle":"Gravação do ecrã","saveDirLabel":"Pasta de gravações","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Guardar","qualityLabel":"Qualidade de gravação predefinida","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "ro-RO": {"settingsTitle":"Înregistrare ecran","saveDirLabel":"Dosar pentru înregistrări","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Salvează","qualityLabel":"Calitatea implicită a înregistrării","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "ru-RU": {"settingsTitle":"Запись экрана","saveDirLabel":"Папка для записей","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Сохранить","qualityLabel":"Качество записи по умолчанию","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "sk-SK": {"settingsTitle":"Nahrávanie obrazovky","saveDirLabel":"Priečinok nahrávok","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Uložiť","qualityLabel":"Predvolená kvalita nahrávania","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "sl-SI": {"settingsTitle":"Snemanje zaslona","saveDirLabel":"Mapa posnetkov","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Shrani","qualityLabel":"Privzeta kakovost snemanja","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "so-SO": {"settingsTitle":"Duubista shaashadda","saveDirLabel":"Galka duubista","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Kaydi","qualityLabel":"Tayada duubista ee caadiga ah","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "sq-AL": {"settingsTitle":"Regjistrim i ekranit","saveDirLabel":"Dosja e regjistrimeve","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Ruaj","qualityLabel":"Cilësia e parazgjedhur e regjistrimit","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "sr-RS": {"settingsTitle":"Снимање екрана","saveDirLabel":"Фасцикла снимака","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Сачувај","qualityLabel":"Подразумевани квалитет снимања","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "sv-SE": {"settingsTitle":"Skärminspelning","saveDirLabel":"Inspelningsmapp","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Spara","qualityLabel":"Standardkvalitet för inspelning","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "sw-TZ": {"settingsTitle":"Kurekodi skrini","saveDirLabel":"Folda ya rekodi","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Hifadhi","qualityLabel":"Ubora chaguomsingi wa kurekodi","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "ta-IN": {"settingsTitle":"திரைப் பதிவு","saveDirLabel":"பதிவுக் கோப்புறை","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → சேமி","qualityLabel":"இயல்புநிலை பதிவுத் தரம்","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "te-IN": {"settingsTitle":"స్క్రీన్ రికార్డింగ్","saveDirLabel":"రికార్డింగ్ ఫోల్డర్","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → సేవ్ చేయి","qualityLabel":"డిఫాల్ట్ రికార్డింగ్ నాణ్యత","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "th-TH": {"settingsTitle":"บันทึกหน้าจอ","saveDirLabel":"โฟลเดอร์บันทึก","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → บันทึก","qualityLabel":"คุณภาพการบันทึกเริ่มต้น","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "tl": {"settingsTitle":"Pag-record ng screen","saveDirLabel":"Folder ng mga recording","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → I-save","qualityLabel":"Default na kalidad ng pag-record","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "tr-TR": {"settingsTitle":"Ekran kaydı","saveDirLabel":"Kayıt klasörü","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Kaydet","qualityLabel":"Varsayılan kayıt kalitesi","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "uk-UA": {"settingsTitle":"Запис екрана","saveDirLabel":"Папка для записів","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Зберегти","qualityLabel":"Якість запису за замовчуванням","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "ur": {"settingsTitle":"اسکرین ریکارڈنگ","saveDirLabel":"ریکارڈنگ کا فولڈر","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → محفوظ کریں","qualityLabel":"ریکارڈنگ کا ڈیفالٹ معیار","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "vi-VN": {"settingsTitle":"Quay màn hình","saveDirLabel":"Thư mục bản ghi","saveDirHint":"%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → Lưu","qualityLabel":"Chất lượng ghi mặc định","qualityHint":"MP4 (1:1) → GIF (HD)","standard":"SD","high":"HD","original":"1:1"},
+      "zh-CN": {"settingsTitle":"录屏","saveDirLabel":"录屏默认保存路径","saveDirHint":"默认保存到 %LOCALAPPDATA%\\dsh-global-selection\\Recordings。填写完整路径并按回车保存。下次录屏生效，已有视频保留在原处。","qualityLabel":"默认录制清晰度","qualityHint":"下次框选时生效。选择原画时，GIF 使用高清。","standard":"标清","high":"高清","original":"原画"},
+      "zh-HK": {"settingsTitle":"螢幕錄影","saveDirLabel":"錄影預設儲存路徑","saveDirHint":"預設儲存到 %LOCALAPPDATA%\\dsh-global-selection\\Recordings。輸入完整路徑並按 Enter 儲存，下次錄影時生效，現有檔案保留在原處。","qualityLabel":"預設錄影清晰度","qualityHint":"下次開啟選區時生效。選擇原畫時，GIF 使用高清。","standard":"標準","high":"高清","original":"原畫"},
+      "zh-TW": {"settingsTitle":"螢幕錄影","saveDirLabel":"錄影預設儲存路徑","saveDirHint":"預設儲存到 %LOCALAPPDATA%\\dsh-global-selection\\Recordings。輸入完整路徑並按 Enter 儲存，下次錄影時生效，現有檔案保留在原處。","qualityLabel":"預設錄影畫質","qualityHint":"下次開啟選區時生效。選擇原畫時，GIF 使用高清。","standard":"標準","high":"高清","original":"原畫"},
+    }
     // END GENERATED LANGUAGES
 
     const CSS = `
@@ -1182,6 +1253,8 @@ window.__ModuleLoader__.load({
           ? (input.screenshotTextFontFamily.trim().slice(0,100) || DEFAULTS.screenshotTextFontFamily)
           : DEFAULTS.screenshotTextFontFamily,
         pinSaveDir: typeof input.pinSaveDir === 'string' ? input.pinSaveDir : DEFAULTS.pinSaveDir,
+        recordingSaveDir: typeof input.recordingSaveDir === 'string' ? input.recordingSaveDir : DEFAULTS.recordingSaveDir,
+        recordingQuality: RECORDING_QUALITY_VALUES.includes(input.recordingQuality) ? input.recordingQuality : DEFAULTS.recordingQuality,
         pinHotkey: typeof input.pinHotkey === 'string' ? input.pinHotkey : DEFAULTS.pinHotkey,
         pinClickThroughHotkey: typeof input.pinClickThroughHotkey === 'string' ? input.pinClickThroughHotkey : DEFAULTS.pinClickThroughHotkey,
         pinHistoryRetention: PIN_HISTORY_RETENTION_VALUES.includes(input.pinHistoryRetention) ? input.pinHistoryRetention : DEFAULTS.pinHistoryRetention,
@@ -1437,7 +1510,9 @@ window.__ModuleLoader__.load({
     }
 
     function isAbsoluteWindowsPath(path) {
-      return /^[A-Za-z]:[\\/]/.test(path) || path.startsWith('\\\\')
+      const drive = /^[A-Za-z]:[\\/]/.test(path)
+      const share = /^\\\\[^\\/]+[\\/][^\\/]+/.test(path)
+      return (drive || share) && !/[<>:"|?*\x00-\x1f]/.test(drive ? path.slice(2) : path)
     }
 
     function ConfirmRetentionDialog({ t, targetLabel, onCancel, onConfirm }) {
@@ -1481,7 +1556,7 @@ window.__ModuleLoader__.load({
     function ConfigPage(props) {
       const form = props.configForm
       const [error, setError] = useState('')
-      const [openingFolder, setOpeningFolder] = useState(false)
+      const [openingFolder, setOpeningFolder] = useState(null)
       const [retentionConfirm, setRetentionConfirm] = useState(null)
       const subscribe = useCallback((cb) => (form && typeof form.subscribe === 'function' ? form.subscribe(cb) : () => {}), [form])
       const getSnapshot = useCallback(() => (form && typeof form.getSnapshot === 'function'
@@ -1528,7 +1603,7 @@ window.__ModuleLoader__.load({
       const screenshotTextFontOptions = SCREENSHOT_TEXT_FONT_FAMILIES.includes(value.screenshotTextFontFamily)
         ? SCREENSHOT_TEXT_FONT_FAMILY_OPTIONS
         : [{ value: value.screenshotTextFontFamily, label: value.screenshotTextFontFamily }, ...SCREENSHOT_TEXT_FONT_FAMILY_OPTIONS]
-      const pinSaveDirValue = (value.pinSaveDir || '').trim()
+      const recording = RECORDING_SETTINGS[code] || RECORDING_SETTINGS['en-US']
       const commitToolbarTimeout = draft => {
         const text = draft.trim()
         const seconds = /^\d+$/.test(text) ? Number(text) : NaN
@@ -1556,25 +1631,25 @@ window.__ModuleLoader__.load({
         }
         return setField('screenshotTextFontSize', px)
       }
-      const validatePinSaveDir = (draft) => {
+      const validateSaveDir = (draft) => {
         const next = String(draft ?? '').trim()
         if (!next) return { path: '', error: 'pinSaveDirEmpty' }
         if (!isAbsoluteWindowsPath(next)) return { path: '', error: 'pinSaveDirAbsolute' }
         return { path: next, error: '' }
       }
-      const commitPinSaveDir = (draft) => {
-        const checked = validatePinSaveDir(draft)
+      const commitSaveDir = (field, draft) => {
+        const checked = validateSaveDir(draft)
         if (checked.error) { setError(checked.error); return Promise.resolve(false) }
-        return setField('pinSaveDir', checked.path)
+        return setField(field, checked.path)
       }
-      const openPinSaveDir = async (draft) => {
-        const checked = validatePinSaveDir(draft)
+      const openSaveDir = async (field, draft) => {
+        const checked = validateSaveDir(draft)
         if (checked.error) { setError(checked.error); return }
         setError('')
-        setOpeningFolder(true)
+        setOpeningFolder(field)
         try {
-          if (checked.path !== pinSaveDirValue) {
-            const ok = await commitPinSaveDir(checked.path)
+          if (checked.path !== value[field].trim()) {
+            const ok = await setField(field, checked.path)
             if (!ok) return
             await new Promise((resolve) => setTimeout(resolve, 250))
           }
@@ -1584,7 +1659,7 @@ window.__ModuleLoader__.load({
         } catch (_error) {
           setError('pinSaveDirOpenFailed')
         } finally {
-          setOpeningFolder(false)
+          setOpeningFolder(null)
         }
       }
       const changeRetention = (next) => {
@@ -1769,14 +1844,31 @@ window.__ModuleLoader__.load({
               label: t('pinSaveDirLabel'), hint: t('pinSaveDirHint'), value: value.pinSaveDir,
               placeholder: t('pinSaveDirPlaceholder'), disabled, maxLength: 500, inputClass: 'is-path',
               ariaLabel: t('pinSaveDirLabel'),
-              onCommit: commitPinSaveDir,
-              actionLabel: openingFolder ? t('pinSaveDirOpening') : t('pinSaveDirOpen'),
-              actionBusy: openingFolder,
-              onAction: (draft) => { void openPinSaveDir(draft) },
+              onCommit: (draft) => commitSaveDir('pinSaveDir', draft),
+              actionLabel: openingFolder === 'pinSaveDir' ? t('pinSaveDirOpening') : t('pinSaveDirOpen'),
+              actionBusy: openingFolder !== null,
+              onAction: (draft) => openSaveDir('pinSaveDir', draft),
             }),
             h(SelectRow, {
               label: t('pinHistoryRetentionLabel'), hint: t('pinHistoryRetentionHint'), value: value.pinHistoryRetention,
               options: pinHistoryRetentions, disabled, onChange: changeRetention,
+            }))),
+
+        h('section', { className: 'dgs-group', 'aria-labelledby': 'dgs-recording-title' },
+          h('h3', { id: 'dgs-recording-title', className: 'dgs-groupTitle' }, recording.settingsTitle),
+          h('div', { className: 'dgs-card' },
+            h(SegmentedRow, {
+              label: recording.qualityLabel, hint: recording.qualityHint, value: value.recordingQuality, disabled,
+              options: RECORDING_QUALITY_VALUES.map(level => ({ value: level, label: recording[level] })),
+              onChange: (next) => { void setField('recordingQuality', next) },
+            }),
+            h(DraftRow, {
+              label: recording.saveDirLabel, hint: recording.saveDirHint, value: value.recordingSaveDir,
+              placeholder: 'D:\\Recordings', disabled, maxLength: 500, inputClass: 'is-path',
+              onCommit: (draft) => commitSaveDir('recordingSaveDir', draft),
+              actionLabel: openingFolder === 'recordingSaveDir' ? t('pinSaveDirOpening') : t('pinSaveDirOpen'),
+              actionBusy: openingFolder !== null,
+              onAction: (draft) => openSaveDir('recordingSaveDir', draft),
             }))),
 
         retentionConfirm !== null ? h(ConfirmRetentionDialog, {

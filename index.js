@@ -1,5 +1,5 @@
 /**
- * Host half of the Translate & Screenshot plugin.
+ * Host half of the Translate, Screenshot & Record plugin.
  *
  * It owns the native helper process (global mouse selection, floating toolbar
  * and translation card) and bridges its translation requests to this DSH
@@ -20,6 +20,7 @@ import {
   DEFAULTS,
   MAX_PROMPT_CHARS,
   MAX_TEXT_CHARS,
+  RECORDING_QUALITY_VALUES,
   TARGET_LANGUAGES,
   TIMEOUT_MS,
   TOOLBAR_TIMEOUT_DEFAULT,
@@ -38,10 +39,10 @@ const LOG_DIR = path.join(process.env.LOCALAPPDATA || path.join(homedir(), 'AppD
 const LOG_FILE = path.join(LOG_DIR, 'host.log')
 const MAX_LOG_BYTES = 256 * 1024
 const MAX_RESTART_ATTEMPTS = 6
-const HELPER_VERSION = '1.2.0'
-// Same default the native helper uses when pinSaveDir is empty; pre-filled so the UI
-// can hand an absolute Host path to desktopFiles.open for the Open-folder button.
+const HELPER_VERSION = '1.3.0'
+// Match the native fallbacks and give desktopFiles.open absolute host paths.
 const DEFAULT_PIN_SAVE_DIR = path.join(LOG_DIR, 'pin-history')
+const DEFAULT_RECORDING_SAVE_DIR = path.join(LOG_DIR, 'Recordings')
 
 export const name = PACKAGE_NAME
 
@@ -62,6 +63,8 @@ export const Config = z.object({
   screenshotTextFontSize: z.number().min(6).max(300).step(1).default(30).volatile(),
   screenshotTextFontFamily: z.string().default('Microsoft YaHei UI').volatile(),
   pinSaveDir: z.string().default(DEFAULT_PIN_SAVE_DIR).volatile(),
+  recordingSaveDir: z.string().default(DEFAULT_RECORDING_SAVE_DIR).volatile(),
+  recordingQuality: z.union([...RECORDING_QUALITY_VALUES]).default(DEFAULTS.recordingQuality).volatile(),
   pinHotkey: z.string().default('Alt+W').volatile(),
   pinClickThroughHotkey: z.string().default('').volatile(),
   pinHistoryRetention: z.union(['1d', '3d', '7d', '1m', 'forever']).default('7d').volatile(),
@@ -222,6 +225,7 @@ function createBridge(ctx, rawConfig) {
   const dshExe = process.env.DSH_NODE_EXECUTABLE || process.execPath
   const jobs = new Map()
   let child = null
+  let recordingActive = false
   let stopping = false
   let restartTimer = null
   let restartAttempts = 0
@@ -465,6 +469,10 @@ function createBridge(ctx, rawConfig) {
           call(`[helper] ${message.message.slice(0, 500)}`)
         }
         break
+      case 'recording-state':
+        // The native helper owns the file. Only its lifecycle crosses this pipe.
+        recordingActive = message.state !== 'Finished'
+        break
       case 'suspended':
         log.info(`helper suspended=${message.suspended === true}`)
         break
@@ -528,6 +536,7 @@ function createBridge(ctx, rawConfig) {
       settled = true
       if (child !== current) return
       child = null
+      recordingActive = false
       abortAllJobs('native helper stopped')
       if (stopping) {
         log.info(`native helper stopped (${detail})`)
@@ -597,7 +606,7 @@ function createBridge(ctx, rawConfig) {
             // Already gone.
           }
         }
-      }, 600)
+      }, recordingActive ? 15000 : 600)
       killTimer.unref?.()
       log.info('native helper shutdown requested')
     },

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Translate & Screenshot",
-    "description": "Translate selected text with your DeepSeek Harness model, copy it or revisit local history. Press Alt+Q to capture and annotate a region, then Alt+W to pin it or recall earlier screenshots. Zoom and compare multiple pins or let clicks pass through. Search 66 languages and regional variants for the interface and translation target. Windows 10/11 x64."
+    "title": "Translate, Screenshot & Record",
+    "description": "Translate selected text, take screenshots and record your screen in one plugin. Select text to translate it, copy the original or review your history. Supports 66 languages and regional variants. Press Alt+Q to capture a region and add arrows, text, mosaic or blur. Press Alt+W to pin the selection to your desktop or bring back earlier screenshots. Keep multiple images on top, zoom smoothly and let clicks pass through. Screenshots and history stay on your device. For Windows 10/11 x64."
   }
 }

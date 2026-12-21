@@ -23,6 +23,22 @@ namespace DshGlobalSelection
 
         public static string PathName { get { return _path; } }
 
+        // The helper log, screenshot history and recordings share one data root.
+        public static string DataDirectory
+        {
+            get
+            {
+                if (_ready && !string.IsNullOrEmpty(_path))
+                {
+                    string parent = Path.GetDirectoryName(_path);
+                    if (!string.IsNullOrEmpty(parent)) return parent;
+                }
+                string root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                if (string.IsNullOrEmpty(root)) root = Path.GetTempPath();
+                return Path.Combine(root, "dsh-global-selection");
+            }
+        }
+
         public static void Init(string explicitPath)
         {
             lock (Sync)
@@ -35,10 +51,7 @@ namespace DshGlobalSelection
                     }
                     else
                     {
-                        string dir = System.IO.Path.Combine(
-                            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                            "dsh-global-selection");
-                        _path = System.IO.Path.Combine(dir, "helper.log");
+                        _path = Path.Combine(DataDirectory, "helper.log");
                     }
                     string parent = System.IO.Path.GetDirectoryName(_path);
                     if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
@@ -203,6 +216,8 @@ namespace DshGlobalSelection
         public int ScreenshotTextFontSize = 30;
         public string ScreenshotTextFontFamily = "Microsoft YaHei UI";
         public string PinSaveDir = "";
+        public string RecordingSaveDir = "";
+        public RecordingQuality DefaultRecordingQuality = RecordingQuality.High;
         public string PinHotkey = "Alt+W";
         public string PinClickThroughHotkey = "";
         public string PinHistoryRetention = "7d";
@@ -226,6 +241,8 @@ namespace DshGlobalSelection
             c.ScreenshotTextFontSize = ScreenshotTextFontSize;
             c.ScreenshotTextFontFamily = ScreenshotTextFontFamily;
             c.PinSaveDir = PinSaveDir;
+            c.RecordingSaveDir = RecordingSaveDir;
+            c.DefaultRecordingQuality = DefaultRecordingQuality;
             c.PinHotkey = PinHotkey;
             c.PinClickThroughHotkey = PinClickThroughHotkey;
             c.PinHistoryRetention = PinHistoryRetention;
@@ -257,6 +274,14 @@ namespace DshGlobalSelection
             s = Json.Str(cfg, "screenshotTextFontFamily"); if (s != null) target.ScreenshotTextFontFamily = s.Trim();
             s = Json.Str(cfg, "pinSaveDir");
             if (s != null) target.PinSaveDir = s.Trim();
+            s = Json.Str(cfg, "recordingSaveDir");
+            if (s != null) target.RecordingSaveDir = s.Trim();
+            switch (Json.Str(cfg, "recordingQuality"))
+            {
+                case "standard": target.DefaultRecordingQuality = RecordingQuality.Standard; break;
+                case "high": target.DefaultRecordingQuality = RecordingQuality.High; break;
+                case "original": target.DefaultRecordingQuality = RecordingQuality.Original; break;
+            }
             s = Json.Str(cfg, "pinHotkey");
             if (s != null) target.PinHotkey = s.Trim();
             s = Json.Str(cfg, "pinClickThroughHotkey");

@@ -12,6 +12,14 @@ const read = path => readFileSync(file(path), 'utf8')
 const messages = code => JSON.parse(read('i18n/' + code + '.json'))
 const locales = Object.keys(UI_LANGUAGES)
 
+test('plugin titles match the tray and README in Chinese and English', () => {
+  for (const [lang, code, doc] of [['zh', 'zh-CN', 'README.md'], ['en', 'en-US', 'README.en.md']]) {
+    const { title } = JSON.parse(read('locale/' + lang + '.json')).meta
+    assert.equal(messages(code).appTitle, title)
+    assert.ok(read(doc).startsWith('# ' + title + ' · '))
+  }
+})
+
 test('all 66 language files are complete and the generated settings script is current', () => {
   assert.equal(locales.length, 66)
   assert.deepEqual(readdirSync(file('i18n')).sort(), locales.map(code => code + '.json').sort())
@@ -58,7 +66,7 @@ test('system locales, script and region variants and old configurations resolve 
 })
 
 // Exercise the plugin's actual registration and settings page without a live DSH session.
-function settingsPage() {
+function settingsPage(desktopFiles) {
   let page
   const react = {
     createElement: (type, props, ...children) => ({ type, props, children }),
@@ -68,17 +76,82 @@ function settingsPage() {
   }
   const ctx = {
     effect: f => f(), locale: { register() {} },
-    inject: (names, fn) => { if (names.includes('configForms')) fn(ctx) },
+    remote: { desktopFiles },
+    inject: (names, fn) => {
+      if (names.includes('configForms') || (desktopFiles && names.includes('remote.desktopFiles'))) fn(ctx)
+    },
     configForms: { get() {}, whileServed: (_, fn) => fn() },
     slots: { inject: (_, fn) => fn(), register: (_, component) => { page = component } },
   }
   const load = entry => entry.factory(() => react).apply(ctx)
-  vm.runInNewContext(read('client.js'), { window: { __ModuleLoader__: { load } } })
+  vm.runInNewContext(read('client.js'), { window: { __ModuleLoader__: { load } }, AbortController, setTimeout })
   return page
 }
 
+test('recording quality buttons save the preference and reflect it on the next render', () => {
+  const render = settingsPage()
+  const value = { uiLanguage: 'zh-CN' }
+  const writes = []
+  const buttons = (writable = true) => {
+    const root = render({ configForm: {
+      getSnapshot: () => ({ value, writable }),
+      set(key, next) { writes.push([key, next]); value[key] = next; return true },
+    } })
+    const rec = root.children.find(node => node?.props?.['aria-labelledby'] === 'dgs-recording-title')
+    const row = rec.children[1].children.find(node => node.props.label === '默认录制清晰度')
+    assert.ok(row.props.hint.includes('GIF'))
+    const group = row.type(row.props).children[1].children[0]
+    return group.children[0]
+  }
+  assert.deepEqual(Array.from(buttons(), button => button.children[0]), ['标清', '高清', '原画'])
+  assert.equal(buttons()[1].props['aria-pressed'], true)
+  for (const [index, quality] of [[0, 'standard'], [2, 'original'], [1, 'high']]) {
+    buttons()[index].props.onClick()
+    assert.deepEqual(writes.pop(), ['recordingQuality', quality])
+    assert.equal(buttons()[index].props['aria-pressed'], true)
+  }
+  value.recordingQuality = 'invalid'
+  assert.equal(buttons()[1].props['aria-pressed'], true)
+  buttons(false)[0].props.onClick()
+  assert.equal(writes.length, 0)
+})
+
+test('recording and screenshot settings save and open separate folders', async () => {
+  const opened = [], writes = []
+  const render = settingsPage({ open({ path }) { opened.push(path); return { ok: true } } })
+  const value = { uiLanguage: 'zh-CN', pinSaveDir: 'C:\\Pins', recordingSaveDir: 'C:\\Recordings' }
+  const root = render({ configForm: {
+    getSnapshot: () => ({ value, writable: true }),
+    set(key, path) { writes.push([key, path]); return true },
+  } })
+  const pathRow = id => root.children.find(node => node?.props?.['aria-labelledby'] === id)
+    .children[1].children.find(node => node?.props?.inputClass === 'is-path').props
+  const video = pathRow('dgs-recording-title')
+  const pin = pathRow('dgs-screenshot-title')
+  assert.equal(video.label, '录屏默认保存路径')
+  assert.equal(video.value, value.recordingSaveDir)
+  assert.equal(pin.value, value.pinSaveDir)
+  for (const invalid of ['', 'relative', 'D:relative', 'D:\\a*b', '\\\\server']) {
+    assert.equal(await video.onCommit(invalid), false)
+  }
+  await video.onAction(value.recordingSaveDir)
+  await pin.onAction(value.pinSaveDir)
+  assert.deepEqual(opened, [value.recordingSaveDir, value.pinSaveDir])
+  assert.deepEqual(writes, [])
+  assert.equal(await video.onCommit('  D:\\我的 录屏  '), true)
+  assert.equal(await pin.onCommit('E:\\Pins'), true)
+  await video.onAction('\\\\server\\share\\Video')
+  assert.deepEqual(writes, [
+    ['recordingSaveDir', 'D:\\我的 录屏'], ['pinSaveDir', 'E:\\Pins'],
+    ['recordingSaveDir', '\\\\server\\share\\Video'],
+  ])
+  assert.equal(opened.at(-1), '\\\\server\\share\\Video')
+})
+
 test('plugin settings follow the selected language independently of DSH', () => {
   const render = settingsPage()
+  const recording = JSON.parse(read('native/assets/recording.json'))
+  assert.deepEqual(Object.keys(recording).sort(), [...locales].sort())
   const writes = []
   for (const uiLanguage of locales) {
     const configForm = {
@@ -87,6 +160,16 @@ test('plugin settings follow the selected language independently of DSH', () => 
     }
     const root = render({ configForm, t: () => 'Host language' })
     assert.equal(root.props.lang, uiLanguage)
+    const rec = root.children.find(node => node?.props?.['aria-labelledby'] === 'dgs-recording-title')
+    const folder = rec.children[1].children.find(node => node?.props?.inputClass === 'is-path')
+    assert.equal(folder.props.label, recording[uiLanguage].saveDirLabel)
+    assert.ok(folder.props.hint.includes('Recordings'))
+    assert.ok(recording[uiLanguage].gifSilent.includes('GIF'))
+    const quality = rec.children[1].children.find(node => node.props.options).props
+    assert.equal(quality.label, recording[uiLanguage].qualityLabel)
+    assert.equal(quality.value, 'high')
+    assert.equal(quality.options.length, 3)
+    assert.ok(quality.options.every(option => option.label?.trim()))
     assert.equal(root.props.dir, ['ar', 'fa', 'ur'].includes(uiLanguage) ? 'rtl' : 'ltr')
     const row = root.children.find(node => node?.props?.className?.includes('dgs-languageCard')).children[0]
     const strings = messages(uiLanguage)

@@ -86,6 +86,7 @@ namespace DshGlobalSelection
         [STAThread]
         public static int Main(string[] args)
         {
+            if (args.Length == 1 && args[0] == RecordingEncoder.Argument) return RecordingEncoder.Run();
             LaunchArgs a = LaunchArgs.Parse(args);
 
             // Developer-only offscreen gallery; does not touch the mutex or stdio.

@@ -3,6 +3,8 @@
 // cannot reliably receive clicks from the Windows notification-overflow
 // flyout, which collapses and takes foreground while the menu is opening.
 using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Forms;
@@ -24,6 +26,13 @@ namespace DshGlobalSelection
         private readonly Action _togglePinsHidden;
         private readonly Action _cancelAllPinClickThrough;
         private readonly Icon _icon;
+        private RecordingController _recording;
+        private readonly System.Windows.Threading.Dispatcher _dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+        private List<RecordingRecovery> _unfinished = new List<RecordingRecovery>();
+        private int _scanId;
+        private string _scanFolder;
+        private bool _recovering;
+        private Icon _recordIcon, _pausedIcon;
         private readonly bool _ownsIcon;
         private readonly ContextMenuStrip _nativeMenu;
         private TrayMenuWindow _menu;
@@ -66,6 +75,130 @@ namespace DshGlobalSelection
             Refresh();
         }
 
+        public void AttachRecording(RecordingController recording)
+        {
+            _recording = recording;
+            recording.TrayAvailable = delegate { return !_disposed && _notify.Visible && _notify.Icon != null; };
+            recording.Changed += Refresh;
+            recording.Incomplete += Rescan;
+        }
+
+        public void CheckRecordings(string folder)
+        {
+            if (string.IsNullOrWhiteSpace(folder)) folder = RecordingOptions.DefaultFolder();
+            if (folder != _scanFolder) Rescan(folder);
+        }
+
+        private void Rescan(string folder) { Scan(folder, true); }
+
+        private void Scan(string folder, bool notify)
+        {
+            int id = ++_scanId;
+            _scanFolder = folder;
+            _unfinished.Clear();
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                try
+                {
+                    var files = RecordingRecovery.Find(folder);
+                    _dispatcher.BeginInvoke(new Action(delegate
+                    {
+                        if (_disposed || _scanId != id) return;
+                        _unfinished = files;
+                        if (notify && files.Count > 0) ShowBalloon(UiText.Rec("unfinished"), UiText.Rec("recoveryHint"));
+                    }));
+                }
+                catch (Exception ex) { Log.Warn("recording recovery scan: " + ex.GetType().Name); }
+            });
+        }
+
+        private void AddRecoveryItems(ContextMenuStrip menu)
+        {
+            if (_unfinished.Count == 0) return;
+            var root = new ToolStripMenuItem(UiText.Rec("unfinished")) { Enabled = !_recovering };
+            foreach (var file in _unfinished)
+            {
+                var item = new ToolStripMenuItem(file.Modified.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") +
+                    "   " + Path.GetExtension(file.Path).Substring(1).ToUpperInvariant()) { ToolTipText = file.Path };
+                item.DropDownItems.Add(UiText.Rec("recover"), null, delegate { Resolve(file, false); });
+                item.DropDownItems.Add(UiText.Rec("open"), null, delegate
+                {
+                    try { using (Process.Start(new ProcessStartInfo(Path.GetDirectoryName(file.Path)) { UseShellExecute = true })) { } }
+                    catch { ShowBalloon(UiText.Rec("unfinished"), UiText.Rec("openError")); }
+                });
+                item.DropDownItems.Add(UiText.Rec("cleanup"), null, delegate { Resolve(file, true); });
+                root.DropDownItems.Add(item);
+            }
+            menu.Items.Add(root);
+        }
+
+        private void Resolve(RecordingRecovery file, bool delete)
+        {
+            if (_recovering) return;
+            if (delete && MessageBox.Show(UiText.Rec("confirmCleanup") + "\n\n" + file.Path, UiText.Rec("unfinished"),
+                MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            int id = _scanId;
+            _recovering = true;
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                string path = null, error = null;
+                bool kept = false;
+                try
+                {
+                    if (delete) file.Delete();
+                    else
+                    {
+                        path = file.Recover();
+                        kept = File.Exists(file.Path);
+                        if (path == null) error = "unrecoverable";
+                    }
+                }
+                catch (Exception ex) { error = "failed"; Log.Warn("recording recovery: " + ex.GetType().Name); }
+                _dispatcher.BeginInvoke(new Action(delegate
+                {
+                    if (_disposed) return;
+                    _recovering = false;
+                    if (id == _scanId) Scan(_scanFolder, false);
+                    if (error != null) ShowBalloon(UiText.Rec("unfinished"), UiText.Rec(error));
+                    else if (path != null) ShowBalloon(UiText.Rec("saved"), path + (kept ? "\n" + UiText.Rec("kept") : ""));
+                }));
+            });
+        }
+
+        private Icon MarkedIcon(Color color)
+        {
+            using (var image = new Bitmap(32, 32))
+            using (var g = Graphics.FromImage(image))
+            using (var fill = new SolidBrush(color))
+            {
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                g.DrawIcon(_icon, new Rectangle(0, 0, 30, 30));
+                g.FillEllipse(Brushes.White, 13, 13, 19, 19);
+                g.FillEllipse(fill, 15, 15, 15, 15);
+                IntPtr h = image.GetHicon();
+                try { using (var icon = Icon.FromHandle(h)) return (Icon)icon.Clone(); }
+                finally { Native.DestroyIcon(h); }
+            }
+        }
+
+        private void AddRecordingItems(ContextMenuStrip menu)
+        {
+            menu.Items.Add(new ToolStripMenuItem(_recording.Status) { Enabled = false });
+            var state = _recording.State;
+            if (state == RecordingState.Saving || state == RecordingState.Finished) return;
+            menu.Items.Add(new ToolStripSeparator());
+            if (state == RecordingState.Running || state == RecordingState.Paused)
+            {
+                var toggle = new ToolStripMenuItem(UiText.Rec(_recording.Paused ? "resume" : "pause"));
+                toggle.Click += delegate { _recording.TogglePause(); };
+                menu.Items.Add(toggle);
+            }
+            var stop = new ToolStripMenuItem(UiText.Rec(_recording.Started ? "stop" : "cancel").Replace("&", "&&"));
+            stop.Click += delegate { _recording.Stop(); };
+            menu.Items.Add(stop);
+            _recording.MenuOpening(Cursor.Position, menu.GetPreferredSize(Size.Empty));
+        }
+
         /// <summary>
         /// Native WinForms tray menu. Entries are rebuilt on each Opening so
         /// pause state and the feature switch are always current.
@@ -74,16 +207,24 @@ namespace DshGlobalSelection
         {
             ContextMenuStrip menu = new ContextMenuStrip();
             menu.Font = new Font("Microsoft YaHei UI", 9F);
-            menu.Opening += delegate
+            menu.Closed += delegate { if (_recording != null && _recording.Active) _recording.MenuClosed(); };
+            menu.Opening += delegate(object sender, System.ComponentModel.CancelEventArgs e)
             {
                 try
                 {
                     menu.Items.Clear();
                     menu.RightToLeft = UiText.Direction == System.Windows.FlowDirection.RightToLeft ? RightToLeft.Yes : RightToLeft.No;
+                    if (_recording != null && _recording.Active)
+                    {
+                        AddRecordingItems(menu);
+                        e.Cancel = false;
+                        return;
+                    }
                     HelperConfig cfg = _getConfig();
                     bool paused = _isPaused();
                     string status = !cfg.Enabled ? UiText.Status("heroOff") : (paused ? UiText.Status("paused") : UiText.Status("running"));
-                    ToolStripMenuItem header = new ToolStripMenuItem(status);
+                    // The title is plain text. WinForms treats a single & as a mnemonic.
+                    ToolStripMenuItem header = new ToolStripMenuItem(status.Replace("&", "&&"));
                     header.Enabled = false;
                     menu.Items.Add(header);
                     menu.Items.Add(new ToolStripSeparator());
@@ -96,6 +237,7 @@ namespace DshGlobalSelection
                         try { if (_startScreenshot != null) _startScreenshot(); } catch (Exception ex) { Log.Exception("tray screenshot", ex); }
                     };
                     menu.Items.Add(shot);
+                    AddRecoveryItems(menu);
 
                     ToolStripMenuItem pinClip = new ToolStripMenuItem(cfg.ScreenshotEnabled ? UiText.T("pinClipboard") : UiText.T("pinClipboard") + " · " + UiText.T("heroOff"));
                     pinClip.Enabled = cfg.ScreenshotEnabled;
@@ -142,8 +284,17 @@ namespace DshGlobalSelection
                         catch (Exception ex) { Log.Exception("tray open DSH", ex); }
                     };
                     menu.Items.Add(open);
+
+                    // WinForms pre-cancels Opening when the menu starts empty.
+                    // The first right-click has populated it, so show it now.
+                    e.Cancel = false;
                 }
-                catch (Exception ex) { Log.Exception("tray menu opening", ex); }
+                catch (Exception ex)
+                {
+                    e.Cancel = true;
+                    if (_recording != null && _recording.Active) _recording.MenuClosed();
+                    Log.Exception("tray menu opening", ex);
+                }
             };
             return menu;
         }
@@ -195,8 +346,17 @@ namespace DshGlobalSelection
                 HelperConfig cfg = _getConfig();
                 bool paused = _isPaused();
                 string text = UiText.T("appTitle");
-                if (paused) text += " · " + UiText.T("paused");
+                Icon icon = _icon;
+                if (_recording != null && _recording.Active)
+                {
+                    string current = _recording.State == RecordingState.Running ? UiText.Rec("recording") : _recording.Status;
+                    text = current + " · " + text;
+                    if (_recording.Paused) icon = _pausedIcon ?? (_pausedIcon = MarkedIcon(Color.DarkOrange));
+                    else icon = _recordIcon ?? (_recordIcon = MarkedIcon(Color.Crimson));
+                }
+                else if (paused) text += " · " + UiText.T("paused");
                 else if (cfg != null && !cfg.Enabled) text += " · " + UiText.T("heroOff");
+                if (!ReferenceEquals(_notify.Icon, icon)) _notify.Icon = icon;
                 _notify.Text = text.Length > 63 ? text.Substring(0, 62) + "…" : text;
             }
             catch (Exception ex) { Log.Exception("tray refresh", ex); }
@@ -207,6 +367,7 @@ namespace DshGlobalSelection
             if (_disposed) return;
             if (e.Button == MouseButtons.Left)
             {
+                if (_recording != null && _recording.Active) return;
                 if (!_openDsh()) ShowBalloon(UiText.T("appTitle"), UiText.T("notFound"));
             }
         }
@@ -278,6 +439,8 @@ namespace DshGlobalSelection
         {
             if (_disposed) return;
             _disposed = true;
+            if (_recording != null) _recording.Changed -= Refresh;
+            if (_recording != null) _recording.Incomplete -= Rescan;
             try
             {
                 if (_menu != null) { _menu.Close(); _menu = null; }
@@ -295,6 +458,8 @@ namespace DshGlobalSelection
             try
             {
                 if (_ownsIcon && _icon != null) _icon.Dispose();
+                if (_recordIcon != null) _recordIcon.Dispose();
+                if (_pausedIcon != null) _pausedIcon.Dispose();
             }
             catch { }
         }

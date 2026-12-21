@@ -61,6 +61,37 @@ namespace DshGlobalSelection
             return Json.Str(_strings, key) ?? Json.Str(English, key) ?? key;
         }
 
+        // Reuse translated screenshot actions for locales without a dedicated
+        // recording override. Longer diagnostic messages fall back to English.
+        private static readonly Dictionary<string, object> RecordingStrings = ReadResource("recording.json");
+        public static string Rec(string key)
+        {
+            var catalog = Json.Obj(RecordingStrings, Language);
+            string label = Json.Str(catalog, key);
+            if (label != null) return label;
+            switch (key)
+            {
+                case "close": case "exit": return T("close");
+                case "paused": case "retry": return T(key);
+                case "cancel": case "cancelCount": return T("pinHistoryShortenCancel");
+                case "open": return T("pinSaveDirOpen");
+                case "on": return T("heroOn");
+                case "off": return T("heroOff");
+                case "native": return "1:1";
+                case "default": return T("appearanceSystem");
+                case "stop": return T("stop") + " + " + T("save");
+                case "hotkey": return "{0}  ·  " + Rec("stop");
+                case "recording": return Rec("settingsTitle");
+                case "starting": case "preparing": return Rec("start") + "…";
+                case "saving": return T("save") + "…";
+                case "chooseFolder": return Rec("saveDirLabel");
+                case "back": return T("groupScreenshot");
+                case "continue": return Rec("start");
+                case "unfinished": return Rec("settingsTitle") + " · " + Rec("recover");
+            }
+            return Json.Str(Json.Obj(RecordingStrings, "en-US"), key) ?? key;
+        }
+
         public static string Status(string state)
         {
             return T("appTitle") + " · " + T(state);

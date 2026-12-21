@@ -7,7 +7,8 @@
 param(
     [switch]$Clean,
     [string]$OutputDirectory,
-    [switch]$TestScreenshots
+    [switch]$TestScreenshots,
+    [switch]$TestRecording
 )
 
 $ErrorActionPreference = "Stop"
@@ -16,10 +17,11 @@ $srcDir = Join-Path $root "src"
 $fx = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319"
 $csc = Join-Path $fx "csc.exe"
 if (-not $OutputDirectory) {
-    $OutputDirectory = if ($TestScreenshots) { Join-Path $env:TEMP "dsh-global-selection-tests" } else { $root }
+    $OutputDirectory = if ($TestScreenshots -or $TestRecording) { Join-Path $env:TEMP "dsh-global-selection-tests" } else { $root }
 }
 $outDir = [IO.Directory]::CreateDirectory($OutputDirectory).FullName
-$exe = if ($TestScreenshots) { Join-Path $outDir "ScreenshotTests.exe" } else { Join-Path $outDir "GlobalSelection.exe" }
+if ($TestScreenshots -and $TestRecording) { throw "Run one test suite at a time." }
+$exe = if ($TestScreenshots) { Join-Path $outDir "ScreenshotTests.exe" } elseif ($TestRecording) { Join-Path $outDir "RecordingTests.exe" } else { Join-Path $outDir "GlobalSelection.exe" }
 $manifest = Join-Path $root "app.manifest"
 $icon = Join-Path $root "assets\app.ico"
 $config = Join-Path $root "app.config"
@@ -63,6 +65,11 @@ $cscArgs = @(
 if ($TestScreenshots) {
     $cscArgs += @("/target:exe", "/main:DshGlobalSelection.ScreenshotTests")
     $sources += Join-Path $root "..\test\ScreenshotTests.cs"
+} elseif ($TestRecording) {
+    $cscArgs += @("/target:exe", "/main:DshGlobalSelection.RecordingTests")
+    $sources += Join-Path $root "..\test\RecordingTests.cs"
+    $sources += Join-Path $root "..\test\RecordingUiTests.cs"
+    $sources += Join-Path $root "..\test\RecordingDesktopTests.cs"
 } else {
     $cscArgs += "/target:winexe"
     if (Test-Path $icon) { $cscArgs += "/win32icon:$icon" }
@@ -71,6 +78,7 @@ if ($TestScreenshots) {
 $languageDir = Join-Path $root "..\i18n"
 $catalog = Join-Path $root "target-languages.json"
 $cscArgs += "/resource:$catalog,target-languages.json"
+$cscArgs += "/resource:$(Join-Path $root 'assets\recording.json'),recording.json"
 foreach ($dictionary in Get-ChildItem -LiteralPath $languageDir -Filter '*.json') {
     $cscArgs += "/resource:$($dictionary.FullName),i18n.$($dictionary.Name)"
 }
@@ -83,8 +91,8 @@ if ($LASTEXITCODE -ne 0) { throw "csc failed with exit code $LASTEXITCODE" }
 Copy-Item -LiteralPath $config -Destination ($exe + ".config") -Force
 $fi = Get-Item -LiteralPath $exe
 Write-Host ("Built {0} ({1:N0} bytes)" -f $fi.FullName, $fi.Length)
-if ($TestScreenshots) {
+if ($TestScreenshots -or $TestRecording) {
     & $exe
-    if ($LASTEXITCODE -ne 0) { throw "Screenshot tests failed with exit code $LASTEXITCODE" }
+    if ($LASTEXITCODE -ne 0) { throw "Native tests failed with exit code $LASTEXITCODE" }
 }
 Write-Host ("OK: {0}" -f $exe)

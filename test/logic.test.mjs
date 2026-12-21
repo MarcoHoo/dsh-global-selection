@@ -38,6 +38,7 @@ test('target languages and default config stay aligned', () => {
   assert.equal(SCREENSHOT_TEXT_FONT_SIZE_MIN, 6)
   assert.equal(SCREENSHOT_TEXT_FONT_SIZE_MAX, 300)
   assert.equal(DEFAULTS.pinSaveDir, '')
+  assert.equal(DEFAULTS.recordingSaveDir, '')
   assert.equal(DEFAULTS.pinHotkey, 'Alt+W')
   assert.equal(DEFAULTS.pinClickThroughHotkey, '')
   assert.equal(DEFAULTS.pinHistoryRetention, '7d')
@@ -65,6 +66,7 @@ test('normalizeConfig fills defaults and rejects bad enum values', () => {
     screenshotTextFontSize: 5,
     screenshotTextFontFamily: 123,
     pinSaveDir: '  C:\\shots  ',
+    recordingSaveDir: '  D:\\我的录屏  ',
     pinHotkey: '  Alt+W ',
     pinClickThroughHotkey: '  Alt+F10 ',
     pinHistoryRetention: '30d',
@@ -97,6 +99,9 @@ test('normalizeConfig fills defaults and rejects bad enum values', () => {
   assert.equal(normalizeConfig({ ...DEFAULTS, screenshotTextFontFamily: '   ' }).screenshotTextFontFamily, 'Microsoft YaHei UI')
   assert.equal(normalizeConfig({ ...DEFAULTS, screenshotTextFontFamily: 'x'.repeat(150) }).screenshotTextFontFamily.length, 100)
   assert.equal(value.pinSaveDir, 'C:\\shots')
+  assert.equal(value.recordingSaveDir, 'D:\\我的录屏')
+  assert.equal(helperConfig(value).recordingSaveDir, value.recordingSaveDir)
+  assert.equal(helperConfig({ recordingSaveDir: 1 }).recordingSaveDir, '')
   assert.equal(value.pinHotkey, 'Alt+W')
   assert.equal(value.pinClickThroughHotkey, 'Alt+F10')
   assert.equal(value.pinHistoryRetention, '7d')
@@ -118,9 +123,19 @@ test('selection toolbar timeout defaults to ten seconds and includes zero for no
   }
 })
 
+test('recording quality defaults to HD and only accepts supported levels', () => {
+  assert.equal(DEFAULTS.recordingQuality, 'high')
+  for (const recordingQuality of ['standard', 'high', 'original']) {
+    assert.equal(helperConfig({ recordingQuality }).recordingQuality, recordingQuality)
+  }
+  for (const recordingQuality of [undefined, null, 'invalid', 1, ['standard']]) {
+    assert.equal(helperConfig({ recordingQuality }).recordingQuality, 'high')
+  }
+})
+
 test('helperConfig exposes only helper keys', () => {
   const helper = helperConfig({ ...DEFAULTS, model: 'x', translatePrompt: 'secret' })
-  assert.deepEqual(Object.keys(helper).sort(), ['appearance', 'autoCapture', 'enabled', 'hotkey', 'pinClickThroughHotkey', 'pinHistoryRetention', 'pinHotkey', 'pinSaveDir', 'screenshotAutoCopy', 'screenshotEnabled', 'screenshotHotkey', 'screenshotStrokeWidth', 'screenshotTextFontFamily', 'screenshotTextFontSize', 'showSource', 'skipDSH', 'targetLanguage', 'toolbarTimeoutSeconds', 'uiLanguage'])
+  assert.deepEqual(Object.keys(helper).sort(), ['appearance', 'autoCapture', 'enabled', 'hotkey', 'pinClickThroughHotkey', 'pinHistoryRetention', 'pinHotkey', 'pinSaveDir', 'recordingQuality', 'recordingSaveDir', 'screenshotAutoCopy', 'screenshotEnabled', 'screenshotHotkey', 'screenshotStrokeWidth', 'screenshotTextFontFamily', 'screenshotTextFontSize', 'showSource', 'skipDSH', 'targetLanguage', 'toolbarTimeoutSeconds', 'uiLanguage'])
   assert.equal('model' in helper, false)
   assert.equal('translatePrompt' in helper, false)
   assert.equal(helper.screenshotHotkey, 'Alt+Q')

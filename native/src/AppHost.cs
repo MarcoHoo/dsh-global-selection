@@ -89,6 +89,7 @@ namespace DshGlobalSelection
                     delegate { return _pins != null && _pins.PinsHidden; },
                     delegate { if (_pins != null) _pins.ToggleHideAllPins(); },
                     delegate { if (_pins != null) _pins.CancelAllClickThrough(); });
+                _tray.AttachRecording(_screenshot.Recording);
                 _controller.OutsideMouseDown = delegate { if (_tray != null) _tray.CloseMenu(); if (_pins != null) _pins.ClearPinSelection(); };
                 _controller.MouseDownObserver = delegate(int mx, int my) { if (_pins != null) _pins.HandlePinMouseDown(mx, my); };
                 _controller.TrayMenuOpenProvider = delegate { return _tray != null && _tray.MenuHwnd != IntPtr.Zero; };
@@ -199,9 +200,10 @@ namespace DshGlobalSelection
         {
             try
             {
+                int grace = _screenshot != null && _screenshot.Recording.Active ? 13000 : 3500;
                 Thread t = new Thread(delegate()
                 {
-                    Thread.Sleep(3500);
+                    Thread.Sleep(grace);
                     // Should never be needed; guarantees no lingering tray icon/process.
                     try { Environment.Exit(0); } catch { }
                 });
@@ -316,7 +318,11 @@ namespace DshGlobalSelection
             if (_controller != null) _controller.ApplyConfig(before);
             if (_screenshot != null) _screenshot.ApplyConfig(before);
             if (_pins != null) _pins.ApplyConfig(before);
-            if (_tray != null) _tray.Refresh();
+            if (_tray != null)
+            {
+                _tray.Refresh();
+                _tray.CheckRecordings(_cfg.RecordingSaveDir);
+            }
         }
 
         // ------------------------------------------------------------------
@@ -494,12 +500,7 @@ namespace DshGlobalSelection
                         int delta = Json.Int(msg, "delta") ?? 120;
                         bool ctrl = Json.Bool(msg, "ctrl") ?? false;
                         PinWindow pin = _pins != null ? _pins.PinByIndex(index) : null;
-                        if (pin != null)
-                        {
-                            int ax = Json.Int(msg, "x") ?? (pin.LeftPx + pin.WidthPx / 2);
-                            int ay = Json.Int(msg, "y") ?? (pin.TopPx + pin.HeightPx / 2);
-                            pin.DevWheel(delta, ctrl, ax, ay);
-                        }
+                        if (pin != null) pin.DevWheel(delta, ctrl);
                         Log.Info("dev-pin-wheel index=" + index + " delta=" + delta + " ctrl=" + ctrl + " ok=" + (pin != null));
                         SendDevState();
                         break;

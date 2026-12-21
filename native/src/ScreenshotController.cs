@@ -20,6 +20,8 @@ namespace DshGlobalSelection
         private readonly HotkeyManager _hotkey;
         private readonly DispatcherTimer _trayTimer;
         private readonly DesktopDuplication _duplication = new DesktopDuplication();
+        internal Func<DesktopDuplication, ScreenCaptureSnapshot> Capture = ScreenCaptureService.CaptureVirtualScreen;
+        public readonly RecordingController Recording;
 
         private bool _hotkeyInitialized;
         private bool _disposed;
@@ -49,11 +51,14 @@ namespace DshGlobalSelection
             _dispatcher = Dispatcher.CurrentDispatcher;
             _hotkey = new HotkeyManager();
             _hotkey.Pressed += delegate { OnHotkey(); };
+            Recording = new RecordingController(host,
+                delegate { return IsHotkeyRegistered ? _cfg.ScreenshotHotkey : ""; },
+                delegate { _selection.EndScreenshotSession(); }, notify);
             _trayTimer = new DispatcherTimer();
             _trayTimer.Tick += delegate { _trayTimer.Stop(); StartSession("tray"); };
         }
 
-        public bool IsActive { get { return _overlay != null; } }
+        public bool IsActive { get { return _overlay != null || Recording.Active; } }
         public bool IsHotkeyRegistered { get { return _hotkey != null && _hotkey.IsRegistered; } }
         public string HotkeyError { get { return _hotkey != null ? _hotkey.LastError : ""; } }
         public Window OverlayWindow { get { return _overlay; } }
@@ -67,6 +72,17 @@ namespace DshGlobalSelection
             try
             {
                 if (_disposed) return;
+                if (!_hotkeyInitialized || previous == null || previous.RecordingSaveDir != _cfg.RecordingSaveDir)
+                {
+                    // Let "Open folder" work before the first recording. A network
+                    // share may be slow, so keep directory IO off the UI thread.
+                    string folder = _cfg.RecordingSaveDir;
+                    System.Threading.ThreadPool.QueueUserWorkItem(delegate
+                    {
+                        try { RecordingFiles.EnsureFolder(folder); }
+                        catch (Exception ex) { Log.Warn("recording folder unavailable: " + ex.GetType().Name); }
+                    });
+                }
                 bool changed = !_hotkeyInitialized || previous == null
                     || !string.Equals(previous.ScreenshotHotkey ?? "", _cfg.ScreenshotHotkey ?? "", StringComparison.Ordinal)
                     || previous.ScreenshotEnabled != _cfg.ScreenshotEnabled;
@@ -81,7 +97,8 @@ namespace DshGlobalSelection
                         if (_notify != null) _notify("DSH " + UiText.T("groupScreenshot"), UiText.Shortcut("hotkeyBusy", spec));
                     }
                 }
-                if (!_cfg.ScreenshotEnabled && _overlay != null)
+                if (!_cfg.ScreenshotEnabled && Recording.Active) Recording.Disable();
+                else if (!_cfg.ScreenshotEnabled && _overlay != null)
                 {
                     CancelSession("disabled");
                 }
@@ -97,7 +114,12 @@ namespace DshGlobalSelection
             try
             {
                 if (_disposed || _busy || !_cfg.ScreenshotEnabled) return;
-                if (_overlay != null) { CancelSession("hotkey-toggle"); return; }
+                if (Recording.Active) { Recording.Stop(); return; }
+                if (_overlay != null)
+                {
+                    if (!_overlay.HandleRecordingCancel()) CancelSession("hotkey-toggle");
+                    return;
+                }
                 StartSession("hotkey");
             }
             catch (Exception ex) { Log.Exception("screenshot hotkey", ex); }
@@ -114,7 +136,7 @@ namespace DshGlobalSelection
                     if (_notify != null) _notify("DSH " + UiText.T("groupScreenshot"), UiText.T("screenshotDisabled"));
                     return;
                 }
-                if (_overlay != null) return;
+                if (IsActive) return;
                 _trayTimer.Stop();
                 _trayTimer.Interval = TimeSpan.FromMilliseconds(150);
                 _trayTimer.Start();
@@ -127,13 +149,14 @@ namespace DshGlobalSelection
         // ------------------------------------------------------------------
         private void StartSession(string trigger)
         {
-            if (_disposed || _busy || !_cfg.ScreenshotEnabled || _overlay != null) return;
+            if (_disposed || _busy || !_cfg.ScreenshotEnabled || IsActive) return;
             var started = System.Diagnostics.Stopwatch.StartNew();
             try
             {
                 _previousForeground = Native.GetForegroundWindow();
+                Recording.DismissResult();
                 _selection.BeginScreenshotSession();
-                ScreenCaptureSnapshot snap = ScreenCaptureService.CaptureVirtualScreen(_duplication);
+                ScreenCaptureSnapshot snap = Capture(_duplication);
                 if (snap == null)
                 {
                     _lastAction = "start-failed";
@@ -148,11 +171,25 @@ namespace DshGlobalSelection
                 _lastAction = "started";
                 _lastError = "";
                 Palette p = Theme.Resolve(_cfg.Appearance);
-                ScreenshotOverlayWindow w = new ScreenshotOverlayWindow(snap.Image, snap.Bounds, p, _cfg.ScreenshotAutoCopy, _cfg.ScreenshotStrokeWidth, _cfg.ScreenshotTextFontSize, _cfg.ScreenshotTextFontFamily);
+                ScreenshotOverlayWindow w = new ScreenshotOverlayWindow(snap.Image, snap.Bounds, p, _cfg.ScreenshotAutoCopy,
+                    _cfg.ScreenshotStrokeWidth, _cfg.ScreenshotTextFontSize, _cfg.ScreenshotTextFontFamily, _cfg.DefaultRecordingQuality);
                 w.CopyRequested += delegate { OnCopyRequested(); };
                 w.SaveRequested += delegate { OnSaveRequested(); };
                 w.PinRequested += delegate { OnPinRequested(); };
-                w.CancelRequested += delegate { CancelSession("user"); };
+                w.CancelRequested += delegate { if (Recording.Active) Recording.Stop(); else CancelSession("user"); };
+                w.HasVisiblePins = _pins != null && _pins.Count > 0 && !_pins.PinsHidden;
+                w.GetRecordingDevices = WasapiInput.Devices;
+                w.RecordingRequested += delegate(RecordingOptions options)
+                {
+                    if (_disposed || _busy || _overlay != w || !w.HasSelection || !w.VideoMode || _snapshot == null) return;
+                    Int32Rect sel = w.SelectionPx;
+                    var area = new System.Drawing.Rectangle(_snapshot.Bounds.Left + sel.X, _snapshot.Bounds.Top + sel.Y,
+                        sel.Width, sel.Height);
+                    // This is a per-start copy. Keep a folder chosen on a failed
+                    // attempt for this selection only, ahead of the live preference.
+                    if (string.IsNullOrWhiteSpace(options.Folder)) options.Folder = _cfg.RecordingSaveDir;
+                    Recording.Start(w, options, area);
+                };
                 w.ContentRendered += delegate
                 {
                     if (!started.IsRunning) return;
@@ -187,6 +224,14 @@ namespace DshGlobalSelection
                 _snapshot.Image = null;
                 _snapshot = null;
                 QueueFrameCleanup();
+            }
+            if (Recording.Active)
+            {
+                // Release the desktop bitmap, but retain the input gate until
+                // the encoder exits. Do not steal focus from the live desktop.
+                _previousForeground = IntPtr.Zero;
+                _lastAction = "record";
+                return;
             }
             try { _selection.EndScreenshotSession(); } catch (Exception ex) { Log.Exception("screenshot end session", ex); }
             if (_lastAction == "started") _lastAction = "closed";
@@ -380,7 +425,7 @@ namespace DshGlobalSelection
         /// <summary>Called from the global pin hotkey while this screenshot session is active.</summary>
         public bool TryPinFromShortcut()
         {
-            if (_disposed || _overlay == null || _busy) return false;
+            if (_disposed || _overlay == null || _busy || Recording.Active) return false;
             return _overlay.TryPinFromShortcut();
         }
 
@@ -449,7 +494,7 @@ namespace DshGlobalSelection
         // ------------------------------------------------------------------
         public bool DevStart()
         {
-            if (_disposed || _busy || !_cfg.ScreenshotEnabled || _overlay != null) return false;
+            if (_disposed || _busy || !_cfg.ScreenshotEnabled || IsActive) return false;
             StartSession("dev");
             return _overlay != null;
         }
@@ -546,7 +591,9 @@ namespace DshGlobalSelection
             d["configuredStrokeWidth"] = _cfg.ScreenshotStrokeWidth;
             d["configuredTextFontSizePx"] = _cfg.ScreenshotTextFontSize;
             d["configuredTextFontFamily"] = _cfg.ScreenshotTextFontFamily;
-            d["active"] = _overlay != null;
+            d["active"] = IsActive;
+            d["recording"] = Recording.Active ? Recording.State.ToString() : "idle";
+            d["videoMode"] = _overlay != null && _overlay.VideoMode;
             d["overlayVisible"] = _overlay != null && _overlay.IsVisible;
             d["phase"] = _overlay != null ? _overlay.Phase : "idle";
             d["toolbarVisible"] = _overlay != null && _overlay.ToolbarVisible;
@@ -647,6 +694,7 @@ namespace DshGlobalSelection
             if (_disposed) return;
             _disposed = true;
             try { _trayTimer.Stop(); } catch { }
+            try { Recording.Dispose(); } catch (Exception ex) { Log.Exception("dispose recording", ex); }
             try { if (_overlay != null) { ScreenshotOverlayWindow w = _overlay; w.CloseSilently(); FinishSession(w); } } catch { }
             try { if (_hotkey != null) _hotkey.Dispose(); } catch { }
             _duplication.Dispose();

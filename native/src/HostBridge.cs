@@ -11,7 +11,7 @@ namespace DshGlobalSelection
 {
     internal sealed class HostBridge : IDisposable
     {
-        public const string Version = "1.2.0";
+        public const string Version = "1.3.0";
 
         private readonly Stream _input;
         private readonly Stream _output;
@@ -142,6 +142,11 @@ namespace DshGlobalSelection
             m["level"] = level ?? "info";
             m["message"] = message ?? "";
             return Send(m);
+        }
+
+        public bool SendRecordingState(string state)
+        {
+            return Send(new Dictionary<string, object> { { "type", "recording-state" }, { "state", state } });
         }
 
         public bool SendSuspended(bool suspended)

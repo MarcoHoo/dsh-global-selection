@@ -547,7 +547,7 @@ User request: stroke size should be **1 to 24 with a step of 1 px** (replacing t
 ## v1.1.0 released + marketplace submitted (2026-12-19 17:43–17:44)
 
 - User confirmed README. Main was fast-forwarded from f66e54f to e444086c418b57462031517a81e2eaed5a30e1c3 and pushed; annotated tag **v1.1.0** created and pushed (peels to e444086…).
-- GitHub Release: https://github.com/MarcoHoo/dsh-global-selection/releases/tag/v1.1.0 — title v1.1.0, published, not draft/prerelease; asset GlobalSelection.exe 342,528 bytes, SHA-256 F5BC4C791AEAAB0F7496B85D13DD8E14BC6B6EB344AC237E624582E285C56D40 (downloaded and re-hashed = match).
+- GitHub Release: https://github.com/MarcoHoo/dsh-screenkit/releases/tag/v1.1.0 — title v1.1.0, published, not draft/prerelease; asset GlobalSelection.exe 342,528 bytes, SHA-256 F5BC4C791AEAAB0F7496B85D13DD8E14BC6B6EB344AC237E624582E285C56D40 (downloaded and re-hashed = match).
 - Marketplace: posted v1.1.0 upgrade comment on original issue #1153 (https://github.com/polang233/dsh-plugin-index/issues/1153#issuecomment-7864842777); created rename/description update issue **#1205** (https://github.com/polang233/dsh-plugin-index/issues/1205). dshopen.org index still showed old title/1.0.0 pending maintainer review; fixed Git source needs manual re-review then 6-hourly CI rebuild.
 - Plugin re-enabled after release operations; helper pid 9184, host log version=1.1.0, hotkeys Alt+Space and Alt+Q registered. Local branch main (docs note commit after this file) still has Release/tag pointing e444086.
 

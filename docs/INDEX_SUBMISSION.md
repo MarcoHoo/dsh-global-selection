@@ -1,17 +1,17 @@
 # 提交到开放插件市场（dshopen.org）
 
-> **v1.2.0** 延续固定 Git 提交的收录方式。使用已有的[更名与更新申请 #1205](https://github.com/polang233/dsh-plugin-index/issues/1205) 跟进名称、简介和版本，并在[原收录申请 #1153](https://github.com/polang233/dsh-plugin-index/issues/1153) 同步提交信息。[正式版本](https://github.com/MarcoHoo/dsh-global-selection/releases/tag/v1.2.0)与市场审核分别进行，收录状态以[索引源](https://github.com/polang233/dsh-plugin-index/blob/main/data/sources.json)为准。下文保留早期版本的提交记录。
+> **许可证说明（2026-12-21）**：项目现采用 MIT + NO CLAUDE License（MITNC-1.0，`LicenseRef-MITNC-1.0`），详见 [LICENSE](../LICENSE)。下文涉及 `MIT` 的字样仅记录当时的提交或审核信息，不代表当前许可证；后续投稿时应填写 MITNC-1.0。
+
+> **v1.3.0** 延续固定 Git 提交的收录方式。使用已有的[更名与更新申请 #1205](https://github.com/polang233/dsh-plugin-index/issues/1205) 跟进名称、简介和版本，并在[原收录申请 #1153](https://github.com/polang233/dsh-plugin-index/issues/1153) 同步提交信息。[正式版本](https://github.com/MarcoHoo/dsh-screenkit/releases/tag/v1.3.0)与市场审核分别进行，收录状态以[索引源](https://github.com/polang233/dsh-plugin-index/blob/main/data/sources.json)为准。下文保留早期版本的提交记录。
 
 ## 先分清两种「标题」
 
 | 出现位置 | 数据来源 | 本插件当前值 |
 | --- | --- | --- |
-| DSH「插件 → 已安装」、插件详情页 | 包内 `locale/zh.json`、`locale/en.json` 的 `meta.title` | 中文 `全局划词`；English `Global selection popup` |
-| DSH「插件 → 发现」列表 | 所添加的**公开索引**里的 `plugins[].title`（`{ "zh": "...", "en": "..." }`）；浏览时只读索引，不读你本地安装的包 | 尚未收录，因此发现页搜不到 |
+| DSH「插件 → 已安装」、插件详情页 | 包内 `locale/zh.json`、`locale/en.json` 的 `meta.title` | 中文「划词翻译与截图录屏」，英文「Translate, Screenshot & Record」 |
+| DSH「插件 → 发现」列表 | 公开索引中的 `plugins[].title` | 以索引维护者发布的标题为准 |
 
-所以：
-
-- 本地已安装插件的标题/简介，改 `locale/*.json` 的 `meta.title` / `meta.description` 并重新加载插件即可（本次已更新简介，标题保持 `全局划词` / `Global selection popup`）。
+- 修改本地标题或简介后，重新加载插件即可。插件标识保持为 `dsh-global-selection`。
 - 「发现」页里别人的插件有标题，是因为他们已经被对应的公开索引收录。`dshopen.org` 的构建在收录时读取发布包/固定提交归档中的 `locale/en.json` 与 `locale/zh.json` 来生成名称和介绍，维护者的编辑文案可以覆盖；所以要把标题写在这两个 locale 文件里（本插件已设好），并在申请里写明希望使用的中英文名称。
 - 索引里的 `title` 最终是索引自己的字段；插件包里标题再完整，也不会自动出现在别人的索引里。只有当你自己托管一个索引时，才能在自己的索引 JSON 里直接设置 `title`、`plugins` 和版本来源，然后把该索引地址添加到「发现 → 添加索引源」。
 
@@ -20,7 +20,7 @@
 - 已添加的索引：`https://dshopen.org/index.json`（开放插件市场），当前共 854 个插件；
 - 提交前搜索 `dsh-global-selection` / `MarcoHoo` / `global-selection`：尚未收录；2026-12-17 已提交收录申请 [#1153](https://github.com/polang233/dsh-plugin-index/issues/1153)（状态以 Issue 页面为准，当前为 OPEN，等待维护者审核）；
 - 本次提交对应的固定 GitHub 提交：`8d79d7a214141bd34c6ac30e4e85ea00f297b2bd`（版本 `1.0.0`）；
-- 仓库 `https://github.com/MarcoHoo/dsh-global-selection` 已公开，许可证 MIT，默认分支 `main`；
+- 仓库 `https://github.com/MarcoHoo/dsh-screenkit` 已公开，许可证 MIT，默认分支 `main`；
 - npm 上没有 `dsh-global-selection`（未发布 npm），因此走**固定 GitHub 提交**收录路径；不需要先发布 npm；
 - 已满足/补齐的条件：
   - `package.json` 声明 `dsh.bundle.patch`（`./cordis.patch.yml`）、`engines.dsh`（`^0.3.0-rc.2`）、`license: MIT`；
@@ -50,7 +50,7 @@
 
    | 字段 | 填写内容 |
    | --- | --- |
-   | 插件地址 / Plugin link | `https://github.com/MarcoHoo/dsh-global-selection` |
+   | 插件地址 / Plugin link | `https://github.com/MarcoHoo/dsh-screenkit` |
    | 简短说明 / Summary | 见下方「可直接粘贴的申请文案」 |
    | 插件实际效果 / Screenshots | 可选。可附 `docs/screenshots/toolbar.png`、`translation-card.png`、`translation-card-light.png`（均为原生界面预览；如有真实桌面使用截图更好，注意遮住个人信息） |
    | 补充信息 / Additional details | 标题请求：中文「全局划词」，English「Global selection popup」；版本 `1.0.0`；固定 GitHub 提交：`<粘贴第 1 步的完整 40 位 SHA>`；许可证 MIT；测试环境 DSH `0.3.0-rc.2`、Windows 10 22H2（本机测试）；目标平台 Windows 10/11；无 npm 发布，使用固定提交收录；入口与补丁在仓库根，`native/GlobalSelection.exe` 及配置已随提交，可从仓库直接安装 |
@@ -69,7 +69,7 @@ English:
 
 ```text
 Desired title: 全局划词 / Global selection popup
-Repository: https://github.com/MarcoHoo/dsh-global-selection
+Repository: https://github.com/MarcoHoo/dsh-screenkit
 Version: 1.0.0
 Pinned commit: <完整 40 位 SHA>
 License: MIT
@@ -109,7 +109,7 @@ Install source: pinned GitHub commit (no npm release)
 ### v1.1.0 发布与市场申请记录（2026-12-19 已执行）
 
 - 用户确认 README 后发布：`main` 已 push 到 `e444086c418b57462031517a81e2eaed5a30e1c3`；tag `v1.1.0` 已推送并指向该提交。未发布到 npm，`private` 仍为 true。
-- GitHub Release：https://github.com/MarcoHoo/dsh-global-selection/releases/tag/v1.1.0 （2026-12-19，非草稿/非预发布）；附件 `GlobalSelection.exe` 342,528 bytes，SHA-256 `F5BC4C791AEAAB0F7496B85D13DD8E14BC6B6EB344AC237E624582E285C56D40`，与仓库内 exe 相同（已下载复算）。
+- GitHub Release：https://github.com/MarcoHoo/dsh-screenkit/releases/tag/v1.1.0 （2026-12-19，非草稿/非预发布）；附件 `GlobalSelection.exe` 342,528 bytes，SHA-256 `F5BC4C791AEAAB0F7496B85D13DD8E14BC6B6EB344AC237E624582E285C56D40`，与仓库内 exe 相同（已下载复算）。
 - 市场升级：在 #1153 回复 v1.1.0 + 新完整提交 SHA：https://github.com/polang233/dsh-plugin-index/issues/1153#issuecomment-7864842777
 - 市场更名/简介申请：https://github.com/polang233/dsh-plugin-index/issues/1205 （OPEN，2026-12-19 创建；请求 `title.zh: 划词翻译与截图`、`title.en: Translate & Screenshot`、简介更新及升级到 v1.1.0）。
 - 截至本记录时，dshopen.org/index.json 仍是旧标题与 v1.0.0（固定 Git 来源需维护者复核）；待维护者更新 `data/sources.json` 后由每 6 小时 CI 重新构建，DSH 刷新/等 10 分钟缓存可看到。

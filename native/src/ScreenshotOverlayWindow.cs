@@ -18,7 +18,7 @@ namespace DshGlobalSelection
 {
     internal enum ScreenshotHandle { None, NW, N, NE, E, SE, S, SW, W }
 
-    internal sealed class ScreenshotOverlayWindow : Window
+    internal sealed partial class ScreenshotOverlayWindow : Window
     {
         public event Action CopyRequested;
         public event Action PinRequested;
@@ -142,8 +142,11 @@ namespace DshGlobalSelection
         private static readonly Brush ToastErr = Sb(0xFFFF9A9A);
         private static readonly Brush ToastOk = Sb(0xFFFFFFFF);
 
-        public ScreenshotOverlayWindow(BitmapSource snapshot, Native.RECT bounds, Palette palette, bool autoCopy, int initialStrokeWidth = DefaultWidthPx, double initialTextFontSizePx = DefaultTextFontSizePx, string initialTextFontFamily = null)
+        public ScreenshotOverlayWindow(BitmapSource snapshot, Native.RECT bounds, Palette palette, bool autoCopy,
+            int initialStrokeWidth = DefaultWidthPx, double initialTextFontSizePx = DefaultTextFontSizePx,
+            string initialTextFontFamily = null, RecordingQuality initialRecordingQuality = RecordingQuality.High)
         {
+            _recordOptions = new RecordingOptions(initialRecordingQuality);
             _snapshot = snapshot;
             _bounds = bounds;
             _p = palette;
@@ -452,7 +455,7 @@ namespace DshGlobalSelection
         private void RebuildToolbar()
         {
             if (_toolbarStack == null) return;
-            _toolbarStack.Children.Clear();
+            if (_stylePanel != null) _toolbarStack.Children.Remove(_stylePanel);
             _stylePanel = null;
             if (!_hasSelection)
             {
@@ -460,10 +463,13 @@ namespace DshGlobalSelection
                 return;
             }
             _toolbarStack.Visibility = Visibility.Visible;
-            _toolbarStack.Children.Add(BuildMainToolbar());
-            if (_tool != ScreenshotTool.None)
+            RebuildCommands();
+            if (!_videoMode && _tool != ScreenshotTool.None)
             {
                 _stylePanel = BuildStylePanel();
+                Thickness margin = _stylePanel.Margin;
+                margin.Left += CommandOffset;
+                _stylePanel.Margin = margin;
                 _toolbarStack.Children.Add(_stylePanel);
             }
             _toolbarStack.UpdateLayout();
@@ -510,18 +516,8 @@ namespace DshGlobalSelection
             return s;
         }
 
-        private Border BuildMainToolbar()
+        private StackPanel ScreenshotCommands()
         {
-            Border bar = new Border();
-            bar.Background = BgBrush;
-            bar.BorderBrush = BlueBrush;
-            bar.BorderThickness = new Thickness(1);
-            bar.Height = 33;
-            // No side padding: Snipaste's blue active shape cell touches the left border and
-            // the rightmost copy cell reaches the right border (no white strip at either end).
-            bar.Padding = new Thickness(0);
-            bar.HorizontalAlignment = HorizontalAlignment.Left;
-            bar.SnapsToDevicePixels = true;
             StackPanel row = new StackPanel();
             row.Orientation = Orientation.Horizontal;
             row.VerticalAlignment = VerticalAlignment.Center;
@@ -542,8 +538,7 @@ namespace DshGlobalSelection
             row.Children.Add(MakeToolButton("pin", false, true, UiText.Shortcut("pinImage", "Ctrl+T / MMB"), delegate { RaisePin(); }));
             row.Children.Add(MakeToolButton("save", false, true, UiText.Shortcut("saveScreenshot", "Ctrl+S"), delegate { RaiseSave(); }));
             row.Children.Add(MakeToolButton("copy", false, true, UiText.Shortcut("copy", "Enter / Ctrl+C"), delegate { RaiseCopy(); }));
-            bar.Child = row;
-            return bar;
+            return row;
         }
 
         // ------------------------------------------------------------------
@@ -1191,6 +1186,8 @@ namespace DshGlobalSelection
         {
             if (_toolbarStack == null || !_hasSelection) return;
             if (_toolbarStack.Visibility != Visibility.Visible) return;
+            Rect screen = SelectionMonitor();
+            if (_primaryRow != null && _compact != (screen.Width < 572)) RebuildCommands();
             if (!_toolbarStack.IsMeasureValid)
                 _toolbarStack.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             double tw = _toolbarStack.DesiredSize.Width, th = _toolbarStack.DesiredSize.Height;
@@ -1208,10 +1205,17 @@ namespace DshGlobalSelection
             double gap = 5;
             double x = sel.Right - mainW;
             double y = sel.Bottom + gap;
-            if (y + th > RootH - 4) y = sel.Top - th - gap;
-            if (y < 4) y = Math.Max(12, Math.Min(sel.Bottom + gap, RootH - th - 4));
-            x = Math.Max(4, Math.Min(x, Math.Max(4, RootW - mainW - 4)));
-            y = Math.Max(4, Math.Min(y, Math.Max(4, RootH - th - 4)));
+            if (y + th > screen.Bottom - 4) y = sel.Top - th - gap;
+            if (y < screen.Top + 4) y = Math.Min(sel.Bottom + gap, screen.Bottom - th - 4);
+            x = Math.Max(screen.Left + 4, Math.Min(x, screen.Right - mainW - 4));
+            y = Math.Max(screen.Top + 4, Math.Min(y, screen.Bottom - th - 4));
+            if (_stylePanel != null)
+            {
+                // A wide text palette can shift left without moving the primary commands.
+                double m = Math.Max(0, Math.Min(CommandOffset, screen.Right - x - 4 - _stylePanel.DesiredSize.Width + _stylePanel.Margin.Left));
+                var inset = _stylePanel.Margin;
+                if (Math.Abs(inset.Left - m) > 0.5) { inset.Left = m; _stylePanel.Margin = inset; }
+            }
             Canvas.SetLeft(_toolbarStack, x);
             Canvas.SetTop(_toolbarStack, y);
         }
@@ -1226,6 +1230,9 @@ namespace DshGlobalSelection
 
         public void RefreshLanguage()
         {
+            if (_primaryRow != null) { _toolbarStack.Children.Remove(_primaryRow); _primaryRow = null; }
+            _labelWidth = 0;
+            UpdateSelectionVisual();
             Title = "DSH " + UiText.T("groupScreenshot");
             _hintText.Text = CaptureHint();
             _hintText.FlowDirection = UiText.Direction;
@@ -1245,9 +1252,12 @@ namespace DshGlobalSelection
         private void PositionToast()
         {
             if (_toast == null || _toast.Visibility != Visibility.Visible) return;
+            Rect screen = SelectionMonitor();
+            _toast.MaxWidth = Math.Max(1, screen.Width - 16);
+            _toastText.TextWrapping = TextWrapping.Wrap;
             _toast.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            Canvas.SetLeft(_toast, Math.Max(8, (RootW - _toast.DesiredSize.Width) / 2));
-            Canvas.SetTop(_toast, 26);
+            Canvas.SetLeft(_toast, screen.Left + Math.Max(8, (screen.Width - _toast.DesiredSize.Width) / 2));
+            Canvas.SetTop(_toast, screen.Top + 26);
         }
 
         private bool CurrentRect(out int x, out int y, out int w, out int h)
@@ -1335,19 +1345,22 @@ namespace DshGlobalSelection
             if (w != _labelWidth || h != _labelHeight)
             {
                 _labelWidth = w; _labelHeight = h;
-                _infoText.Text = w + " × " + h + " px";
+                _infoText.Text = w + " × " + h + " px" + RecordingHint();
                 _infoChip.InvalidateMeasure();
             }
             _infoChip.Visibility = Visibility.Visible;
+            Rect display = _videoMode ? SelectionMonitor() : new Rect(0, 0, RootW, RootH);
+            _infoChip.MaxWidth = Math.Max(1, display.Width - 8);
+            _infoText.TextWrapping = TextWrapping.Wrap;
             if (!_infoChip.IsMeasureValid)
                 _infoChip.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             double iw = _infoChip.DesiredSize.Width, ih = _infoChip.DesiredSize.Height;
             double ix = rd.Left;
             double iy = rd.Top - ih - 5;
-            if (iy < 4) iy = rd.Top + 5;
-            if (ix + iw > RootW - 4) ix = RootW - iw - 4;
-            Canvas.SetLeft(_infoChip, Math.Max(4, ix));
-            Canvas.SetTop(_infoChip, Math.Max(4, iy));
+            if (iy < display.Top + 4) iy = rd.Top + 5;
+            if (ix + iw > display.Right - 4) ix = display.Right - iw - 4;
+            Canvas.SetLeft(_infoChip, Math.Max(display.Left + 4, ix));
+            Canvas.SetTop(_infoChip, Math.Max(display.Top + 4, iy));
         }
 
         // ------------------------------------------------------------------
@@ -1357,7 +1370,7 @@ namespace DshGlobalSelection
         {
             get
             {
-                if (_textEditing || _preview != null || _annotations.Count == 0) return null;
+                if (_videoMode || _textEditing || _preview != null || _annotations.Count == 0) return null;
                 ScreenshotAnnotation last = _annotations[_annotations.Count - 1];
                 return (last.Kind == ScreenshotTool.Text || last.Kind == ScreenshotTool.Eraser) ? null : last;
             }
@@ -1486,6 +1499,7 @@ namespace DshGlobalSelection
 
         private ScreenshotAnnotation HitTextAnnotation(int px, int py)
         {
+            if (_videoMode) return null;
             for (int i = _annotations.Count - 1; i >= 0; i--)
             {
                 ScreenshotAnnotation a = _annotations[i];
@@ -1769,7 +1783,7 @@ namespace DshGlobalSelection
 
         private void OnRootMouseDown(object sender, MouseButtonEventArgs e)
         {
-            if (_closing || e.ChangedButton != MouseButton.Middle) return;
+            if (_closing || _videoMode || e.ChangedButton != MouseButton.Middle) return;
             if (IsInToolbar(e.OriginalSource)) return;
             if (IsInTextBox(e.OriginalSource)) return;
             if (_textEditing) CommitActiveText();
@@ -1792,13 +1806,24 @@ namespace DshGlobalSelection
             }
         }
 
+        private void RestoreSelection()
+        {
+            _selection = _gestureStartRect;
+            _hasSelection = _selection.Width > 0 && _selection.Height > 0;
+            if (!_hasSelection)
+            {
+                _hint.Visibility = Visibility.Visible;
+                PositionHint();
+            }
+        }
+
         private void OnLostMouseCapture(object sender, MouseEventArgs e)
         {
             if (_closing || _gesture == Gesture.None) return;
             CancelSelectionFrame();
             if (_gesture == Gesture.TextScale || _gesture == Gesture.TextRotate || _gesture == Gesture.TextMove) { _gesture = Gesture.None; return; }
             if (_gesture == Gesture.AnnotateResize || _gesture == Gesture.AnnotateMove) { RestoreAnnotationTransform(); _gesture = Gesture.None; return; }
-            if (_gesture == Gesture.Move || _gesture == Gesture.Resize) _selection = _gestureStartRect;
+            if (_gesture == Gesture.Move || _gesture == Gesture.Resize || _gesture == Gesture.Select) RestoreSelection();
             else if (_gesture == Gesture.Annotate) { _preview = null; _annotationLayer.Preview = null; _annotationLayer.InvalidateVisual(); }
             _gesture = Gesture.None;
             UpdateSelectionVisual();
@@ -1808,6 +1833,7 @@ namespace DshGlobalSelection
 
         private bool HandlePointerDown(int px, int py)
         {
+            if (_recordPreparing || _recordPrompt != null) return false;
             ResetStatus();
             int cx = Math.Max(0, Math.Min(_snapshot.PixelWidth, px));
             int cy = Math.Max(0, Math.Min(_snapshot.PixelHeight, py));
@@ -1852,6 +1878,8 @@ namespace DshGlobalSelection
                     return true;
                 }
             }
+            // An outside click replaces the previous selection only if it becomes a drag.
+            _gestureStartRect = _hasSelection ? _selection : Int32Rect.Empty;
             _gesture = Gesture.Select;
             _anchorX = cx; _anchorY = cy; _cursorX = cx; _cursorY = cy;
             _hasSelection = false; _selection = new Int32Rect(0, 0, 0, 0);
@@ -1935,9 +1963,10 @@ namespace DshGlobalSelection
                 {
                     _selection = new Int32Rect(x, y, w, h); _hasSelection = true;
                     Log.Info("screenshot: selection set " + w + "x" + h + " at " + x + "," + y);
-                    UpdateSelectionVisual(); RebuildToolbar();
                 }
-                else { _hasSelection = false; _selection = new Int32Rect(0, 0, 0, 0); _hint.Visibility = Visibility.Visible; PositionHint(); UpdateSelectionVisual(); }
+                else RestoreSelection();
+                UpdateSelectionVisual();
+                if (_hasSelection) RebuildToolbar();
                 UpdateHoverCursor(cx, cy);
                 return;
             }
@@ -2538,6 +2567,15 @@ namespace DshGlobalSelection
             if (_closing) return;
             bool ctrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
             bool shift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
+            if (_videoMode)
+            {
+                e.Handled = true;
+                if (e.Key == Key.Escape) RaiseCancel();
+                else if (!_recordPreparing && _recordPrompt == null && _gesture == Gesture.None &&
+                    (e.Key == Key.Left || e.Key == Key.Right || e.Key == Key.Up || e.Key == Key.Down))
+                    NudgeSelection(e.Key, ctrl, shift);
+                return;
+            }
             if (_textEditing)
             {
                 if (ctrl && !shift && e.Key == Key.B) { e.Handled = true; ToggleTextBold(); return; }
@@ -2610,10 +2648,11 @@ namespace DshGlobalSelection
             if (_toast != null) _toast.Visibility = Visibility.Collapsed;
         }
 
-        private void RaiseCopy() { if (!_closing && _hasSelection && _gesture == Gesture.None) { Action a = CopyRequested; if (a != null) a(); } }
-        private void RaisePin() { if (!_closing && _hasSelection && _gesture == Gesture.None && _selection.Width > 0 && _selection.Height > 0) { Action a = PinRequested; if (a != null) a(); } }
-        private void RaiseSave() { if (!_closing && _hasSelection && _gesture == Gesture.None) { Action a = SaveRequested; if (a != null) a(); } }
-        private void RaiseCancel() { if (!_closing) { Action a = CancelRequested; if (a != null) a(); } }
+        private void RaiseCopy() { if (!_videoMode && !_closing && _hasSelection && _gesture == Gesture.None) { Action a = CopyRequested; if (a != null) a(); } }
+        private void RaisePin() { if (!_videoMode && !_closing && _hasSelection && _gesture == Gesture.None && _selection.Width > 0 && _selection.Height > 0) { Action a = PinRequested; if (a != null) a(); } }
+        private void RaiseSave() { if (!_videoMode && !_closing && _hasSelection && _gesture == Gesture.None) { Action a = SaveRequested; if (a != null) a(); } }
+        private void RaiseCancel() { if (!_closing && !HandleRecordingCancel()) RequestClose(); }
+        private void RequestClose() { Action a = CancelRequested; if (a != null) a(); }
 
         /// <summary>
         /// Global pin hotkey while the screenshot overlay is open: behave like the pin button
@@ -2621,7 +2660,7 @@ namespace DshGlobalSelection
         /// </summary>
         public bool TryPinFromShortcut()
         {
-            if (_closing) return false;
+            if (_closing || _videoMode) return false;
             if (_textEditing) CommitActiveText();
             if (!_hasSelection || _gesture != Gesture.None || _selection.Width <= 0 || _selection.Height <= 0) return false;
             RaisePin();
@@ -2647,6 +2686,11 @@ namespace DshGlobalSelection
         {
             switch (name)
             {
+                case "video-mode": SelectMode(true); return _videoMode;
+                case "capture-mode": SelectMode(false); return !_videoMode;
+                case "record-start": RequestRecording(); return _videoMode;
+                case "speaker": ToggleSound(false); return _videoMode;
+                case "mic": ToggleSound(true); return _videoMode;
                 case "copy": RaiseCopy(); return true;
                 case "pin": RaisePin(); return true;
                 case "save": RaiseSave(); return true;

@@ -52,6 +52,22 @@ namespace DshGlobalSelection
             canvas.Height = 16;
             switch (name)
             {
+                case "capture-mode":
+                    AddStroke(canvas, "M2 6 V2 H6 M10 2 H14 V6 M14 10 V14 H10 M6 14 H2 V10 M11 8 A3 3 0 1 1 5 8 A3 3 0 1 1 11 8", brush, 1.5);
+                    break;
+                case "video-mode":
+                    AddStroke(canvas, "M2.5 3.5 H9 Q10.5 3.5 10.5 5 V11 Q10.5 12.5 9 12.5 H2.5 Q1 12.5 1 11 V5 Q1 3.5 2.5 3.5 Z M10.5 7 L15 4.5 V11.5 L10.5 9 Z", brush, 1.5);
+                    break;
+                case "speaker":
+                case "speaker-muted":
+                    AddStroke(canvas, "M1 6 H3.8 L8 2.8 V13.2 L3.8 10 H1 Z", brush, 1.4);
+                    AddStroke(canvas, name == "speaker" ? "M10.5 5.6 Q13 8 10.5 10.4 M12.8 3.2 Q17 8 12.8 12.8" : "M10.5 6 L14.5 10 M14.5 6 L10.5 10", brush, 1.4);
+                    break;
+                case "mic":
+                case "mic-muted":
+                    AddStroke(canvas, "M5.5 3.6 A2.5 2.5 0 0 1 10.5 3.6 V7.2 A2.5 2.5 0 0 1 5.5 7.2 Z M3 7.5 A5 5 0 0 0 13 7.5 M8 12.5 V15", brush, 1.4);
+                    if (name == "mic-muted") AddStroke(canvas, "M1.4 1.6 L14.6 14.4", brush, 1.6);
+                    break;
                 case "shape":
                     AddStroke(canvas, "M2 3 H9.2 V10.2 H2 Z M14 9.9 A4 4 0 1 1 6 9.9 A4 4 0 1 1 14 9.9 Z", brush, 1.35);
                     break;
@@ -101,6 +117,9 @@ namespace DshGlobalSelection
                     break;
                 case "close":
                     AddStroke(canvas, "M4 4 L12 12 M12 4 L4 12", brush, 1.7);
+                    break;
+                case "record-start":
+                    AddFill(canvas, "M3.6 3.15 Q3.6 1.35 5.16 2.25 L13.6 7.1 Q15.16 8 13.6 8.9 L5.16 13.75 Q3.6 14.65 3.6 12.85 Z", brush);
                     break;
                 case "pin":
                     // Snipaste's embedded 16x16 SVG pin silhouette (four filled subpaths).

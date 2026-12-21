@@ -39,6 +39,21 @@ for (const locale of Object.keys(UI_LANGUAGES)) {
   const subset = Object.fromEntries(Array.from(settings, key => [key, data[key]]))
   lines.push('      ' + JSON.stringify(locale) + ': ' + JSON.stringify(subset) + ',')
 }
+// Keep the settings and the native toolbar on the same quality labels.
+const recording = JSON.parse(read('native/assets/recording.json'))
+lines.push('    }', '    const RECORDING_SETTINGS = {')
+for (const code of Object.keys(UI_LANGUAGES)) {
+  const common = JSON.parse(read('i18n/' + code + '.json'))
+  const { settingsTitle, saveDirLabel, saveDirHint = '%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → ' + common.save } = recording[code]
+  for (const key of ['shot', 'record', 'start', 'pause', 'resume', 'system', 'mic', 'choose', 'gifSilent', 'quality', 'saved', 'ready', 'tray', 'play', 'recover', 'cleanup']) {
+    if (!recording[code][key]?.trim()) throw new Error('Missing recording control ' + code + '/' + key)
+  }
+  const { qualityLabel, sd: standard = 'SD', hd: high = 'HD', native: original = '1:1',
+    qualityHint = 'MP4 (' + original + ') → GIF (' + high + ')' } = recording[code]
+  if (!settingsTitle || !saveDirLabel || !saveDirHint || !qualityLabel) throw new Error('Missing recording settings for ' + code)
+  const fields = { settingsTitle, saveDirLabel, saveDirHint, qualityLabel, qualityHint, standard, high, original }
+  lines.push('      ' + JSON.stringify(code) + ': ' + JSON.stringify(fields) + ',')
+}
 lines.push('    }', end)
 const updated = client.slice(0, first) + lines.join(eol) + client.slice(last + end.length)
 if (updated !== client) {
