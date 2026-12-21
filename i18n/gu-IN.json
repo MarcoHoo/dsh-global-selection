@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "ફૉન્ટ",
   "screenshotTextFontFamilyHint": "સ્થાપિત ફોન્ટ પસંદ કરો. જો ઉપલબ્ધ ન હોય તો, ડિફૉલ્ટ ફોન્ટનો ઉપયોગ કરવામાં આવશે.",
   "pinSaveDirLabel": "સ્ક્રીનશૉટ ફોલ્ડર",
-  "pinSaveDirHint": "સ્ક્રીનશૉટ્સ આ ફોલ્ડરમાં આપમેળે સાચવવામાં આવે છે.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "સ્ક્રીનશૉટ્સ આ ફોલ્ડરમાં આપમેળે સાચવવામાં આવે છે.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "ફોલ્ડર ખોલો",
   "pinSaveDirOpening": "ખોલવા",
   "pinSaveDirEmpty": "ફોલ્ડર પાથ દાખલ કરો.",

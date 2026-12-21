@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Fontti",
   "screenshotTextFontFamilyHint": "Valitse asennettu kirjaimi. Jos se ei ole käytettävissä, käytetään oletusarvoinen kirjaimi",
   "pinSaveDirLabel": "Näyttökuvien kansio",
-  "pinSaveDirHint": "Näyttökuvat tallennetaan automaattisesti tässä kansiossa.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Näyttökuvat tallennetaan automaattisesti tässä kansiossa.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Avaa kansiota",
   "pinSaveDirOpening": "Avaus",
   "pinSaveDirEmpty": "Kirjoita kansion polku.",

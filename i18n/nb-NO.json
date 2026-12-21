@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Skrifttype",
   "screenshotTextFontFamilyHint": "Velg en installert skrift. Hvis ikke tilgjengelig, vil standard skrift brukes.",
   "pinSaveDirLabel": "Mappe for skjermbilder",
-  "pinSaveDirHint": "Bildbilder blir automatisk lagret i denne mappen.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Bildbilder blir automatisk lagret i denne mappen.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Åpne mappe",
   "pinSaveDirOpening": "Åpning",
   "pinSaveDirEmpty": "Skriv inn en mappevei.",

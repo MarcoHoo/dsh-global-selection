@@ -9,7 +9,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     internal sealed class PinManager : IDisposable
     {

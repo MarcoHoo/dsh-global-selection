@@ -1,4 +1,4 @@
-# build.ps1 - build native\GlobalSelection.exe with the in-box .NET Framework 4.8 C# 5 compiler.
+# build.ps1 - build native\dsh-screenkit.exe with the in-box .NET Framework 4.8 C# 5 compiler.
 # No SDK, NuGet packages or network access required.
 #
 # Usage (from anywhere):
@@ -17,11 +17,11 @@ $srcDir = Join-Path $root "src"
 $fx = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319"
 $csc = Join-Path $fx "csc.exe"
 if (-not $OutputDirectory) {
-    $OutputDirectory = if ($TestScreenshots -or $TestRecording) { Join-Path $env:TEMP "dsh-global-selection-tests" } else { $root }
+    $OutputDirectory = if ($TestScreenshots -or $TestRecording) { Join-Path $env:TEMP "dsh-screenkit-tests" } else { $root }
 }
 $outDir = [IO.Directory]::CreateDirectory($OutputDirectory).FullName
 if ($TestScreenshots -and $TestRecording) { throw "Run one test suite at a time." }
-$exe = if ($TestScreenshots) { Join-Path $outDir "ScreenshotTests.exe" } elseif ($TestRecording) { Join-Path $outDir "RecordingTests.exe" } else { Join-Path $outDir "GlobalSelection.exe" }
+$exe = if ($TestScreenshots) { Join-Path $outDir "ScreenshotTests.exe" } elseif ($TestRecording) { Join-Path $outDir "RecordingTests.exe" } else { Join-Path $outDir "dsh-screenkit.exe" }
 $manifest = Join-Path $root "app.manifest"
 $icon = Join-Path $root "assets\app.ico"
 $config = Join-Path $root "app.config"
@@ -63,10 +63,10 @@ $cscArgs = @(
     ("/r:" + ($refs -join ";"))
 )
 if ($TestScreenshots) {
-    $cscArgs += @("/target:exe", "/main:DshGlobalSelection.ScreenshotTests")
+    $cscArgs += @("/target:exe", "/main:DshScreenKit.ScreenshotTests")
     $sources += Join-Path $root "..\test\ScreenshotTests.cs"
 } elseif ($TestRecording) {
-    $cscArgs += @("/target:exe", "/main:DshGlobalSelection.RecordingTests")
+    $cscArgs += @("/target:exe", "/main:DshScreenKit.RecordingTests")
     $sources += Join-Path $root "..\test\RecordingTests.cs"
     $sources += Join-Path $root "..\test\RecordingUiTests.cs"
     $sources += Join-Path $root "..\test\RecordingDesktopTests.cs"

@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "글꼴",
   "screenshotTextFontFamilyHint": "설치된 글꼴을 선택하세요. 사용 가능하지 않으면 기본 글꼴이 사용됩니다.",
   "pinSaveDirLabel": "스크린샷 폴더",
-  "pinSaveDirHint": "스크린샷은 자동으로 이 폴더에 저장됩니다.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "스크린샷은 자동으로 이 폴더에 저장됩니다.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "폴더를 열",
   "pinSaveDirOpening": "개통",
   "pinSaveDirEmpty": "폴더 경로를 입력하세요.",

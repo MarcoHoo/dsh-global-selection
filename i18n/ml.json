@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "ഫോണ്ട്",
   "screenshotTextFontFamilyHint": "ഇൻസ്റ്റാൾ ചെയ്ത ഫോണ്ട് തിരഞ്ഞെടുക്കുക. ലഭ്യമല്ലാത്ത പക്ഷം സ്ഥിരസ്ഥിതി ഫോണ്ട് ഉപയോഗിക്കും.",
   "pinSaveDirLabel": "സ്ക്രീൻഷോട്ട് ഫോൾഡർ",
-  "pinSaveDirHint": "സ്ക്രീൻഷോട്ടുകൾ യാന്ത്രികമായി ഈ ഫോൾഡറിൽ സംരക്ഷിക്കപ്പെടുന്നു.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "സ്ക്രീൻഷോട്ടുകൾ യാന്ത്രികമായി ഈ ഫോൾഡറിൽ സംരക്ഷിക്കപ്പെടുന്നു.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "ഫോൾഡർ തുറക്കുക",
   "pinSaveDirOpening": "തുറക്കൽ",
   "pinSaveDirEmpty": "ഒരു ഫോൾഡർ പാത നൽകുക.",

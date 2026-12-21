@@ -9,7 +9,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Text;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     internal sealed class UiaCaptureResult
     {

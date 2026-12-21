@@ -6,7 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     internal static class ScreenshotToolbarIcons
     {

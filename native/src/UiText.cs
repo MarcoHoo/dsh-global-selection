@@ -6,7 +6,7 @@ using System.IO;
 using System.Text;
 using System.Windows;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     internal static class UiText
     {

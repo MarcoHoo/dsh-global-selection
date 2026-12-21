@@ -7,7 +7,7 @@ using System.Windows;
 using System.Windows.Threading;
 using Microsoft.Win32;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     internal sealed class AppHost : IDisposable
     {

@@ -2,7 +2,7 @@ using System;
 using System.Drawing;
 using System.Windows.Forms;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     // Physical pixels of the image itself. The transparent window reserve and
     // shadow must not count towards what the user can see and drag.

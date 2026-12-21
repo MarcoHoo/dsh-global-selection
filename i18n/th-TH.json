@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "แบบอักษร",
   "screenshotTextFontFamilyHint": "เลือก font ที่ติดตั้ง หากไม่มี Font ค่อนข้างจะใช้",
   "pinSaveDirLabel": "โฟลเดอร์ภาพหน้าจอ",
-  "pinSaveDirHint": "รูปจอจะบันทึกอัตโนมัติในตู้นี้  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "รูปจอจะบันทึกอัตโนมัติในตู้นี้  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "เปิดแฟ้ม",
   "pinSaveDirOpening": "เปิด",
   "pinSaveDirEmpty": "กรอกเส้นทางของโฟลเดอร์",

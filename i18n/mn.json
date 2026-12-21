@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Фонт",
   "screenshotTextFontFamilyHint": "Нэвтрүүлсэн шрифт сонгох. Хэрэв байхгүй бол урьдчилсан шрифтаар ашиглана.",
   "pinSaveDirLabel": "Дэлгэцийн зургийн хавтас",
-  "pinSaveDirHint": "Скриншот нь энэ хуудас дээр автомат хадгалагдаж байна.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Скриншот нь энэ хуудас дээр автомат хадгалагдаж байна.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Тодруулгыг нээх",
   "pinSaveDirOpening": "Нээлттэй",
   "pinSaveDirEmpty": "Хаалтын сүлжээн рүү оруулах.",

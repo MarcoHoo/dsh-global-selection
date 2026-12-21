@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Шрифт",
   "screenshotTextFontFamilyHint": "Изберете инсталиран шрифт. Ако не е наличен, ще се използва дефолтният шрифт.",
   "pinSaveDirLabel": "Папка за екранни снимки",
-  "pinSaveDirHint": "Скриншотите се съхраняват автоматично в тази папка.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Скриншотите се съхраняват автоматично в тази папка.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Отворете папката",
   "pinSaveDirOpening": "Отваряне",
   "pinSaveDirEmpty": "Въведете пътеката на папката.",

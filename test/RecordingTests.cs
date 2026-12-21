@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Diagnostics;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     internal static partial class RecordingTests
     {
@@ -348,7 +348,8 @@ namespace DshGlobalSelection
 
         private static void TestSaveDirectory()
         {
-            string local = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "dsh-global-selection");
+            string local = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "dsh-screenkit");
+            Require(HistoryStore.StoragePath == Path.Combine(local, "history.json"), "default translation history");
             Require(RecordingOptions.DefaultFolder() == Path.Combine(local, "Recordings") &&
                 PinManager.DefaultPinHistoryDir() == Path.Combine(local, "pin-history"), "default data folders");
             Log.Init(Path.Combine(output, "helper.log"));

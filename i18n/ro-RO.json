@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Font",
   "screenshotTextFontFamilyHint": "Selectați un font instalat. Dacă nu este disponibil, va fi folosit fontul standard.",
   "pinSaveDirLabel": "Dosarul capturilor de ecran",
-  "pinSaveDirHint": "Ecranul este salvat automat în acest dosar.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Ecranul este salvat automat în acest dosar.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Deschide carpeta",
   "pinSaveDirOpening": "Deschidere",
   "pinSaveDirEmpty": "Introduce un traseu de dosare.",

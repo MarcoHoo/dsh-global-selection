@@ -68,6 +68,7 @@ test('system locales, script and region variants and old configurations resolve 
 // Exercise the plugin's actual registration and settings page without a live DSH session.
 function settingsPage(desktopFiles) {
   let page
+  const id = JSON.parse(read('package.json')).name
   const react = {
     createElement: (type, props, ...children) => ({ type, props, children }),
     useState: value => [value, () => {}], useRef: current => ({ current }),
@@ -75,18 +76,45 @@ function settingsPage(desktopFiles) {
     useSyncExternalStore: (_, readSnapshot) => readSnapshot(),
   }
   const ctx = {
-    effect: f => f(), locale: { register() {} },
+    effect: f => f(), locale: { register: ns => assert.equal(ns, id) },
     remote: { desktopFiles },
     inject: (names, fn) => {
       if (names.includes('configForms') || (desktopFiles && names.includes('remote.desktopFiles'))) fn(ctx)
     },
-    configForms: { get() {}, whileServed: (_, fn) => fn() },
-    slots: { inject: (_, fn) => fn(), register: (_, component) => { page = component } },
+    configForms: {
+      get: row => assert.equal(row, id),
+      whileServed: (rows, fn) => { assert.deepEqual([...rows], [id]); return fn() },
+    },
+    slots: {
+      inject: (_, fn) => fn(),
+      register: (slot, component) => {
+        assert.equal(slot.key, id)
+        assert.equal(slot.locale, id)
+        page = component
+      },
+    },
   }
-  const load = entry => entry.factory(() => react).apply(ctx)
+  const load = entry => {
+    assert.equal(entry.id, id)
+    entry.factory(() => react).apply(ctx)
+  }
   vm.runInNewContext(read('client.js'), { window: { __ModuleLoader__: { load } }, AbortController, setTimeout })
   return page
 }
+
+test('bundle, settings page and packaged Windows helper share the plugin ID', () => {
+  const pkg = JSON.parse(read('package.json'))
+  assert.equal(pkg.name, 'dsh-screenkit')
+  const patch = read(pkg.dsh.bundle.patch)
+  assert.equal(patch.match(/- id: (\S+)/)?.[1], pkg.name)
+  assert.equal(patch.match(/name: '([^']+)'/)?.[1], pkg.name)
+  assert.equal(typeof settingsPage(), 'function')
+  for (const suffix of ['.exe', '.exe.config']) {
+    const helper = pkg.name + suffix
+    assert.ok(pkg.files.includes('native/' + helper))
+    assert.ok(readdirSync(file('native')).includes(helper))
+  }
+})
 
 test('recording quality buttons save the preference and reflect it on the next render', () => {
   const render = settingsPage()
@@ -97,7 +125,7 @@ test('recording quality buttons save the preference and reflect it on the next r
       getSnapshot: () => ({ value, writable }),
       set(key, next) { writes.push([key, next]); value[key] = next; return true },
     } })
-    const rec = root.children.find(node => node?.props?.['aria-labelledby'] === 'dgs-recording-title')
+    const rec = root.children.find(node => node?.props?.['aria-labelledby'] === 'dsh-screenkit-recording-title')
     const row = rec.children[1].children.find(node => node.props.label === '默认录制清晰度')
     assert.ok(row.props.hint.includes('GIF'))
     const group = row.type(row.props).children[1].children[0]
@@ -126,8 +154,8 @@ test('recording and screenshot settings save and open separate folders', async (
   } })
   const pathRow = id => root.children.find(node => node?.props?.['aria-labelledby'] === id)
     .children[1].children.find(node => node?.props?.inputClass === 'is-path').props
-  const video = pathRow('dgs-recording-title')
-  const pin = pathRow('dgs-screenshot-title')
+  const video = pathRow('dsh-screenkit-recording-title')
+  const pin = pathRow('dsh-screenkit-screenshot-title')
   assert.equal(video.label, '录屏默认保存路径')
   assert.equal(video.value, value.recordingSaveDir)
   assert.equal(pin.value, value.pinSaveDir)
@@ -160,7 +188,7 @@ test('plugin settings follow the selected language independently of DSH', () => 
     }
     const root = render({ configForm, t: () => 'Host language' })
     assert.equal(root.props.lang, uiLanguage)
-    const rec = root.children.find(node => node?.props?.['aria-labelledby'] === 'dgs-recording-title')
+    const rec = root.children.find(node => node?.props?.['aria-labelledby'] === 'dsh-screenkit-recording-title')
     const folder = rec.children[1].children.find(node => node?.props?.inputClass === 'is-path')
     assert.equal(folder.props.label, recording[uiLanguage].saveDirLabel)
     assert.ok(folder.props.hint.includes('Recordings'))
@@ -171,15 +199,15 @@ test('plugin settings follow the selected language independently of DSH', () => 
     assert.equal(quality.options.length, 3)
     assert.ok(quality.options.every(option => option.label?.trim()))
     assert.equal(root.props.dir, ['ar', 'fa', 'ur'].includes(uiLanguage) ? 'rtl' : 'ltr')
-    const row = root.children.find(node => node?.props?.className?.includes('dgs-languageCard')).children[0]
+    const row = root.children.find(node => node?.props?.className?.includes('dsh-screenkit-languageCard')).children[0]
     const strings = messages(uiLanguage)
     for (const key of ['heroTitle', 'languageLabel', 'toolbarTimeoutLabel', 'toolbarTimeoutHint', 'toolbarTimeoutInvalid', 'targetLabel', 'screenshotHotkeyLabel', 'pinHistoryShortenMessage']) {
       assert.equal(row.props.t(key), strings[key], uiLanguage + '/' + key)
     }
     const picker = row.type(row.props)
     assert.ok(JSON.stringify(picker).includes(UI_LANGUAGES[uiLanguage]))
-    const selection = root.children.find(node => node?.props?.className === 'dgs-group')
-    const controls = selection.children.find(node => node?.props?.className?.includes('dgs-selectionCard')).children
+    const selection = root.children.find(node => node?.props?.className === 'dsh-screenkit-group')
+    const controls = selection.children.find(node => node?.props?.className?.includes('dsh-screenkit-selectionCard')).children
     const timeout = controls.find(node => node?.props?.label === strings.toolbarTimeoutLabel)
     assert.equal(timeout.props.value, '10')
     timeout.props.onCommit('0')

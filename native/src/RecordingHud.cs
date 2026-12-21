@@ -13,7 +13,7 @@ using System.Windows.Threading;
 using RectPx = System.Drawing.Rectangle;
 using SizePx = System.Drawing.Size;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     internal sealed class RecordingHud : IDisposable
     {

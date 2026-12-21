@@ -11,7 +11,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     internal enum CaptureTrigger
     {
@@ -534,7 +534,7 @@ namespace DshGlobalSelection
                 }
 
                 bool allowClipboard = !AppRules.IsTerminal(proc, cls) && pid != (uint)_myPid
-                    && !string.Equals(proc, "GlobalSelection", StringComparison.OrdinalIgnoreCase);
+                    && !string.Equals(proc, PluginIdentity.Id, StringComparison.OrdinalIgnoreCase);
                 bool isClick = trigger == CaptureTrigger.Click;
                 Native.POINT downPoint = trigger == CaptureTrigger.Drag ? _downPt : anchor;
                 if (trigger == CaptureTrigger.Drag || trigger == CaptureTrigger.Click)

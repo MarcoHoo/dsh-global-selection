@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "ಫಾಂಟ್",
   "screenshotTextFontFamilyHint": "ಸ್ಥಾಪಿಸಲಾದ ಫಾಂಟ್ ಅನ್ನು ಆಯ್ಕೆಮಾಡಿ. ಲಭ್ಯವಿಲ್ಲದಿದ್ದರೆ, ಡೀಫಾಲ್ಟ್ ಫಾంట్ ಅನ್ನು ಬಳಸಲಾಗುತ್ತದೆ.",
   "pinSaveDirLabel": "ಸ್ಕ್ರೀನ್‌ಶಾಟ್ ಫೋಲ್ಡರ್",
-  "pinSaveDirHint": "ಸ್ಕ್ರೀನ್ಶಾಟ್ಗಳನ್ನು ಈ ಫೋಲ್ಡರ್ನಲ್ಲಿ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಉಳಿಸಲಾಗುತ್ತದೆ.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "ಸ್ಕ್ರೀನ್ಶಾಟ್ಗಳನ್ನು ಈ ಫೋಲ್ಡರ್ನಲ್ಲಿ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಉಳಿಸಲಾಗುತ್ತದೆ.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "ಫೋಲ್ಡರ್ ತೆರೆಯಿರಿ",
   "pinSaveDirOpening": "ತೆರೆಯುವಿಕೆ",
   "pinSaveDirEmpty": "ಫೋಲ್ಡರ್ ಮಾರ್ಗವನ್ನು ನಮೂದಿಸಿ.",

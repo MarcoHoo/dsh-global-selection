@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "ቅርጸ ቁምፊ",
   "screenshotTextFontFamilyHint": "የተጫነውን ቅርጸ-ቁምፊ ይምረጡ። የማይገኝ ከሆነ ነባሪው ቅርጸ ቁምፊ ጥቅም ላይ ይውላል.",
   "pinSaveDirLabel": "የማያ ገጽ ፎቶዎች አቃፊ",
-  "pinSaveDirHint": "የማያ ገጽ ምስሎች በዚህ አቃፊ ውስጥ በራስ-ሰር ይቀመጣሉ.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "የማያ ገጽ ምስሎች በዚህ አቃፊ ውስጥ በራስ-ሰር ይቀመጣሉ.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "አቃፊ ይክፈቱ",
   "pinSaveDirOpening": "መክፈቻ",
   "pinSaveDirEmpty": "አንድ አቃፊ መንገድ ያስገቡ.",

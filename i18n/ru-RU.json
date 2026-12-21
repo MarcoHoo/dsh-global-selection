@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Шрифт",
   "screenshotTextFontFamilyHint": "Выберите установленный шрифт. Если он недоступен, будет использован по умолчанию.",
   "pinSaveDirLabel": "Папка для снимков экрана",
-  "pinSaveDirHint": "Скриншоты автоматически сохраняются в этой папке.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Скриншоты автоматически сохраняются в этой папке.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Откройте папку",
   "pinSaveDirOpening": "Открытие",
   "pinSaveDirEmpty": "Введите путь папки.",

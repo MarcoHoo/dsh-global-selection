@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "الخط",
   "screenshotTextFontFamilyHint": "حدد الخط المثبت. إذا لم تكن متوفرة، فسيتم استخدام الخط الافتراضي الافتريادي.",
   "pinSaveDirLabel": "مجلد لقطات الشاشة",
-  "pinSaveDirHint": "يتم حفظ صور الشاشة تلقائيًا في هذا المجلد.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "يتم حفظ صور الشاشة تلقائيًا في هذا المجلد.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "فتح المجلد",
   "pinSaveDirOpening": "افتتاح",
   "pinSaveDirEmpty": "أدخل مسار المجلد.",

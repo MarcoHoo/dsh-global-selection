@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Fonts",
   "screenshotTextFontFamilyHint": "Izvēlējiet uzstādītu raksturu. Ja nav pieejams, tiks izmantots iepriekšējais raksturs.",
   "pinSaveDirLabel": "Ekrānuzņēmumu mape",
-  "pinSaveDirHint": "Uz šo galda automātiski saglabā ekrāna attēli.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Uz šo galda automātiski saglabā ekrāna attēli.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Atvērtas galda",
   "pinSaveDirOpening": "Atvērtība",
   "pinSaveDirEmpty": "Iekļaut galda ceļu.",

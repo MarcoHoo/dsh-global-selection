@@ -34,12 +34,12 @@ import {
   shortError,
 } from './logic.js'
 
-const PACKAGE_NAME = 'dsh-global-selection'
-const LOG_DIR = path.join(process.env.LOCALAPPDATA || path.join(homedir(), 'AppData', 'Local'), 'dsh-global-selection')
+const PACKAGE_NAME = 'dsh-screenkit'
+const LOG_DIR = path.join(process.env.LOCALAPPDATA || path.join(homedir(), 'AppData', 'Local'), PACKAGE_NAME)
 const LOG_FILE = path.join(LOG_DIR, 'host.log')
 const MAX_LOG_BYTES = 256 * 1024
 const MAX_RESTART_ATTEMPTS = 6
-const HELPER_VERSION = '1.3.0'
+const HELPER_VERSION = '1.3.1'
 // Match the native fallbacks and give desktopFiles.open absolute host paths.
 const DEFAULT_PIN_SAVE_DIR = path.join(LOG_DIR, 'pin-history')
 const DEFAULT_RECORDING_SAVE_DIR = path.join(LOG_DIR, 'Recordings')
@@ -220,7 +220,7 @@ function createBridge(ctx, rawConfig) {
   const log = makeLogger(ctx)
   const pluginDir = path.dirname(fileURLToPath(import.meta.url))
   const nativeDir = path.join(pluginDir, 'native')
-  const executable = path.join(nativeDir, 'GlobalSelection.exe')
+  const executable = path.join(nativeDir, `${PACKAGE_NAME}.exe`)
   const iconPath = path.join(pluginDir, 'icon.ico')
   const dshExe = process.env.DSH_NODE_EXECUTABLE || process.execPath
   const jobs = new Map()
@@ -356,7 +356,7 @@ function createBridge(ctx, rawConfig) {
         ...call.config,
         messages,
         system: buildSystemPrompt(target.promptName, settings.translatePrompt),
-        purpose: 'global-selection-translate',
+        purpose: `${PACKAGE_NAME}-translate`,
         signal: controller.signal,
       }
 

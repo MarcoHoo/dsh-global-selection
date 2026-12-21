@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Carattere",
   "screenshotTextFontFamilyHint": "Selezionare un font installato. Se non è disponibile, verrà utilizzato il font predefinito.",
   "pinSaveDirLabel": "Cartella degli screenshot",
-  "pinSaveDirHint": "Le screenshot vengono salvate automaticamente in questa cartella.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Le screenshot vengono salvate automaticamente in questa cartella.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Apri la cartella",
   "pinSaveDirOpening": "Apertura",
   "pinSaveDirEmpty": "Inserire un percorso di cartella.",

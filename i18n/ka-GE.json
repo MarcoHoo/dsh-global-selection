@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "შრიფტი",
   "screenshotTextFontFamilyHint": "აირჩიეთ დაყენებული შრიფტი. თუ არ არის ხელმისაწვდომი, გამოიყენება შრიფი დეფოლტით.",
   "pinSaveDirLabel": "ეკრანის ანაბეჭდების საქაღალდე",
-  "pinSaveDirHint": "ამ საქაღალდეში ავტომატურად ინახება ეკრანის გადაღებები.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "ამ საქაღალდეში ავტომატურად ინახება ეკრანის გადაღებები.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "გახსნა საქაღალდე",
   "pinSaveDirOpening": "გახსნა",
   "pinSaveDirEmpty": "შეიყვანეთ საქაღალდის გზა.",

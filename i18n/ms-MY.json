@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Fon",
   "screenshotTextFontFamilyHint": "Pilih fon yang dipasang. Jika tidak tersedia, fon lalai akan digunakan.",
   "pinSaveDirLabel": "Folder tangkapan skrin",
-  "pinSaveDirHint": "Tangkapan skrin secara automatik disimpan dalam folder ini.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Tangkapan skrin secara automatik disimpan dalam folder ini.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Buka folder",
   "pinSaveDirOpening": "Pembukaan",
   "pinSaveDirEmpty": "Masukkan laluan folder.",

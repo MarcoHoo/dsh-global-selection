@@ -1,7 +1,7 @@
 using System;
 using System.Diagnostics;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     internal static class RecordingTime
     {

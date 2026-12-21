@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Teckensnitt",
   "screenshotTextFontFamilyHint": "Välj ett installerat teckensnitt. Om det inte är tillgängligt, kommer standardteckensystemet att användas.",
   "pinSaveDirLabel": "Mapp för skärmbilder",
-  "pinSaveDirHint": "Skärmbilder sparas automatiskt i denna mapp.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Skärmbilder sparas automatiskt i denna mapp.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Öppna mapp",
   "pinSaveDirOpening": "Öppning",
   "pinSaveDirEmpty": "Ange en mappväg.",

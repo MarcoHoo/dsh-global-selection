@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Schriftart",
   "screenshotTextFontFamilyHint": "Wählen Sie eine installierte Schriftart aus. Wenn sie nicht verfügbar ist, wird die Standard-Schriftart verwendet.",
   "pinSaveDirLabel": "Ordner für Screenshots",
-  "pinSaveDirHint": "Screenshots werden automatisch in diesem Ordner gespeichert.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Screenshots werden automatisch in diesem Ordner gespeichert.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Öffnen Sie den Ordner",
   "pinSaveDirOpening": "Eröffnung",
   "pinSaveDirEmpty": "Geben Sie einen Ordnerweg ein.",

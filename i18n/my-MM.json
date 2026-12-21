@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "ဖောင့်",
   "screenshotTextFontFamilyHint": "တပ်ဆင်ထားသော font ကိုရွေးပါ။ မရနိုင်ပါက default font ကိုအသုံးပြုပါမည်။",
   "pinSaveDirLabel": "ဖန်သားပြင်ဓာတ်ပုံ ဖိုင်တွဲ",
-  "pinSaveDirHint": "Screenshots တွေကို ဒီ folder ထဲမှာ အလိုအလျောက် သိမ်းထားတယ်။  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Screenshots တွေကို ဒီ folder ထဲမှာ အလိုအလျောက် သိမ်းထားတယ်။  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "ဖိုင်ကိုဖွင့်ပါ",
   "pinSaveDirOpening": "ဖွင့်ခြင်း",
   "pinSaveDirEmpty": "folder လမ်းကြောင်းကိုထည့်ပါ။",

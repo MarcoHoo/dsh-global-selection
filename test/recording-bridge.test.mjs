@@ -15,13 +15,17 @@ test('recording preferences reach the helper live and shutdown allows file final
   const commands = []
   const timers = []
   let stopped = false
-  t.mock.method(childProcess, 'spawn', () => child)
+  t.mock.method(childProcess, 'spawn', executable => {
+    assert.equal(path.basename(executable), 'dsh-screenkit.exe')
+    return child
+  })
   syncBuiltinESMExports()
   process.env.LOCALAPPDATA = temp
   try {
-    const { apply, Config } = await import('../index.js')
+    const { apply, Config, name } = await import('../index.js')
+    assert.equal(name, 'dsh-screenkit')
     const defaults = Config({})
-    const root = path.join(temp, 'dsh-global-selection')
+    const root = path.join(temp, 'dsh-screenkit')
     assert.equal(defaults.pinSaveDir.get(), path.join(root, 'pin-history'))
     assert.equal(defaults.recordingSaveDir.get(), path.join(root, 'Recordings'))
     assert.equal(defaults.recordingQuality.get(), 'high')

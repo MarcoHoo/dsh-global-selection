@@ -2,7 +2,7 @@
 using System.Windows;
 using System.Windows.Media;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     internal sealed class SelectionMask : FrameworkElement
     {

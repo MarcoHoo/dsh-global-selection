@@ -1,8 +1,8 @@
 using System;
 using System.Runtime.InteropServices;
-using Com = DshGlobalSelection.RecordingCom;
+using Com = DshScreenKit.RecordingCom;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     // All MF operations, including shutdown, run on one MTA worker. A synchronous
     // sink writer applies backpressure; the producer skips late frames instead of

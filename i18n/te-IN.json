@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "ఫాంట్",
   "screenshotTextFontFamilyHint": "ఇన్స్టాల్ చేసిన ఫాంట్ను ఎంచుకోండి. అందుబాటులో లేకపోతే, డిఫాల్ట్ ఫాಂಟ್ ఉపయోగించబడుతుంది.",
   "pinSaveDirLabel": "స్క్రీన్‌షాట్ ఫోల్డర్",
-  "pinSaveDirHint": "స్క్రీన్షాట్లు ఈ ఫోల్డర్లో స్వయంచాలకంగా సేవ్ చేయబడతాయి.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "స్క్రీన్షాట్లు ఈ ఫోల్డర్లో స్వయంచాలకంగా సేవ్ చేయబడతాయి.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "ఫోల్డర్ను తెరవండి",
   "pinSaveDirOpening": "ప్రారంభం",
   "pinSaveDirEmpty": "ఒక ఫోల్డర్ మార్గాన్ని నమోదు చేయండి.",

@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "フォント",
   "screenshotTextFontFamilyHint": "インストール済みのフォントから選びます。利用できない場合は既定のフォントが使われます。",
   "pinSaveDirLabel": "スクリーンショットの保存先",
-  "pinSaveDirHint": "撮影した画像はこのフォルダーに自動保存されます。  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "撮影した画像はこのフォルダーに自動保存されます。  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "フォルダーを開く",
   "pinSaveDirOpening": "開いています…",
   "pinSaveDirEmpty": "フォルダーのパスを入力してください。",

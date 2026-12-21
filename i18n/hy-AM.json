@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Տառատեսակ",
   "screenshotTextFontFamilyHint": "Ընտրեք տեղադրված տառատեսակը: Եթե չի հասանելի, ապա օգտագործվում է նախնական տառատեսակ:",
   "pinSaveDirLabel": "Էկրանի նկարների պանակ",
-  "pinSaveDirHint": "Սկրինշոթները ավտոմատ կերպով պահպանվում են այս ֆոլդերում:  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Սկրինշոթները ավտոմատ կերպով պահպանվում են այս ֆոլդերում:  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Բաց ֆայլը",
   "pinSaveDirOpening": "Բացություն",
   "pinSaveDirEmpty": "Ներբեռնեք ֆոլդերային ուղին:",

@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Písmo",
   "screenshotTextFontFamilyHint": "Vyberte nainstalovaný písmo. Pokud není k dispozici, bude použita výchozí písma.",
   "pinSaveDirLabel": "Složka snímků obrazovky",
-  "pinSaveDirHint": "Snímky obrazovky se automaticky ukládají v tomto složce.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Snímky obrazovky se automaticky ukládají v tomto složce.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Otevřete složku",
   "pinSaveDirOpening": "Otevření",
   "pinSaveDirEmpty": "Vložte směr složky.",

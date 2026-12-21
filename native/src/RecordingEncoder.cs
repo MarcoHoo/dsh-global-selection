@@ -12,7 +12,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     internal sealed class RecordingEncoder : IRecordingWriter
     {

@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "قلم",
   "screenshotTextFontFamilyHint": "یک فونت نصب شده را انتخاب کنید. اگر در دسترس نباشد، فونت پیش فرض استفاده می شود.",
   "pinSaveDirLabel": "پوشه تصاویر صفحه",
-  "pinSaveDirHint": "عکس های صفحه نمایش به طور خودکار در این پوشه ذخیره می شوند.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "عکس های صفحه نمایش به طور خودکار در این پوشه ذخیره می شوند.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "پوشه باز",
   "pinSaveDirOpening": "باز شدن",
   "pinSaveDirEmpty": "یک مسیر پوشه را وارد کنید.",

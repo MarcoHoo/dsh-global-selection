@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "ਫੌਂਟ",
   "screenshotTextFontFamilyHint": "ਇੱਕ ਇੰਸਟਾਲ ਫੋਂਟ ਦੀ ਚੋਣ ਕਰੋ. ਜੇ ਉਪਲਬਧ ਨਹੀਂ ਹੈ, ਤਾਂ ਡਿਫਾਲਟ ਫੌਂਟ ਵਰਤਿਆ ਜਾਵੇਗਾ.",
   "pinSaveDirLabel": "ਸਕ੍ਰੀਨਸ਼ਾਟ ਫੋਲਡਰ",
-  "pinSaveDirHint": "ਸਕ੍ਰੀਨਸ਼ਾਟ ਇਸ ਫੋਲਡਰ ਵਿੱਚ ਆਟੋਮੈਟਿਕਲੀ ਸੁਰੱਖਿਅਤ ਕੀਤੇ ਜਾਂਦੇ ਹਨ.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "ਸਕ੍ਰੀਨਸ਼ਾਟ ਇਸ ਫੋਲਡਰ ਵਿੱਚ ਆਟੋਮੈਟਿਕਲੀ ਸੁਰੱਖਿਅਤ ਕੀਤੇ ਜਾਂਦੇ ਹਨ.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "ਫੋਲਡਰ ਖੋਲ੍ਹੋ",
   "pinSaveDirOpening": "ਖੋਲ੍ਹਣਾ",
   "pinSaveDirEmpty": "ਇੱਕ ਫੋਲਡਰ ਮਾਰਗ ਦਰਜ ਕਰੋ.",

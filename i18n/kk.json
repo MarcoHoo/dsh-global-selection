@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Қаріп",
   "screenshotTextFontFamilyHint": "Құрылғысыз болса, әдеттегі қаріп қолданылады.",
   "pinSaveDirLabel": "Скриншоттар қалтасы",
-  "pinSaveDirHint": "Бұл қапшықта экранды суреттер автоматты түрде сақталады.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Бұл қапшықта экранды суреттер автоматты түрде сақталады.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Қапшықты ашу",
   "pinSaveDirOpening": "Алу",
   "pinSaveDirEmpty": "Қапшықтың жолын келтіріңіз.",

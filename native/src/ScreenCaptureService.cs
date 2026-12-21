@@ -11,7 +11,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using PixelFormat = System.Drawing.Imaging.PixelFormat;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     internal sealed class ScreenCaptureSnapshot
     {
@@ -179,7 +179,7 @@ namespace DshGlobalSelection
                 try { pics = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Pictures"); } catch { }
             }
             if (string.IsNullOrEmpty(pics)) pics = Environment.CurrentDirectory;
-            return Path.Combine(pics, "dsh-global-selection");
+            return Path.Combine(pics, PluginIdentity.Id);
         }
 
         public static string BuildFileName(DateTime localNow)

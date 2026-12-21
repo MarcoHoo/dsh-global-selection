@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "फॉन्ट",
   "screenshotTextFontFamilyHint": "स्थापित फॉन्ट निवडा. उपलब्ध नसल्यास डीफॉल्ट फॉन्ट वापरला जाईल.",
   "pinSaveDirLabel": "स्क्रीनशॉट फोल्डर",
-  "pinSaveDirHint": "या फोल्डरमध्ये स्क्रीनशॉट स्वयंचलितपणे जतन केले जातात.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "या फोल्डरमध्ये स्क्रीनशॉट स्वयंचलितपणे जतन केले जातात.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "फोल्डर उघडा",
   "pinSaveDirOpening": "उघडणे",
   "pinSaveDirEmpty": "एक फोल्डर पथ प्रविष्ट करा.",

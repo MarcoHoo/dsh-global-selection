@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Fuente",
   "screenshotTextFontFamilyHint": "Seleccione una fuente instalada. Si no está disponible, se utilizará la fuente predeterminada.",
   "pinSaveDirLabel": "Carpeta de capturas de pantalla",
-  "pinSaveDirHint": "Las capturas de pantalla se guardan automáticamente en esta carpeta.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Las capturas de pantalla se guardan automáticamente en esta carpeta.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Abre la carpeta",
   "pinSaveDirOpening": "Abertura",
   "pinSaveDirEmpty": "Ingrese un camino de carpeta.",

@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Font",
   "screenshotTextFontFamilyHint": "Izaberite instalirani font. Ako nije dostupan, koristiće se podrazumevan font.",
   "pinSaveDirLabel": "Mapa snimaka ekrana",
-  "pinSaveDirHint": "Ekran snimci se automatski čuvaju u ovoj mapi.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Ekran snimci se automatski čuvaju u ovoj mapi.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Otvorena mapa",
   "pinSaveDirOpening": "Otvaranje",
   "pinSaveDirEmpty": "Ubaci put u mapi.",

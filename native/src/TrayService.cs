@@ -9,7 +9,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Forms;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     internal sealed class TrayService : IDisposable
     {

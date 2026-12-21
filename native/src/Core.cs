@@ -9,8 +9,13 @@ using System.Web.Script.Serialization;
 using System.Windows.Media;
 using Microsoft.Win32;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
+    internal static class PluginIdentity
+    {
+        public const string Id = "dsh-screenkit";
+    }
+
     // ---------------------------------------------------------------------
     // Logging: bounded file log. Never pass selected/translated text here.
     // ---------------------------------------------------------------------
@@ -35,7 +40,7 @@ namespace DshGlobalSelection
                 }
                 string root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
                 if (string.IsNullOrEmpty(root)) root = Path.GetTempPath();
-                return Path.Combine(root, "dsh-global-selection");
+                return Path.Combine(root, PluginIdentity.Id);
             }
         }
 

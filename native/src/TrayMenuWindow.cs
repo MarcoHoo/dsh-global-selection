@@ -9,7 +9,7 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     internal sealed class TrayMenuWindow : Window
     {

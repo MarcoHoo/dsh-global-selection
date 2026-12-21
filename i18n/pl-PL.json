@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Czcionka",
   "screenshotTextFontFamilyHint": "Wybierz zainstalowany font. Jeśli nie jest dostępny, zostanie używany domyślny font.",
   "pinSaveDirLabel": "Folder zrzutów ekranu",
-  "pinSaveDirHint": "Zdjęcia ekranu są automatycznie zapisywane w tym folderze.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Zdjęcia ekranu są automatycznie zapisywane w tym folderze.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Otwórz folder",
   "pinSaveDirOpening": "Otwarcie",
   "pinSaveDirEmpty": "Wpisz ścieżkę folderów.",

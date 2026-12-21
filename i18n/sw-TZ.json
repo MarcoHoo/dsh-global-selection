@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Fonti",
   "screenshotTextFontFamilyHint": "Chagua font imewekwa. Kama haipatikani, default font itatumiwa.",
   "pinSaveDirLabel": "Folda ya picha za skrini",
-  "pinSaveDirHint": "Picha za skrini huhifadhiwa moja kwa moja katika folda hii.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Picha za skrini huhifadhiwa moja kwa moja katika folda hii.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Fungua folda",
   "pinSaveDirOpening": "Kufungua",
   "pinSaveDirEmpty": "Ingiza njia folda.",

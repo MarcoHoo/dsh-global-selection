@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Leturgerð",
   "screenshotTextFontFamilyHint": "Veldu uppsett skrifstofu. Ef ekki er til staðar, verður sjálfgefið skrifstofa notað.",
   "pinSaveDirLabel": "Mappa fyrir skjámyndir",
-  "pinSaveDirHint": "Skjármyndirnar eru sjálfkrafa vistaðar í þessu mappanum.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Skjármyndirnar eru sjálfkrafa vistaðar í þessu mappanum.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Opið möppu",
   "pinSaveDirOpening": "Opnun",
   "pinSaveDirEmpty": "Fylltu inn gluggaleið.",

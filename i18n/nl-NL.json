@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Lettertype",
   "screenshotTextFontFamilyHint": "Selecteer een geïnstalleerd lettertype. Als het niet beschikbaar is, wordt het standaard lettertype gebruikt.",
   "pinSaveDirLabel": "Map voor schermafbeeldingen",
-  "pinSaveDirHint": "Screenshots worden automatisch opgeslagen in deze map.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Screenshots worden automatisch opgeslagen in deze map.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Open mappen",
   "pinSaveDirOpening": "Opening",
   "pinSaveDirEmpty": "Voer een mappad in.",

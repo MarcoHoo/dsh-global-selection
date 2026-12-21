@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Betűtípus",
   "screenshotTextFontFamilyHint": "Válassza ki a telepített betűt. Ha nem áll rendelkezésre, az alapértelmezett betű használható.",
   "pinSaveDirLabel": "Képernyőképek mappája",
-  "pinSaveDirHint": "A képernyőfelvételek automatikusan tárolódnak ebben a mappában.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "A képernyőfelvételek automatikusan tárolódnak ebben a mappában.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Nyissa ki a mappát",
   "pinSaveDirOpening": "Nyitás",
   "pinSaveDirEmpty": "Adjon be egy mappás útvonalat.",

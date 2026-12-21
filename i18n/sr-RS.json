@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Фонт",
   "screenshotTextFontFamilyHint": "Изаберите инсталиран шрифт. Ако није доступан, користи се дефолтски шрифт.",
   "pinSaveDirLabel": "Фасцикла за снимке екрана",
-  "pinSaveDirHint": "Скринови се аутоматски спасују у овој папци.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Скринови се аутоматски спасују у овој папци.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Отворите папсу",
   "pinSaveDirOpening": "Отварање",
   "pinSaveDirEmpty": "Унесите пут папки.",

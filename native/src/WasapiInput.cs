@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
-using Com = DshGlobalSelection.RecordingCom;
+using Com = DshScreenKit.RecordingCom;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     // Shared mode, native mix format. The only difference between the two
     // sources is the endpoint direction and the render-loopback flag.

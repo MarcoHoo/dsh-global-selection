@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Farta",
   "screenshotTextFontFamilyHint": "Dooro font la rakibay. Haddii aan la heli karin, font-ka default ayaa la isticmaali doonaa.",
   "pinSaveDirLabel": "Galka sawirrada shaashadda",
-  "pinSaveDirHint": "Sawirada shaashadda waxaa si otomaatig ah loo keydiyaa galka.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Sawirada shaashadda waxaa si otomaatig ah loo keydiyaa galka.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Fur galka",
   "pinSaveDirOpening": "Furitaanka",
   "pinSaveDirEmpty": "Ku qor wadada folder.",

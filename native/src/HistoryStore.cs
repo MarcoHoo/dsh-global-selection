@@ -1,5 +1,5 @@
 // HistoryStore.cs - local, bounded translation history shown in the card sidebar.
-// The file sits beside helper.log in %LOCALAPPDATA%\dsh-global-selection (or the
+// The file sits beside helper.log in %LOCALAPPDATA%\dsh-screenkit (or the
 // --log directory used by developer runs). It stores only selected text,
 // translations and small metadata; it is never sent anywhere by this store.
 using System;
@@ -8,7 +8,7 @@ using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     internal sealed class HistoryEntry
     {
@@ -48,20 +48,7 @@ namespace DshGlobalSelection
         private static string ResolvePath()
         {
             if (_path != null) return _path;
-            string dir = null;
-            try
-            {
-                string logPath = Log.PathName;
-                if (!string.IsNullOrEmpty(logPath)) dir = Path.GetDirectoryName(logPath);
-            }
-            catch { }
-            if (string.IsNullOrEmpty(dir))
-            {
-                string baseDir = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                if (string.IsNullOrEmpty(baseDir)) baseDir = Path.GetTempPath();
-                dir = Path.Combine(baseDir, "dsh-global-selection");
-            }
-            _path = Path.Combine(dir, "history.json");
+            _path = Path.Combine(Log.DataDirectory, "history.json");
             return _path;
         }
 

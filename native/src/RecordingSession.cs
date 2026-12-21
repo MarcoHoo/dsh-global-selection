@@ -3,7 +3,7 @@ using System.Drawing;
 using System.IO;
 using System.Threading;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     internal enum RecordingState { Preparing, Ready, Starting, Running, Paused, Saving, Finished }
 

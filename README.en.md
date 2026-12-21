@@ -1,6 +1,6 @@
-# Translate, Screenshot & Record · dsh-global-selection
+# Translate, Screenshot & Record · dsh-screenkit
 
-[中文](README.md) · **v1.3.0** · [Changelog](CHANGELOG.md) · [Settings](#settings) · [Troubleshooting](#troubleshooting)
+[中文](README.md) · **v1.3.1** · [Changelog](CHANGELOG.md) · [Settings](#settings) · [Troubleshooting](#troubleshooting)
 
 **Translate selected text, take screenshots and record your screen** with one DeepSeek Harness (DSH) plugin for Windows. Select text to translate it, copy the original or review your history. The interface and translation targets support 66 languages and regional variants. Press `Alt+Q` and select an area to annotate a screenshot, pin it above other windows, or record an MP4 video or animated GIF.
 
@@ -18,10 +18,16 @@ Translation uses the model configured in DSH. Screenshots, pinned images, record
 ## Installation
 
 1. Use Windows 10/11 x64 with .NET Framework 4.8 and a DSH version compatible with `^0.3.0-rc.2`.
-2. To install from a local directory, extract the [complete v1.3.0 plugin ZIP](https://github.com/MarcoHoo/dsh-screenkit/releases/download/v1.3.0/dsh-screenkit-v1.3.0.zip). In DSH, open **Plugins → Add plugin** and choose the folder containing `package.json` and `cordis.patch.yml`.
+2. To install from a local directory, extract the [complete v1.3.1 plugin ZIP](https://github.com/MarcoHoo/dsh-screenkit/releases/download/v1.3.1/dsh-screenkit-v1.3.1.zip). In DSH, open **Plugins → Add plugin** and choose the folder containing `package.json` and `cordis.patch.yml`.
 3. Enable **Translate, Screenshot & Record**. The archive includes the Windows helper. DSH starts it automatically and a tray icon appears when it is ready.
 
-The GitHub repository is now [dsh-screenkit](https://github.com/MarcoHoo/dsh-screenkit). The plugin ID and the folder inside the ZIP remain `dsh-global-selection`. To upgrade, finish any recording and save any pins you need. Disable the plugin, replace the entire plugin folder and re-enable it. Existing settings and local history carry over.
+The plugin ID, the folder inside the ZIP and the default data folder are all named `dsh-screenkit`. The Windows helper is `native\dsh-screenkit.exe`.
+
+### Upgrading from v1.3.0 or earlier
+
+1. Stop recording, save any pins you need and note your preferences, custom folders and screenshot retention period. Disable the old plugin and quit DSH.
+2. In `%LOCALAPPDATA%`, find the folder named after the old plugin ID (the `name` field in its `package.json`). Back it up. If the new folder does not exist, rename the old one to `dsh-screenkit`. If both exist, back up both and check `history.json`, `pin-history` and `Recordings` before copying files. Avoid overwriting files with matching names.
+3. Extract the new ZIP into a separate folder and add it as described above. DSH loads settings under the new ID. Review your custom folders, hotkeys and screenshot retention period. Keep only one version enabled to avoid hotkey conflicts.
 
 ## Translate selected text
 
@@ -187,10 +193,10 @@ Open **Plugins → Installed → Translate, Screenshot & Record** in DSH. Below 
 
 | Data | Default location | Storage and cleanup |
 | --- | --- | --- |
-| Translation history | `%LOCALAPPDATA%\dsh-global-selection\history.json` | Up to 100 entries with source, translation, target, model and time. Retranslating the same text updates the entry and moves it to the top. Hover over a title and click the trash icon to delete it immediately |
-| Screenshot history | `%LOCALAPPDATA%\dsh-global-selection\pin-history\` | Completed screenshots are saved as timestamped PNGs. Pins without an existing history file, such as clipboard images, are also saved when closed individually |
-| Screen recordings | `%LOCALAPPDATA%\dsh-global-selection\Recordings\` | MP4 and GIF files are independent of screenshot history retention |
-| Logs | `helper.log` and `host.log` in `%LOCALAPPDATA%\dsh-global-selection\` | Used to diagnose hotkeys, selection capture and model calls. Selected text, translations and prompts are excluded |
+| Translation history | `%LOCALAPPDATA%\dsh-screenkit\history.json` | Up to 100 entries with source, translation, target, model and time. Retranslating the same text updates the entry and moves it to the top. Hover over a title and click the trash icon to delete it immediately |
+| Screenshot history | `%LOCALAPPDATA%\dsh-screenkit\pin-history\` | Completed screenshots are saved as timestamped PNGs. Pins without an existing history file, such as clipboard images, are also saved when closed individually |
+| Screen recordings | `%LOCALAPPDATA%\dsh-screenkit\Recordings\` | MP4 and GIF files are independent of screenshot history retention |
+| Logs | `helper.log` and `host.log` in `%LOCALAPPDATA%\dsh-screenkit\` | Used to diagnose hotkeys, selection capture and model calls. Selected text, translations and prompts are excluded |
 
 Keep screenshots for 1, 3, 7 or 30 days, or forever. **Shortening the retention period asks for confirmation. Confirming immediately removes expired history files without using the Recycle Bin.** Save a separate copy of images you want to keep. Changing the folder leaves old files in their original location.
 

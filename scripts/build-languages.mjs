@@ -44,7 +44,7 @@ const recording = JSON.parse(read('native/assets/recording.json'))
 lines.push('    }', '    const RECORDING_SETTINGS = {')
 for (const code of Object.keys(UI_LANGUAGES)) {
   const common = JSON.parse(read('i18n/' + code + '.json'))
-  const { settingsTitle, saveDirLabel, saveDirHint = '%LOCALAPPDATA%\\dsh-global-selection\\Recordings  ·  Enter → ' + common.save } = recording[code]
+  const { settingsTitle, saveDirLabel, saveDirHint = '%LOCALAPPDATA%\\dsh-screenkit\\Recordings  ·  Enter → ' + common.save } = recording[code]
   for (const key of ['shot', 'record', 'start', 'pause', 'resume', 'system', 'mic', 'choose', 'gifSilent', 'quality', 'saved', 'ready', 'tray', 'play', 'recover', 'cleanup']) {
     if (!recording[code][key]?.trim()) throw new Error('Missing recording control ' + code + '/' + key)
   }

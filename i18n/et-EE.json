@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Font",
   "screenshotTextFontFamilyHint": "Valige paigaldatud lehekülje. Kui see ei ole saadaval, kasutatakse oletuslehekülge.",
   "pinSaveDirLabel": "Kuvatõmmiste kaust",
-  "pinSaveDirHint": "Skrini pildid salvestatakse automaatselt selles juhendis.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Skrini pildid salvestatakse automaatselt selles juhendis.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Avada laht",
   "pinSaveDirOpening": "Avamine",
   "pinSaveDirEmpty": "Sisesta lahtrite tee.",

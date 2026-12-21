@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Tipo de letra",
   "screenshotTextFontFamilyHint": "Selecione uma fonte instalada. Se não estiver disponível, a fonte padrão será usada.",
   "pinSaveDirLabel": "Pasta das capturas de ecrã",
-  "pinSaveDirHint": "As capturas de ecrã são automaticamente salvas nesta pasta.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "As capturas de ecrã são automaticamente salvas nesta pasta.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Abrir pasta",
   "pinSaveDirOpening": "Abertura",
   "pinSaveDirEmpty": "Digite um caminho de pasta.",

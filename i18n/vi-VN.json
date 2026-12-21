@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Phông chữ",
   "screenshotTextFontFamilyHint": "Chọn phông chữ được cài đặt. Nếu không có, phông phông mặc định sẽ được sử dụng.",
   "pinSaveDirLabel": "Thư mục ảnh chụp màn hình",
-  "pinSaveDirHint": "Các ảnh chụp màn hình được tự động lưu trong thư mục này.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Các ảnh chụp màn hình được tự động lưu trong thư mục này.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Mở thư mục",
   "pinSaveDirOpening": "Khởi mở",
   "pinSaveDirEmpty": "Nhập một con đường thư mục.",

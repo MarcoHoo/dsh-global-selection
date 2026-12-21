@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Šriftas",
   "screenshotTextFontFamilyHint": "Pasirinkite įdiegtą raštuką. Jei jis nėra prieinamas, bus naudojamas numatytas raštukas.",
   "pinSaveDirLabel": "Ekrano kopijų aplankas",
-  "pinSaveDirHint": "Ekranų nuotraukos automatiškai saugomos šiame lauke.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Ekranų nuotraukos automatiškai saugomos šiame lauke.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Atidarykite laptą",
   "pinSaveDirOpening": "Atvėrimas",
   "pinSaveDirEmpty": "Įveskite lentelės kelią.",

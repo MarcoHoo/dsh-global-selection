@@ -3,7 +3,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Runtime.InteropServices;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     internal sealed partial class DesktopDuplication
     {

@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Police",
   "screenshotTextFontFamilyHint": "Sélectionnez une police installée. Si elle n'est pas disponible, la police par défaut sera utilisée.",
   "pinSaveDirLabel": "Dossier des captures d’écran",
-  "pinSaveDirHint": "Les captures d'écran sont automatiquement enregistrées dans ce dossier.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Les captures d'écran sont automatiquement enregistrées dans ce dossier.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Ouvrir le dossier",
   "pinSaveDirOpening": "Ouverture",
   "pinSaveDirEmpty": "Entrez un chemin de dossier.",

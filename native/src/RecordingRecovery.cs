@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     // Only accept the layout written by GifWriter. An interrupted final block
     // must never make its way into a recovered animation.

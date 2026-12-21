@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Font",
   "screenshotTextFontFamilyHint": "Pumili ng isang naka-install na font. Kung hindi magagamit, gagamitin ang default na font",
   "pinSaveDirLabel": "Folder ng mga screenshot",
-  "pinSaveDirHint": "Ang mga screenshot ay awtomatikong nai-save sa folder na ito.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Ang mga screenshot ay awtomatikong nai-save sa folder na ito.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Buksan ang folder",
   "pinSaveDirOpening": "Pagbubukas",
   "pinSaveDirEmpty": "Ipasok ang isang landas ng folder.",

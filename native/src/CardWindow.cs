@@ -11,7 +11,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     internal sealed class CardWindow : Window
     {

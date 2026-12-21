@@ -14,7 +14,7 @@ using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     internal enum ScreenshotHandle { None, NW, N, NE, E, SE, S, SW, W }
 

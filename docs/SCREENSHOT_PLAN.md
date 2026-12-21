@@ -1,5 +1,7 @@
 # 截图与贴图功能规划（Snipaste 基础能力）
 
+> 本文保留早期设计与测试记录。自 v1.3.1 起，`<plugin-id>` 对应 `dsh-screenkit`，`<helper>.exe` 对应 `dsh-screenkit.exe`。
+
 > 状态：规划稿 v0.6 · 2026-12-20 · **M1、M2 已实现并经用户验收；M3 贴图已按 §11 实施并验证（§11.7–§11.12）；M4.1 隐私标注已实现，M4.2–M5 尚未开始**
 > 基线版本：v1.1.0 及 2026-12-20 的文字不换行修复（main，`222ded4`）；截图功能早期在 `feat/screenshot` 开发后已合入 main
 > 用户已确认的六项决策见 §0；M1 的实现与验证见 `docs/VERIFICATION.md`。
@@ -11,7 +13,7 @@
 
 1. **快捷键**：截图用 `Alt+Q`（§10.22 起；最初为 `Alt+A`），贴图用 `Alt+W`（2026-12-20 由 `Alt+S` 改定，M3 才启用；M1 不注册贴图热键）；**不用 F1 / F3**。
 2. **节奏**：按 M1 → M2 → M3 → M4 的顺序逐阶段实现，每个阶段验收后再进入下一阶段；本次先做 **M1**。
-3. **M1 输出默认**：PNG；默认保存目录「图片\dsh-global-selection」；**完成时默认自动复制到剪贴板**。
+3. **M1 输出默认**：PNG；默认保存目录「图片\<plugin-id>」；**完成时默认自动复制到剪贴板**。
 4. **范围**：只做纯本地 Snipaste 基础功能，不做云服务/OCR 等外部集成。
 5. **贴图细节**：到 M3 时再决定旋转/翻转/透明度/穿透等细节。
 6. **开关独立性**：截图功能要有独立的 `screenshotEnabled` 开关，独立于「启用划词功能」`enabled`。
@@ -83,7 +85,7 @@ Snipaste 官方把核心卖点定义为「截图 + 贴图」，基础能力可�
 DSH Web GUI / 设置页 client.js
         │  Config schema + 配置热更新
         ▼
-index.js (DSH Host) ── NDJSON stdio ──► GlobalSelection.exe (C# 5 / WPF / .NET 4.8)
+index.js (DSH Host) ── NDJSON stdio ──► <helper>.exe (C# 5 / WPF / .NET 4.8)
                                             ├─ SelectionController + WH_MOUSE_LL + UIA/剪贴板捕获
                                             ├─ ToolbarWindow → CardWindow / HistoryStore
                                             ├─ TrayService (NotifyIcon) + HotkeyManager (RegisterHotKey)
@@ -92,7 +94,7 @@ index.js (DSH Host) ── NDJSON stdio ──► GlobalSelection.exe (C# 5 / WP
 
 | 约束 | 对截图功能的影响 |
 | --- | --- |
-| 单个原生助手进程；不新增运行时 | 截图、标注、贴图都放在 `GlobalSelection.exe` 内；可复用 WPF 图像编码、`System.Drawing`、现有 `Native.cs` P/Invoke |
+| 单个原生助手进程；不新增运行时 | 截图、标注、贴图都放在 `<helper>.exe` 内；可复用 WPF 图像编码、`System.Drawing`、现有 `Native.cs` P/Invoke |
 | C# 5 / .NET Framework 4.8 / 无 NuGet | 不使用新语法与第三方图像库；标注/马赛克/模糊用 WPF 自带能力或手写像素处理 |
 | PerMonitorV2 物理像素布局；当前主要环境为双 3840×2160 @150% | 截图按物理像素裁剪与保存；贴图/覆盖层坐标需处理虚拟桌面负坐标和每屏 DPI |
 | 现有 `WH_MOUSE_LL` 用于划词与点击关闭 | 截图进行中必须暂停划词捕获；贴图窗口必须被识别为「自己的窗口」，避免误触发划词/关卡片 |
@@ -249,7 +251,7 @@ index.js (DSH Host) ── NDJSON stdio ──► GlobalSelection.exe (C# 5 / WP
 | `pinHotkey` | `Alt+W` | 剪贴板图片贴图（M3 启用）；空字符串禁用；M1 不注册 |
 | `screenshotAutoCopy` | `true` | 完成截图时默认复制到剪贴板（可改为只保存/贴图） |
 | `screenshotStrokeWidth` | `6` | 初始笔画粗细（1–24 的整数）；新开截图时使用，可在截图内临时调整当前值 |
-| `screenshotQuickSaveDir` | 空（默认 `图片\dsh-global-selection`） | 快速保存目录，可在设置页选择 |
+| `screenshotQuickSaveDir` | 空（默认 `图片\<plugin-id>`） | 快速保存目录，可在设置页选择 |
 | `screenshotSaveFormat` | `png` | 首版 `png`；M4 再增加 `jpg` 选项 |
 | `screenshotIncludeCursor` | `false` | 是否把鼠标指针画进截图（M1 可不实现，仅保留设置位） |
 
@@ -287,7 +289,7 @@ index.js (DSH Host) ── NDJSON stdio ──► GlobalSelection.exe (C# 5 / WP
 
 1. **默认快捷键**：截图 `Alt+Q`（曾为 `Alt+A`）、贴图 `Alt+W`（2026-12-20 由 `Alt+S` 改定），不用 F1/F3。
 2. **里程碑顺序**：按 M1 → M2 → M3，逐个阶段进行；M1 完成后先验收。
-3. **M1 输出默认**：PNG；默认目录「图片\dsh-global-selection」；完成时默认自动复制到剪贴板。
+3. **M1 输出默认**：PNG；默认目录「图片\<plugin-id>」；完成时默认自动复制到剪贴板。
 4. **DSH 结合/OCR**：本期只做纯本地 Snipaste 基础功能，不做 OCR/翻译等外部集成。
 5. **贴图范围**：到 M3 时再决定旋转/翻转/透明度/鼠标穿透等细节。
 6. **开关归属**：截图独立设置 `screenshotEnabled`，不跟随 `enabled`。
@@ -492,7 +494,7 @@ index.js (DSH Host) ── NDJSON stdio ──► GlobalSelection.exe (C# 5 / WP
 
 - 用户反馈（参考 Snipaste 文字输入截图）：文字一多就自动换行；希望**不自动换行**，用户按 `Enter` 或 `Shift+Enter` 才换行；输入框高度始终随文字行数变化、完整显示，因此**不要滚动条**。
 - 实现：输入 `TextBox` 改为 `TextWrapping.NoWrap`、`Horizontal/VerticalScrollBarVisibility=Disabled`，删除 `MinHeight=30`/`MaxHeight=360` 和高度 360 DIP 上限；`AutoSizeTextWidth` 去掉 `_textMaxWrapWidthPx`（原 240 DIP）封顶，宽度只按 `FormattedText.WidthIncludingTrailingWhitespace + 12 DIP` 增长。`MeasureTextHeightDip` 不再设置 `MaxTextWidth`；`FormattedText` 不计末尾换行后的空行，检测到文本以 `\n` 结尾时补一个空格参与测量。导出/实时描边的 `ScreenshotAnnotationRenderer.DrawText` 同样不再设置 `MaxTextWidth`。移除 `_textMaxWrapWidthPx` / `ScreenshotAnnotation.MaxWrapWidthPx`，`WrapWidthPx` 更名 `TextWidthPx`（仅文本盒宽度，用于布局/命中/中心）；四角缩放只按比例缩放字号，宽高自动重算并保持几何中心不变；新建文字的落点边界按 40 DIP 最小宽度约束。
-- dev：新增 `dev-screenshot-key`（Enter 通过 WPF `PreviewKeyDown`→`KeyDown` 路由验证）与 `dev-screenshot-typing` 把光标放到末尾；`DevState` 增加 `textBoxWidthPx`、`textBoxExtentWidthDip`、`textBoxViewportHeightDip`、`textBoxViewportWidthDip`、`textBoxTextWrapping`、`textBoxVerticalScrollBarVisibility`、`textBoxHorizontalScrollBarVisibility`、`textBoxLineCount`；`--dev` 使用独立 mutex（`Local\DSHGlobalSelection-dev`）以便与正在运行的生产 helper 并行测试。
+- dev：新增 `dev-screenshot-key`（Enter 通过 WPF `PreviewKeyDown`→`KeyDown` 路由验证）与 `dev-screenshot-typing` 把光标放到末尾；`DevState` 增加 `textBoxWidthPx`、`textBoxExtentWidthDip`、`textBoxViewportHeightDip`、`textBoxViewportWidthDip`、`textBoxTextWrapping`、`textBoxVerticalScrollBarVisibility`、`textBoxHorizontalScrollBarVisibility`、`textBoxLineCount`；`--dev` 使用独立 mutex（`Local\<plugin-id>-dev`）以便与正在运行的生产 helper 并行测试。
 - 验证（stage dev harness，150% DPI，选区 1000×500）：45/45 PASS，详见 VERIFICATION 末节。
 
 ## 11. M3 贴图规划审查与细化（2026-12-20，v0.1 → 实施 v1.0）
@@ -611,26 +613,26 @@ M3 明确不做：贴图上再次标注、文本/HTML/颜色贴图、贴图分�
 ### 11.12 截图历史持久化与保留时间（2026-12-20 11:43–11:53）
 
 - 用户要求：历史贴图自动保存到本地目录且文件名带时间；只要成功截图都要落盘，即使当时没有贴图，之后也可召回；设置中可选保留时间 1 天 / 3 天 / 7 天 / 一个月 / 永久，超时自动清理。
-- 存储：`PinManager.ResolvePinHistoryDir()` 使用 `helper.log` 所在目录下的 `pin-history`（生产路径 `%LOCALAPPDATA%\dsh-global-selection\pin-history`）。`SaveScreenshotHistory()` 写 `DSH_PinHistory_yyyy-MM-dd_HH-mm-ss-fff.png`（本地时间、毫秒，`UniquePath` 处理重名）。`ScreenshotController` 在 `copy` / `save` / `quick-save` / `pin` 成功后调用；取消不保存。
+- 存储：`PinManager.ResolvePinHistoryDir()` 使用 `helper.log` 所在目录下的 `pin-history`（生产路径 `%LOCALAPPDATA%\<plugin-id>\pin-history`）。`SaveScreenshotHistory()` 写 `DSH_PinHistory_yyyy-MM-dd_HH-mm-ss-fff.png`（本地时间、毫秒，`UniquePath` 处理重名）。`ScreenshotController` 在 `copy` / `save` / `quick-save` / `pin` 成功后调用；取消不保存。
 - 召回：磁盘历史按文件名时间倒序；`Alt+W` 先恢复内存 `_closedHistory`，再 `TryRestoreScreenshotHistory()` 从未消费文件选最新（`PinCenteredAtCursor` 放光标所在显示器中央，自动缩放至工作区 90%），然后才 `PinFromClipboard()`。每张截图一条记录，用 `_consumedHistoryFiles` 防本次运行重复召回（重启后清空）；`PinWindow.HistoryFilePath` 记录来源，关闭时不重复落盘。没有截图文件的贴图（剪贴板/开发创建）在关闭时由 `AddClosedHistory` 自动保存（`closed-pin`），重启后也可召回。`CloseAllPins` 清内存列表/消费集合，但保留磁盘文件。
 - 保留时间：新配置 `pinHistoryRetention`（`logic.js` 导出 `PIN_HISTORY_RETENTION_VALUES`；Host schema / client / HelperConfig / helperConfig 全链路）；值 `1d` / `3d` / `7d` / `1m` / `forever`，默认 `7d`；`1m` 按 30 天计。设置 → 截图新增「贴图历史保留时间」下拉。`PruneScreenshotHistory()` 在 `ApplyConfig`、`SaveScreenshotHistory`、`TryRestoreScreenshotHistory` 时按文件 `LastWriteTimeUtc` 删除超时 PNG（`forever` 不删）；只在配置应用后清理，不在构造器用默认值提前清理。历史目录在配置应用时创建。
 - 验证：`persist-harness` **31/31 PASS**（截图→复制自动落盘 300×200、文件名时间格式、自动召回、关闭/重启、顺序、quick-save、取消、screenshot-pin、dev pin 关闭落盘与重启召回）；`retention-test` **13/13 PASS**（文件年龄 0.5/2/5/15/45 天，`1d`→1、`3d`→2、`7d`→3、`1m`→4、`forever`→5 张）；`node --test test/logic.test.mjs` 8/8。
-- 生产构建：exe 381,440 bytes，SHA-256 `4C937F07A1391D6701C54C9D49D7C35EA8DF2EAE593B0F491A1353E532353D74`，pid 69668；日志 config applied 含 `pinHistoryRetention='7d'`，且 `%LOCALAPPDATA%\dsh-global-selection\pin-history` 目录已创建。详见 VERIFICATION 末节。
+- 生产构建：exe 381,440 bytes，SHA-256 `4C937F07A1391D6701C54C9D49D7C35EA8DF2EAE593B0F491A1353E532353D74`，pid 69668；日志 config applied 含 `pinHistoryRetention='7d'`，且 `%LOCALAPPDATA%\<plugin-id>\pin-history` 目录已创建。详见 VERIFICATION 末节。
 
 ### 11.13 贴图默认保存路径替代快速保存 + 空心标注手柄（2026-12-20 12:11–12:15）
 
 - 用户要求：移除设置里的快速保存功能，改为「贴图默认保存路径」；截图中标注对象的实心控制柄改成空心。
-- 配置：`screenshotQuickSaveDir` 移除并改为 `pinSaveDir`（logic DEFAULTS/normalize/helperConfig、index Config、client defaults/normalize/双语 labels、Core `HelperConfig.PinSaveDir`/ApplyFrom/Clone/Describe）。`PinManager.GetPinHistoryDir()` 优先使用 `pinSaveDir`（展开环境变量 + GetFullPath），为空时回退 `DefaultPinHistoryDir()` = helper.log 所在目录下 `pin-history`（生产 `%LOCALAPPDATA%\dsh-global-selection\pin-history`）。截图自动落盘、Alt+W 历史召回、保留时间清理、贴图「另存为 PNG…」初始目录都走这份路径。`pinSaveDir` 更改后仅使用新目录；旧目录历史不搬移。
-- 快速保存移除：`ScreenshotOverlayWindow` 去掉 `QuickSaveRequested`、Ctrl+Shift+S 分支、Shift 点击保存与 dev quick-save；`ScreenshotController` 去掉订阅/`OnQuickSaveRequested`/dev 入口；`ScreenCaptureService.DefaultQuickSaveDir` → `DefaultScreenshotSaveDir`，删 `ResolveQuickSaveDir`。`Ctrl+S` 另存为仍打开系统保存对话框，初始目录 `Pictures\dsh-global-selection`。
+- 配置：`screenshotQuickSaveDir` 移除并改为 `pinSaveDir`（logic DEFAULTS/normalize/helperConfig、index Config、client defaults/normalize/双语 labels、Core `HelperConfig.PinSaveDir`/ApplyFrom/Clone/Describe）。`PinManager.GetPinHistoryDir()` 优先使用 `pinSaveDir`（展开环境变量 + GetFullPath），为空时回退 `DefaultPinHistoryDir()` = helper.log 所在目录下 `pin-history`（生产 `%LOCALAPPDATA%\<plugin-id>\pin-history`）。截图自动落盘、Alt+W 历史召回、保留时间清理、贴图「另存为 PNG…」初始目录都走这份路径。`pinSaveDir` 更改后仅使用新目录；旧目录历史不搬移。
+- 快速保存移除：`ScreenshotOverlayWindow` 去掉 `QuickSaveRequested`、Ctrl+Shift+S 分支、Shift 点击保存与 dev quick-save；`ScreenshotController` 去掉订阅/`OnQuickSaveRequested`/dev 入口；`ScreenCaptureService.DefaultQuickSaveDir` → `DefaultScreenshotSaveDir`，删 `ResolveQuickSaveDir`。`Ctrl+S` 另存为仍打开系统保存对话框，初始目录 `Pictures\<plugin-id>`。
 - 手柄：`ScreenshotOverlayWindow` 的 `_annotationHandleEls` 从 `Background = Brushes.White` 改为 `Brushes.Transparent`（保留 1.4 DIP 蓝边框、10×10 与命中逻辑），选区 8 个圆形手柄不变。
 - 验证：`final-harness` **8/8 PASS**（pinSaveDir 自定义目录生效并创建；截图自动落盘在自定义目录 250×150；Alt+F11 从新目录召回；默认 pinSaveDir 回空 → helper.log 顺序下 pin-history；旧 dev-click quick-save 不再动作；矩形标注 1 个 + 8 手柄；overlay 快照已写）；快照 PIL 采样：标注手柄中心 (700,480)=(255,0,0)（露出红色填充），边框 (705,485)=(32,128,240) 蓝色，选区手柄 (600,400) 仍为 (248,251,254) 白底；`node --test test/logic.test.mjs` 8/8。 生产构建：exe 380,928 bytes，SHA-256 `AE23E4BB5D1BA0AAD1B5F60E94F099219AF912D40292A48C21964C1556C1F86F`，pid 9188；生产日志 config applied 含 `pinSaveDir='' pinHistoryRetention='1d'`。
 
 ### 11.14 保存路径「打开文件夹」按钮（2026-12-20 12:28–12:38）
 
 - 用户要求：设置里的保存路径旁增加跳转按钮，点击用 Windows 文件资源管理器打开该路径。
-- 路径解析：`index.js` 新增 `DEFAULT_PIN_SAVE_DIR = path.join(LOG_DIR, 'pin-history')`，`Config.pinSaveDir` 的默认值改为该绝对路径（现有未显式设置 pinSaveDir 的 profile 重新加载后会得到完整绝对路径；生产日志确认 `pinSaveDir='C:\Users\Marco\AppData\Local\dsh-global-selection\pin-history'`）。客户端验证路径非空且为绝对路径（盘符或 UNC），否则不保存并提示；不再要求用户留空。原生 `PruneScreenshotHistory` 先创建目录再做保留期（即使 `forever` 也创建），确保按钮路径存在。
-- 按钮：client `apply` 中 `ctx.inject(['remote','remote.desktopFiles'], scope => ...)` 将 `scope.remote.desktopFiles` 存在模块变量并随 effect 清理；`remote.desktopFiles.open({path}, AbortSignal)` 由 DSH Gateway 调 Host 的 desktopFiles 校验并交给 Windows Shell 打开（opening 状态禁用按钮，`{ok:false}`/异常显示 `pinSaveDirOpenFailed`）。`DraftRow` 增加可选 `actionLabel/actionBusy/onAction` 并在输入框右侧渲染 `.dgs-openDir` 按钮；点击时使用当前输入草稿，路径有修改则先保存并等待 250ms 让 Host 创建目录。中英文标签与错误文案已加。
-- 实机界面验证（DSH 当前窗口，插件重载后的 settings page）：可访问性树中显示编辑框值为 `C:\Users\Marco\AppData\Local\dsh-global-selection\pin-history` 与 Button `打开文件夹`；后台 invoke 后，`Shell.Application.Windows()` 出现 `file:///C:/Users/Marco/AppData/Local/dsh-global-selection/pin-history | pin-history`，说明 Windows 资源管理器确实打开了该目录；随后关闭了这次测试窗口。`node --check client.js/index.js/logic.js` 及 `node --test test/logic.test.mjs` 8/8 通过。
+- 路径解析：`index.js` 新增 `DEFAULT_PIN_SAVE_DIR = path.join(LOG_DIR, 'pin-history')`，`Config.pinSaveDir` 的默认值改为该绝对路径（现有未显式设置 pinSaveDir 的 profile 重新加载后会得到完整绝对路径；生产日志确认 `pinSaveDir='C:\Users\Marco\AppData\Local\<plugin-id>\pin-history'`）。客户端验证路径非空且为绝对路径（盘符或 UNC），否则不保存并提示；不再要求用户留空。原生 `PruneScreenshotHistory` 先创建目录再做保留期（即使 `forever` 也创建），确保按钮路径存在。
+- 按钮：client `apply` 中 `ctx.inject(['remote','remote.desktopFiles'], scope => ...)` 将 `scope.remote.desktopFiles` 存在模块变量并随 effect 清理；`remote.desktopFiles.open({path}, AbortSignal)` 由 DSH Gateway 调 Host 的 desktopFiles 校验并交给 Windows Shell 打开（opening 状态禁用按钮，`{ok:false}`/异常显示 `pinSaveDirOpenFailed`）。`DraftRow` 增加可选 `actionLabel/actionBusy/onAction` 并在输入框右侧渲染 `.dsh-screenkit-openDir` 按钮；点击时使用当前输入草稿，路径有修改则先保存并等待 250ms 让 Host 创建目录。中英文标签与错误文案已加。
+- 实机界面验证（DSH 当前窗口，插件重载后的 settings page）：可访问性树中显示编辑框值为 `C:\Users\Marco\AppData\Local\<plugin-id>\pin-history` 与 Button `打开文件夹`；后台 invoke 后，`Shell.Application.Windows()` 出现 `file:///C:/Users/Marco/AppData/Local/<plugin-id>/pin-history | pin-history`，说明 Windows 资源管理器确实打开了该目录；随后关闭了这次测试窗口。`node --check client.js/index.js/logic.js` 及 `node --test test/logic.test.mjs` 8/8 通过。
 - 生产构建：exe 380,928 bytes，SHA-256 `7FC7F4DBF455BD87CE253E2885303C98EF9DD313F9C2B22579F78F0DC92CEF19`，pid 73088；日志 config applied 含绝对 `pinSaveDir`。详见 VERIFICATION 末节。
 
 ### 11.15 缩短保留时间前的二次确认（2026-12-20 17:55–18:00）
@@ -656,7 +658,7 @@ M3 明确不做：贴图上再次标注、文本/HTML/颜色贴图、贴图分�
 - 用户要求新增设置项，让用户自己调初始笔画粗细，并把默认 4 px 改为 6 px。新增配置 `screenshotStrokeWidth`（整数 1–24，默认 6）：`logic.js` 导出 `SCREENSHOT_STROKE_WIDTH_MIN/MAX/DEFAULT`，DEFAULTS/normalizeConfig/helperConfig 全链路；`index.js` Config 使用 `z.number().min(1).max(24).step(1).default(6).volatile()`。非法/越界值 normalize 回 6。
 - 设置 UI：`client.js` DEFAULTS/normalize 加 `screenshotStrokeWidth: 6`，ZH/EN 文案与 `commitScreenshotStrokeWidth` 校验（仅 1–24 的整数，否则 `screenshotStrokeWidthInvalid` 并返回 false）。`DraftRow` 放在截图组（完成时自动复制之后、贴图默认保存路径之前），值显示为字符串，`inputClass: is-number`（96px 右对齐）。新截图使用新值；当前截图的滚轮、1/2、[ ] 与样式面板仍可临时调整本次粗细，设置不会被修改。
 - 原生：`HelperConfig.ScreenshotStrokeWidth=6`（Clone、ApplyFrom 只接受 1–24 的 Json.Int、Describe 带 `screenshotStrokeWidth=`），`ScreenshotOverlayWindow.DefaultWidthPx` 改为 6；构造增加可选 `initialStrokeWidth` 参数（clamp 到 1–24），在 BuildVisualTree 之前设置 `_strokeWidth`；`ScreenshotController.StartSession` 传 `_cfg.ScreenshotStrokeWidth`，`DevState` 暴露 `configuredStrokeWidth`。
-- 验证：`node --test test/logic.test.mjs` 8/8（含 DEFAULT=6、边界 1/24、25 与 6.5 回退、helperConfig 含新键）；csc 构建成功 native/GlobalSelection.exe 394,240 bytes SHA-256 `3D711946A046C7D431962D21B9639C3523DB1D3942F475DA5D41F22BFD34A8A5`，pid 74332；重载后 helper.log 默认 `screenshotStrokeWidth=6`。实际设置页把该值改为 9 → helper.log config applied `screenshotStrokeWidth=9`；再改回 6 → helper.log `screenshotStrokeWidth=6`。临时 WPF harness 以 `ScreenshotOverlayWindow(..., 9)` 得 `CurrentWidthPx=9`，省略参数得 6，99 被夹到 24。用户随后确认实际测试通过。
+- 验证：`node --test test/logic.test.mjs` 8/8（含 DEFAULT=6、边界 1/24、25 与 6.5 回退、helperConfig 含新键）；csc 构建成功 native/<helper>.exe 394,240 bytes SHA-256 `3D711946A046C7D431962D21B9639C3523DB1D3942F475DA5D41F22BFD34A8A5`，pid 74332；重载后 helper.log 默认 `screenshotStrokeWidth=6`。实际设置页把该值改为 9 → helper.log config applied `screenshotStrokeWidth=9`；再改回 6 → helper.log `screenshotStrokeWidth=6`。临时 WPF harness 以 `ScreenshotOverlayWindow(..., 9)` 得 `CurrentWidthPx=9`，省略参数得 6，99 被夹到 24。用户随后确认实际测试通过。
 
 ### 11.19 文字大小下拉空白修复与宽度缩短（2026-12-20）
 
@@ -674,7 +676,7 @@ M3 明确不做：贴图上再次标注、文本/HTML/颜色贴图、贴图分�
 ### 11.21 初始字体设置（2026-12-20 19:06）
 
 - 用户要求字体也能在设置中调。新增配置 `screenshotTextFontFamily`（字符串，默认 `Microsoft YaHei UI`）：`logic.js` DEFAULTS/normalizeConfig（trim、空值回退默认、最长100字符）/helperConfig，`index.js` Config `z.string().default('Microsoft YaHei UI').volatile()`，client DEFAULTS/normalize 同步。
-- 设置 UI：在「初始字体大小」下方新增「初始字体」`DraftRow`（is-font 宽200px，maxLength100），onCommit trim 后交给 setField，长度>100 提示 `screenshotTextFontFamilyInvalid`。输入候选用 HTML `<datalist id=dgs-text-font-family-options>`（Microsoft YaHei UI/Microsoft YaHei/Segoe UI/DengXian/SimSun/SimHei/KaiTi/FangSong/Arial/Calibri/Consolas/Georgia/Times New Roman）；DraftRow 增加可选 `inputList` 属性仅页面 input 使用。留空或字体不存在时回退默认字体；中文 hint 说明可候选或手填已安装字体。
+- 设置 UI：在「初始字体大小」下方新增「初始字体」`DraftRow`（is-font 宽200px，maxLength100），onCommit trim 后交给 setField，长度>100 提示 `screenshotTextFontFamilyInvalid`。输入候选用 HTML `<datalist id=dsh-screenkit-text-font-family-options>`（Microsoft YaHei UI/Microsoft YaHei/Segoe UI/DengXian/SimSun/SimHei/KaiTi/FangSong/Arial/Calibri/Consolas/Georgia/Times New Roman）；DraftRow 增加可选 `inputList` 属性仅页面 input 使用。留空或字体不存在时回退默认字体；中文 hint 说明可候选或手填已安装字体。
 - 原生：`HelperConfig.ScreenshotTextFontFamily='Microsoft YaHei UI'`（Clone/ApplyFrom 取 Json.Str/s.Trim()、Describe 输出 `screenshotTextFontFamily='…'`）；ScreenshotController 构造调用末尾传 `_cfg.ScreenshotTextFontFamily`，DevState 增加 `configuredTextFontFamily`。ScreenshotOverlayWindow 构造函数新增可选 `initialTextFontFamily=null`，用新增 `ResolveInitialFontFamily` 匹配 `Fonts.SystemFontFamilies`（忽略大小写）；空或找不到时回退 `PickDefaultFontFamily()` 并记录日志。原固定默认字体枚举仍作为兜底。
 - 验证：node --test 8/8（默认/trim/空值default/150截到100/helperConfig键）；csc 构建 395,264 bytes SHA-256 `8EC7F210E743634049FAFED8440034C5E65C6448FFA5509303CECF8D51847E04`，pid 80688；helper.log config applied 显示 `screenshotTextFontSize=30 screenshotTextFontFamily='Microsoft YaHei UI'`。设置页 accessibility tree 出现「初始字体」输入（类型 reported as ComboBox by datalist）值 Microsoft YaHei UI 与 hint。真实 ScreenshotOverlayWindow WPF harness：选区后 ActivateTool text → `font=Microsoft YaHei UI size=30 selection=True`；不存在字体 `__dsh_missing_font_xyz__` 回退 Microsoft YaHei UI；ok=True。
 
@@ -703,7 +705,7 @@ M3 明确不做：贴图上再次标注、文本/HTML/颜色贴图、贴图分�
 
 - 像素级 `RenderExport` 测试：Mosaic 的 16px 块颜色等于源块平均 (82,137,129) 且块内一致、块外未改；Blur 在 0→255 边缘的 x=150 输出 138、远处 0/255 保留；Eraser 的路径中心恢复原快照 (200,100,0)，路径外仍是红 (0,0,255)，全部 PASS。
 - `ScreenshotOverlayWindow` WPF harness：选区 460×360 → `DevActivateTool(mosaic)` 返回 true → 画矩形（annotation=1, active=Mosaic）→ `DevToggleVariant` 切 Blur → 画第二个矩形（2, active=Blur）→ wheel 6→7 → `DevActivateTool(eraser)` 画擦除路径（3）→ Undo 后 2、Redo 后 3；OK=True。
-- 最终构建：native/GlobalSelection.exe 401,408 bytes，SHA-256 `4CA9190D86AE9C4B52B6A3AFB76C55153C86EE577C14FE0AC0E1883BC8825B82`，pid 83928；helper.log startup/config/hotkey 正常（screenshotStrokeWidth=6 screenshotTextFontSize=30 screenshotTextFontFamily='Microsoft YaHei UI' 不变）。
+- 最终构建：native/<helper>.exe 401,408 bytes，SHA-256 `4CA9190D86AE9C4B52B6A3AFB76C55153C86EE577C14FE0AC0E1883BC8825B82`，pid 83928；helper.log startup/config/hotkey 正常（screenshotStrokeWidth=6 screenshotTextFontSize=30 screenshotTextFontFamily='Microsoft YaHei UI' 不变）。
 
 ### 12.4 强度共享修正（2026-12-20 19:50；全量同步方案已被 §12.5 取代）
 
@@ -751,4 +753,4 @@ M3 明确不做：贴图上再次标注、文本/HTML/颜色贴图、贴图分�
 - **P2** 用一张桌面底图、标注层和四块遮罩替代双底图及两遍标注绘制。遮罩统一压暗选区外的合成画面，导出只取选区内原亮度图像。局部贴图单独保留裁剪后的像素。
 - **P3** 使用系统 D3D11 和 DXGI Desktop Duplication。启用截图功能时预热图形设备，每次截图时才申请输出帧，跳过仅指针更新的帧。遇到不支持的布局、捕获超时或设备失效时，用 GDI 重新获取完整桌面。日志记录抓取方式、抓取耗时与首帧耗时。
 - 已在双 4K、150% 缩放桌面上对比启动、初次框选、拉伸、跨屏和带标注的操作，详见[验证记录](VERIFICATION.md)。
-- 本机构建 `native/GlobalSelection.exe` 共 413,184 字节，SHA-256 为 `B37FEC4626AA4D5E794426EAF5605B5766BDC1A464EE27D144B248693BE7B21A`。助手已重新载入，首次实际快捷键截图使用 DXGI，抓屏 69 毫秒，至首帧共 252 毫秒。
+- 本机构建 `native/<helper>.exe` 共 413,184 字节，SHA-256 为 `B37FEC4626AA4D5E794426EAF5605B5766BDC1A464EE27D144B248693BE7B21A`。助手已重新载入，首次实际快捷键截图使用 DXGI，抓屏 69 毫秒，至首帧共 252 毫秒。

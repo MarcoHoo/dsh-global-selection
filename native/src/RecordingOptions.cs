@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     internal enum RecordingQuality { Standard, High, Original }
 

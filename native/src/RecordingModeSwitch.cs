@@ -7,7 +7,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     internal sealed class RecordingModeSwitch : Border
     {

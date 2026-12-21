@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Font",
   "screenshotTextFontFamilyHint": "Pilih font yang terinstal. Jika tidak tersedia, font default akan digunakan.",
   "pinSaveDirLabel": "Folder tangkapan layar",
-  "pinSaveDirHint": "Screenshot secara otomatis disimpan di folder ini.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Screenshot secara otomatis disimpan di folder ini.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Buka folder",
   "pinSaveDirOpening": "Pembukaan",
   "pinSaveDirEmpty": "Masukkan jalur folder.",

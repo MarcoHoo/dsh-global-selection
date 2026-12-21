@@ -15,7 +15,7 @@ using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     internal sealed class CardView : UserControl
     {

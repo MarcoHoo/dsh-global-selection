@@ -5,7 +5,7 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using Forms = System.Windows.Forms;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     // Owns the hand-off from a reversible, frozen screenshot to a live capture.
     // Only the dispatcher touches windows. Worker callbacks are asynchronous so

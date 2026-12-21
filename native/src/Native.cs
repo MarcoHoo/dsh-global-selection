@@ -1,4 +1,4 @@
-// Native.cs - Win32 interop for the DSH global selection helper.
+// Native.cs - Win32 interop for the dsh-screenkit helper.
 // The process is PerMonitorV2 DPI aware (see app.manifest), so every coordinate
 // handled here is a physical desktop pixel unless explicitly noted as a DIP.
 using System;
@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     internal static class Native
     {

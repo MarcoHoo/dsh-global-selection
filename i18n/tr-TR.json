@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Yazı tipi",
   "screenshotTextFontFamilyHint": "Kurulmuş bir yazı tipi seçin. Eğer mevcut değilse, öntanımlı yazı tipi kullanılır.",
   "pinSaveDirLabel": "Ekran görüntüsü klasörü",
-  "pinSaveDirHint": "Ekran görüntüleri otomatik olarak bu klasörde kaydedilir.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Ekran görüntüleri otomatik olarak bu klasörde kaydedilir.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Dizini Aç",
   "pinSaveDirOpening": "Açılış",
   "pinSaveDirEmpty": "Bir klasör yolu girin.",

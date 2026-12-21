@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Písmo",
   "screenshotTextFontFamilyHint": "Vyberte nainštalovaný font. Ak nie je k dispozícii, bude použitý predvolený font.",
   "pinSaveDirLabel": "Priečinok snímok obrazovky",
-  "pinSaveDirHint": "Snímky obrazovky sú automaticky uložené v tomto priečinku.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Snímky obrazovky sú automaticky uložené v tomto priečinku.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Otvorte priečink",
   "pinSaveDirOpening": "Otvorenie",
   "pinSaveDirEmpty": "Vložte cestu priečinku.",

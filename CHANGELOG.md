@@ -1,11 +1,17 @@
 # 更新日志 / Changelog
 
+## v1.3.1 — 2026-12-21
+
+- 插件 ID、DSH 配置行 ID、安装目录和 ZIP 内的目录名统一为 `dsh-screenkit`。Windows 助手改名为 `native\dsh-screenkit.exe`。中英文显示名称和默认快捷键不变。
+- 翻译历史、截图、录屏和日志的默认根目录改为 `%LOCALAPPDATA%\dsh-screenkit`。截图另存为的默认文件夹改为「图片\dsh-screenkit」。同步更新了 66 种语言的路径提示。
+- 从旧版升级时，请先停用旧版，备份数据并按[升级说明](README.md#从-v130-或更早的版本升级)迁移。DSH 根据新 ID 加载配置，请重新确认保存位置与截图保留期限。
+
 ## v1.3.0 — 2026-12-21
 
-- 插件更名为 **划词翻译与截图录屏**，英文名为 **Translate, Screenshot & Record**。插件标识和本地数据目录保持不变。
+- 插件更名为 **划词翻译与截图录屏**，英文名为 **Translate, Screenshot & Record**。该版本沿用了当时的插件标识和本地数据目录。
 - **选区录屏**。按 `Alt+Q` 框选，在工具栏切换到「录屏」，可录制 MP4 或循环 GIF。支持跨相邻显示器录制、倒数、暂停和继续。再次按截图快捷键可停止并保存。
 - **声音与清晰度**。MP4 支持系统声音和麦克风，默认仅开启系统声音。GIF 不采集声音。默认清晰度为高清，可在设置中选择标清、高清或原画。选择原画时 GIF 使用高清。
-- **保存与恢复**。可自定义录屏目录，默认保存到 `%LOCALAPPDATA%\dsh-global-selection\Recordings`。托盘菜单可尝试恢复或清理意外中断的录屏。
+- **保存与恢复**。可自定义录屏目录，默认保存到 `%LOCALAPPDATA%\<当时的插件 ID>\Recordings`。托盘菜单可尝试恢复或清理意外中断的录屏。
 - **截图选区**。在选区外单击并松开鼠标会恢复原选区，拖动仍可重新框选。
 - 修复重启插件后第一次右键点击托盘图标不显示菜单的问题。
 - 拖动和缩放时保留可拖动区域，避免贴图缩小后消失。按 `Alt+W` 优先找回完全离屏的贴图，再按截图时间倒序恢复历史。
@@ -16,7 +22,7 @@
 
 ### 升级提醒
 
-GitHub 仓库已更名为 [dsh-screenkit](https://github.com/MarcoHoo/dsh-screenkit)。请使用完整插件 ZIP 更新，保留原插件标识 `dsh-global-selection`。关闭插件前请先结束录制，保存需要保留的贴图。截图中的马赛克和模糊只作用于截图，录屏会显示选区内的实时内容。
+GitHub 仓库已更名为 [dsh-screenkit](https://github.com/MarcoHoo/dsh-screenkit)。请使用完整插件 ZIP 更新，该版本沿用原插件标识。关闭插件前请先结束录制，保存需要保留的贴图。截图中的马赛克和模糊只作用于截图，录屏会显示选区内的实时内容。
 
 ## v1.2.0 — 2026-12-20
 
@@ -87,17 +93,17 @@ GitHub 仓库已更名为 [dsh-screenkit](https://github.com/MarcoHoo/dsh-screen
 - 阴影强度再降：`ShadowOpacityScale` 0.65→0.45（未选中 0.2475、选中 0.405、彩虹闪现峰值 0.45；边框 alpha 54/106，彩虹 115），颜色与模糊半径不变。
 ### 截图历史与保留时间（2026-12-20）
 
-- 每次成功截图（复制 / 保存 / 贴图）自动把带标注的 PNG 保存到 `%LOCALAPPDATA%\dsh-global-selection\pin-history\DSH_PinHistory_yyyy-MM-dd_HH-mm-ss-fff.png`（本地时间，精确到毫秒）。取消截图不保存。
+- 每次成功截图（复制 / 保存 / 贴图）自动把带标注的 PNG 保存到 `%LOCALAPPDATA%\<当时的插件 ID>\pin-history\DSH_PinHistory_yyyy-MM-dd_HH-mm-ss-fff.png`（本地时间，精确到毫秒）。取消截图不保存。
 - 关闭的贴图若没有对应截图文件（例如从剪贴板贴出的），关闭时也自动保存为同目录的 PNG。已落盘的截图历史跨重启保留；`Alt+W` 召回顺序为：内存中最近关闭的贴图 → 磁盘截图历史（新到旧，重启后重新从最新开始）→ 剪贴板。本次运行中已召回过的磁盘文件不会重复出现。
 - 设置 → 截图新增「贴图历史保留时间」：1 天 / 3 天 / 7 天 / 一个月（30 天）/ 永久，默认 7 天。启动、修改设置及每次保存时按文件时间清理超时历史；「永久」不清理；手动另存的 PNG 不受影响。
 ### 贴图默认保存路径与空心手柄（2026-12-20）
 
-- 移除截图快速保存功能（`Ctrl+Shift+S`、`Shift+点击保存`）以及设置里的「快速保存目录」；`Ctrl+S` 另存为仍可用（PNG 另存为对话框默认打开「图片\dsh-global-selection」）。
-- 新增设置「贴图默认保存路径」（`pinSaveDir`）替代原快速保存目录：成功截图自动保存到这里，贴图的「另存为 PNG…」也从这里开始；设置项默认预填 `%LOCALAPPDATA%\dsh-global-selection\pin-history` 的完整绝对路径，可改为其他绝对路径。更改路径后只使用新目录，旧目录历史不自动搬移。
+- 移除截图快速保存功能（`Ctrl+Shift+S`、`Shift+点击保存`）以及设置里的「快速保存目录」；`Ctrl+S` 另存为仍可用（PNG 另存为对话框默认打开「图片\<当时的插件 ID>」）。
+- 新增设置「贴图默认保存路径」（`pinSaveDir`）替代原快速保存目录：成功截图自动保存到这里，贴图的「另存为 PNG…」也从这里开始；设置项默认预填 `%LOCALAPPDATA%\<当时的插件 ID>\pin-history` 的完整绝对路径，可改为其他绝对路径。更改路径后只使用新目录，旧目录历史不自动搬移。
 - 截图覆盖层中选中标注对象的控制柄（矩形/椭圆/铅笔/马克笔 8 个方形，箭头/直线 2 个端点）由白底实心改为蓝框空心；选区缩放手柄不变。
 ### 贴图保存路径跳转按钮（2026-12-20）
 
-- `pinSaveDir` 由 Host Config 预填完整绝对路径（`%LOCALAPPDATA%\dsh-global-selection\pin-history`），不再需要留空回退；保存路径要求绝对路径，留空/相对路径保存时会提示。
+- `pinSaveDir` 由 Host Config 预填完整绝对路径（`%LOCALAPPDATA%\<当时的插件 ID>\pin-history`），不再需要留空回退；保存路径要求绝对路径，留空/相对路径保存时会提示。
 - 「贴图默认保存路径」输入框右侧新增「打开文件夹」按钮：通过 DSH `remote.desktopFiles.open` 让 Host 用 Windows 资源管理器打开当前路径；打开中按钮禁用显示「正在打开…」，失败时显示错误提示。
 
 
@@ -173,7 +179,7 @@ GitHub 仓库已更名为 [dsh-screenkit](https://github.com/MarcoHoo/dsh-screen
 
 ## v1.1.0 — 2026-12-19
 
-插件更名为 **划词翻译与截图**（English: **Translate & Screenshot**）；包名 `dsh-global-selection` 保持不变。
+插件更名为 **划词翻译与截图**（English: **Translate & Screenshot**）；当时的包名保持不变。
 
 ### 新增：本地截图与标注（M2）
 

@@ -3,7 +3,7 @@
 using System;
 using System.Runtime.InteropServices;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     internal static class RecordingCom
     {

@@ -9,7 +9,7 @@ using System.Threading;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     internal sealed partial class DesktopDuplication : IDisposable
     {

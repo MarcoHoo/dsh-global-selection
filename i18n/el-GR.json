@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Γραμματοσειρά",
   "screenshotTextFontFamilyHint": "Επιλέξτε μια εγκατεστημένη γραμματοσειρά. Εάν δεν είναι διαθέσιμη, θα χρησιμοποιηθεί η προεπιλεγμένη γραματοσειρα.",
   "pinSaveDirLabel": "Φάκελος στιγμιότυπων οθόνης",
-  "pinSaveDirHint": "Οι στιγμιότυποι οθόνης αποθηκεύονται αυτόματα σε αυτό το φάκελο.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Οι στιγμιότυποι οθόνης αποθηκεύονται αυτόματα σε αυτό το φάκελο.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Ανοίξτε φάκελο",
   "pinSaveDirOpening": "Ανοίξη",
   "pinSaveDirEmpty": "Εισάγετε μια διαδρομή φακέλου.",

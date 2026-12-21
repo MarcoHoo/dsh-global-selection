@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Runtime.InteropServices;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     internal sealed class RecordingFiles
     {

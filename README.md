@@ -1,6 +1,6 @@
-# 划词翻译与截图录屏 · dsh-global-selection
+# 划词翻译与截图录屏 · dsh-screenkit
 
-[English](README.en.md) · **v1.3.0** · [更新日志](CHANGELOG.md) · [设置](#设置) · [常见问题](#常见问题)
+[English](README.en.md) · **v1.3.1** · [更新日志](CHANGELOG.md) · [设置](#设置) · [常见问题](#常见问题)
 
 在 Windows 上用一个 DeepSeek Harness（DSH）插件完成**划词翻译、截图和录屏**。选中文字即可翻译、复制原文或回看历史，界面和翻译目标均支持 66 种语言及地区版本。按 `Alt+Q` 框选后，可以标注截图、把图片置顶到桌面，也可以直接录制 MP4 视频或 GIF 动图。
 
@@ -18,10 +18,16 @@
 ## 安装与启动
 
 1. 准备 Windows 10/11 x64、.NET Framework 4.8 和兼容 `^0.3.0-rc.2` 的 DSH。
-2. 使用本地目录安装时，下载并解压 [v1.3.0 完整插件 ZIP](https://github.com/MarcoHoo/dsh-screenkit/releases/download/v1.3.0/dsh-screenkit-v1.3.0.zip)。在 DSH 的「插件 → 添加插件」中选择包含 `package.json` 和 `cordis.patch.yml` 的目录。
+2. 使用本地目录安装时，下载并解压 [v1.3.1 完整插件 ZIP](https://github.com/MarcoHoo/dsh-screenkit/releases/download/v1.3.1/dsh-screenkit-v1.3.1.zip)。在 DSH 的「插件 → 添加插件」中选择包含 `package.json` 和 `cordis.patch.yml` 的目录。
 3. 启用「划词翻译与截图录屏」。托盘出现插件图标后即可使用。完整包已经包含 Windows 助手，DSH 会自动启动它。
 
-GitHub 仓库已更名为 [dsh-screenkit](https://github.com/MarcoHoo/dsh-screenkit)。插件标识和 ZIP 内的目录名仍为 `dsh-global-selection`。升级时，先结束录制并保存需要保留的贴图，再停用插件、替换完整插件文件并重新启用。原有设置和本地历史可继续使用。
+插件 ID、ZIP 内的目录名和默认数据目录名均为 `dsh-screenkit`。Windows 助手位于 `native\dsh-screenkit.exe`。
+
+### 从 v1.3.0 或更早的版本升级
+
+1. 结束录屏，保存需要保留的贴图，记下自定义设置、保存路径和截图保留期限。停用旧插件并退出 DSH。
+2. 在 `%LOCALAPPDATA%` 下找到与旧版插件 ID 同名的目录（旧版 `package.json` 的 `name` 字段）。备份该目录。若新目录尚不存在，可将旧目录改名为 `dsh-screenkit`。若两者都存在，请先备份两边，分别检查 `history.json`、`pin-history` 和 `Recordings`，避免覆盖同名文件。
+3. 将新版解压到独立目录，按上面的步骤添加。DSH 会按新 ID 加载配置，请重新确认自定义目录、快捷键和截图保留期限。只启用一个版本，避免快捷键冲突。
 
 ## 划词翻译
 
@@ -187,10 +193,10 @@ GitHub 仓库已更名为 [dsh-screenkit](https://github.com/MarcoHoo/dsh-screen
 
 | 数据 | 默认位置 | 保存与清理 |
 | --- | --- | --- |
-| 翻译历史 | `%LOCALAPPDATA%\dsh-global-selection\history.json` | 保存原文、译文、目标语言、模型和时间等，最多 100 条。同一原文再次翻译后更新并置顶。悬停侧栏条目，点击垃圾桶可立即删除 |
-| 截图历史 | `%LOCALAPPDATA%\dsh-global-selection\pin-history\` | 成功截图保存为带时间戳的 PNG。没有历史文件的贴图（如剪贴板图片）在普通关闭时也会保存 |
-| 录屏 | `%LOCALAPPDATA%\dsh-global-selection\Recordings\` | MP4 和 GIF 单独保存，截图历史的保留时间不影响录屏 |
-| 运行日志 | `%LOCALAPPDATA%\dsh-global-selection\` 下的 `helper.log` 与 `host.log` | 用于排查快捷键、选区读取与模型调用问题，不写入所选原文、译文或提示词 |
+| 翻译历史 | `%LOCALAPPDATA%\dsh-screenkit\history.json` | 保存原文、译文、目标语言、模型和时间等，最多 100 条。同一原文再次翻译后更新并置顶。悬停侧栏条目，点击垃圾桶可立即删除 |
+| 截图历史 | `%LOCALAPPDATA%\dsh-screenkit\pin-history\` | 成功截图保存为带时间戳的 PNG。没有历史文件的贴图（如剪贴板图片）在普通关闭时也会保存 |
+| 录屏 | `%LOCALAPPDATA%\dsh-screenkit\Recordings\` | MP4 和 GIF 单独保存，截图历史的保留时间不影响录屏 |
+| 运行日志 | `%LOCALAPPDATA%\dsh-screenkit\` 下的 `helper.log` 与 `host.log` | 用于排查快捷键、选区读取与模型调用问题，不写入所选原文、译文或提示词 |
 
 截图历史可以保留 1 天、3 天、7 天、一个月（30 天）或永久。**缩短保留时间时会先要求确认，确认后立即删除过期历史，不进回收站。** 需要长期保存的图片请单独另存。更换目录后，助手从新目录读取历史，原目录的文件不会自动迁移。
 

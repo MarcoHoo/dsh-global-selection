@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "فونٹ",
   "screenshotTextFontFamilyHint": "ایک نصب فونٹ منتخب کریں۔ اگر دستیاب نہیں ہے تو ، پہلے سے طے شدہ فونٹ استعمال کیا جائے گا۔",
   "pinSaveDirLabel": "اسکرین شاٹس کا فولڈر",
-  "pinSaveDirHint": "اس فولڈر میں اسکرین شاٹس خود بخود محفوظ کی جاتی ہیں۔  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "اس فولڈر میں اسکرین شاٹس خود بخود محفوظ کی جاتی ہیں۔  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "فولڈر کھولیں",
   "pinSaveDirOpening": "کھولنا",
   "pinSaveDirEmpty": "ایک فولڈر راستہ درج کریں.",

@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Pisava",
   "screenshotTextFontFamilyHint": "Izberite nameščeno črto. Če ni na voljo, se bo uporabil privzeto črto .",
   "pinSaveDirLabel": "Mapa za posnetke zaslona",
-  "pinSaveDirHint": "Zaslonki so samodejno shranjeni v tej mape.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Zaslonki so samodejno shranjeni v tej mape.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Odprite mapko",
   "pinSaveDirOpening": "Odprtje",
   "pinSaveDirEmpty": "Vnesite pot v mapi.",

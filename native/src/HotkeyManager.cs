@@ -3,7 +3,7 @@ using System;
 using System.Runtime.InteropServices;
 using System.Windows.Interop;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     internal sealed class HotkeyManager : IDisposable
     {
@@ -23,7 +23,7 @@ namespace DshGlobalSelection
 
         public HotkeyManager()
         {
-            HwndSourceParameters p = new HwndSourceParameters("DSHGlobalSelectionHotkey");
+            HwndSourceParameters p = new HwndSourceParameters(PluginIdentity.Id + "-hotkey");
             p.Width = 0;
             p.Height = 0;
             p.WindowStyle = 0;

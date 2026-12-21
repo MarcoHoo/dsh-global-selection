@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "எழுத்துரு",
   "screenshotTextFontFamilyHint": "நிறுவப்பட்ட எழுத்துருவைத் தேர்ந்தெடுக்கவும். கிடைக்கவில்லை எனில், இயல்புநிலை எழுத்துரை பயன்படுத்தப்படும்.",
   "pinSaveDirLabel": "ஸ்கிரீன்ஷாட் கோப்புறை",
-  "pinSaveDirHint": "திரைப்படம் இந்த கோப்புறையில் தானாக சேமிக்கப்படும்.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "திரைப்படம் இந்த கோப்புறையில் தானாக சேமிக்கப்படும்.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "திறந்த கோப்புறை",
   "pinSaveDirOpening": "திறப்பு",
   "pinSaveDirEmpty": "ஒரு கோப்புறையின் பாதையை உள்ளிடவும்.",

@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     internal static class AppDiagnostics
     {
@@ -115,7 +115,7 @@ namespace DshGlobalSelection
             try
             {
                 // --dev runs an isolated test helper alongside the installed one.
-                string mutexName = a.Dev ? "Local\\DSHGlobalSelection-dev" : "Local\\DSHGlobalSelection";
+                string mutexName = "Local\\" + PluginIdentity.Id + (a.Dev ? "-dev" : "");
                 mutex = new Mutex(true, mutexName, out createdNew);
             }
             catch (Exception ex)
@@ -125,7 +125,7 @@ namespace DshGlobalSelection
             }
             if (!createdNew)
             {
-                Log.Info("another instance owns Local\\DSHGlobalSelection; exiting quietly");
+                Log.Info("another instance owns the " + PluginIdentity.Id + " mutex, exiting quietly");
                 try { if (mutex != null) mutex.Dispose(); } catch { }
                 return 0;
             }

@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "Shkronjat",
   "screenshotTextFontFamilyHint": "Zgjidhni një shkronjë të instaluar. Nëse nuk është e disponueshme, do të përdoret shkronja e paracaktuar.",
   "pinSaveDirLabel": "Dosja e pamjeve të ekranit",
-  "pinSaveDirHint": "Shkrimet e ekranit ruhen automatikisht në këtë dosje.  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "Shkrimet e ekranit ruhen automatikisht në këtë dosje.  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "Hapni dosje",
   "pinSaveDirOpening": "Hapje",
   "pinSaveDirEmpty": "Shkruani një rrugë të dosjes.",

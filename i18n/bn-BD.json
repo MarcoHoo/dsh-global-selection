@@ -62,7 +62,7 @@
   "screenshotTextFontFamilyLabel": "ফন্ট",
   "screenshotTextFontFamilyHint": "একটি ইনস্টল করা ফন্ট নির্বাচন করুন। যদি এটি উপলভ্য না হয়, তাহলে ডিফল্ট ফন্ট ব্যবহার করা হবে।",
   "pinSaveDirLabel": "স্ক্রিনশট ফোল্ডার",
-  "pinSaveDirHint": "স্ক্রিনশটগুলি স্বয়ংক্রিয়ভাবে এই ফোল্ডারে সংরক্ষণ করা হয়।  %LOCALAPPDATA%\\dsh-global-selection\\pin-history",
+  "pinSaveDirHint": "স্ক্রিনশটগুলি স্বয়ংক্রিয়ভাবে এই ফোল্ডারে সংরক্ষণ করা হয়।  %LOCALAPPDATA%\\dsh-screenkit\\pin-history",
   "pinSaveDirOpen": "ফোল্ডার খুলুন",
   "pinSaveDirOpening": "খোলা হচ্ছে",
   "pinSaveDirEmpty": "একটি ফোল্ডার পাথ লিখুন।",

@@ -13,7 +13,7 @@ using System.Windows.Interop;
 using System.Windows.Threading;
 using Forms = System.Windows.Forms;
 
-namespace DshGlobalSelection
+namespace DshScreenKit
 {
     internal static partial class RecordingTests
     {
