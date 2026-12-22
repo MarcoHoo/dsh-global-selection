@@ -1,6 +1,6 @@
 # 划词翻译与截图录屏 · dsh-screenkit
 
-[English](README.md) · **简体中文** · **v1.3.4** · [更新日志](CHANGELOG.md) · [设置](#设置) · [常见问题](#常见问题)
+[English](README.md) · **简体中文** · **v1.3.5** · [更新日志](CHANGELOG.md) · [设置](#设置) · [常见问题](#常见问题)
 
 在 Windows 上用一个 DeepSeek Harness（DSH）插件完成**划词翻译、截图和录屏**。选中文字即可翻译、复制原文或回看历史，界面和翻译目标均支持 66 种语言及地区版本。按 `Alt+Q` 截图、标注或贴图，按 `Alt+R` 框选区域录制 MP4 视频或 GIF 动图。
 
@@ -18,7 +18,7 @@
 ## 安装与启动
 
 1. 准备 Windows 10/11 x64、.NET Framework 4.8 和兼容 `^0.3.0-rc.2` 的 DSH。
-2. 使用本地目录安装时，下载并解压 [v1.3.4 完整插件 ZIP](https://github.com/MarcoHoo/dsh-screenkit/releases/download/v1.3.4/dsh-screenkit-v1.3.4.zip)。在 DSH 的「插件 → 添加插件」中选择包含 `package.json` 和 `cordis.patch.yml` 的目录。
+2. 使用本地目录安装时，下载并解压 [v1.3.5 完整插件 ZIP](https://github.com/MarcoHoo/dsh-screenkit/releases/download/v1.3.5/dsh-screenkit-v1.3.5.zip)。在 DSH 的「插件 → 添加插件」中选择包含 `package.json` 和 `cordis.patch.yml` 的目录。
 3. 启用「划词翻译与截图录屏」。托盘出现插件图标后即可使用。完整包已经包含 Windows 助手，DSH 会自动启动它。
 
 插件 ID、ZIP 内的目录名和默认数据目录名均为 `dsh-screenkit`。Windows 助手位于 `native\dsh-screenkit.exe`。
@@ -192,6 +192,16 @@
 | 默认录制清晰度 | 标清、高清或原画，默认高清。选原画时 GIF 使用高清。详见[各档尺寸和帧率](#选择清晰度) |
 | 录屏默认保存路径 | 填写完整文件夹路径，例如 `D:\Recordings`，按回车或移出输入框保存。点「打开文件夹」查看视频。修改从下次录屏生效，已有文件保留在原处 |
 
+### 录入快捷键与处理冲突
+
+点击任一快捷键输入框，直接按下组合键，再按 `Enter` 或移出输入框保存。`Esc` 取消本次修改，`Backspace` 或 `Delete` 清空待保存的组合。点击右侧的 **×** 可直接取消绑定。如果按键被其他程序截走，点左侧的 **Aa**，手动输入例如 `Ctrl+Alt+Q`。点「恢复默认快捷键」一次还原五个键位，鼠标穿透键恢复为空，其他设置保持不变。
+
+- **与其他功能重复**。输入框会指出重复的功能，不会保存这次输入。修饰键顺序、大小写和别名不影响判断。
+- **已被系统或其他程序占用**。设置页会分别显示想用的新组合和仍然生效的旧组合。可点「撤销」恢复旧设置，或在其他程序中释放该组合后点「重试」。启动时没有可用旧键的功能可以改用新组合。
+- **快捷键异常**。启动时出现多个问题只发一条托盘通知。点击设置页顶部列出的功能可定位对应输入框。设置页和托盘菜单里的「重新检测快捷键」只重试异常项。截图和贴图的托盘入口仍然可用。
+
+「已生效」表示 Windows 接受了注册。其他应用的局部快捷键、键盘映射或拦截可能仍会影响使用。关闭划词或在托盘暂停划词会释放划词快捷键，关闭自动弹出则保留它。关闭截图功能会释放截图、贴图、鼠标穿透切换和录屏四个快捷键。
+
 ## 本地历史
 
 | 数据 | 默认位置 | 保存与清理 |
@@ -199,6 +209,7 @@
 | 翻译历史 | `%LOCALAPPDATA%\dsh-screenkit\history.json` | 保存原文、译文、目标语言、模型和时间等，最多 100 条。同一原文再次翻译后更新并置顶。悬停侧栏条目，点击垃圾桶可立即删除 |
 | 截图历史 | `%LOCALAPPDATA%\dsh-screenkit\pin-history\` | 成功截图保存为带时间戳的 PNG。没有历史文件的贴图（如剪贴板图片）在普通关闭时也会保存 |
 | 录屏 | `%LOCALAPPDATA%\dsh-screenkit\Recordings\` | MP4 和 GIF 单独保存，截图历史的保留时间不影响录屏 |
+| 待解决的快捷键冲突 | `%LOCALAPPDATA%\dsh-screenkit\hotkey-fallbacks.json` | 仅在改键失败且有可用旧键时保存该功能的新旧组合。重启后优先尝试新键，若仍然失败且旧键空闲则继续使用旧键。解决冲突、清空键位或关闭功能后移除对应记录 |
 | 运行日志 | `%LOCALAPPDATA%\dsh-screenkit\` 下的 `helper.log` 与 `host.log` | 用于排查快捷键、选区读取与模型调用问题，不写入所选原文、译文或提示词 |
 
 截图历史可以保留 1 天、3 天、7 天、一个月（30 天）或永久。**缩短保留时间时会先要求确认，确认后立即删除过期历史，不进回收站。** 需要长期保存的图片请单独另存。更换目录后，助手从新目录读取历史，原目录的文件不会自动迁移。
@@ -215,21 +226,21 @@
 | 现象 | 建议 |
 | --- | --- |
 | 选中文字后没有悬浮条 | 检查托盘是否暂停、是否跳过 DSH 窗口，试按 `Alt+Shift+T`。图片、扫描件和部分自绘窗口无法提供文本选区，管理员窗口也可能受权限限制 |
-| 快捷键没有反应 | 确认对应功能已开启。若其他应用占用快捷键，请换一个组合。托盘仍能打开截图和贴图 |
+| 快捷键没有反应 | 确认功能已启用，查看[快捷键状态](#录入快捷键与处理冲突)。释放占用后点「重新检测快捷键」，或换一个组合 |
 | 贴图无法点击 | 从托盘选择「取消全部贴图的鼠标穿透」 |
 | 翻译失败或复制失败 | 翻译时检查 DSH 的模型与网络后重试。剪贴板被占用时稍后再复制 |
 | 助手没有响应 | 查看运行日志。保存需要的贴图后，在详情页停用再启用整个插件组件，或重启 DSH |
 
 ## 架构与开发
 
-`index.js` 负责 DSH 模型调用和助手生命周期，`logic.js` 处理设置与提示词。`client.js` 渲染设置页。Windows 助手使用 C#、WPF 和 Per-Monitor V2 DPI，通过 UTF-8 NDJSON 标准输入输出与 DSH 通信。
+`index.js` 负责 DSH 模型调用和助手生命周期，`logic.js` 处理设置与提示词。`client.js` 渲染设置页，通过 `hotkeys.js` 提供的 DSH 接口读取快捷键状态。Windows 助手使用 C#、WPF 和 Per-Monitor V2 DPI，通过 UTF-8 NDJSON 标准输入输出与 DSH 通信。
 
 `languages.js` 定义语言匹配规则，`i18n/` 存放 66 份界面词典，`locale/` 存放中英文插件信息。修改语言后先生成设置页与语言目录，再构建助手。
 
 ```powershell
 npm run build:languages
-npm run test:languages
-npm run test:logic
+npm test
+powershell -NoProfile -ExecutionPolicy Bypass -File .\native\build.ps1 -TestHotkeys
 powershell -NoProfile -ExecutionPolicy Bypass -File .\native\build.ps1 -TestScreenshots
 powershell -NoProfile -ExecutionPolicy Bypass -File .\native\build.ps1 -TestRecording
 npm run build:native

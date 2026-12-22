@@ -8,7 +8,8 @@ param(
     [switch]$Clean,
     [string]$OutputDirectory,
     [switch]$TestScreenshots,
-    [switch]$TestRecording
+    [switch]$TestRecording,
+    [switch]$TestHotkeys
 )
 
 $ErrorActionPreference = "Stop"
@@ -17,11 +18,11 @@ $srcDir = Join-Path $root "src"
 $fx = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319"
 $csc = Join-Path $fx "csc.exe"
 if (-not $OutputDirectory) {
-    $OutputDirectory = if ($TestScreenshots -or $TestRecording) { Join-Path $env:TEMP "dsh-screenkit-tests" } else { $root }
+    $OutputDirectory = if ($TestScreenshots -or $TestRecording -or $TestHotkeys) { Join-Path $env:TEMP "dsh-screenkit-tests" } else { $root }
 }
 $outDir = [IO.Directory]::CreateDirectory($OutputDirectory).FullName
-if ($TestScreenshots -and $TestRecording) { throw "Run one test suite at a time." }
-$exe = if ($TestScreenshots) { Join-Path $outDir "ScreenshotTests.exe" } elseif ($TestRecording) { Join-Path $outDir "RecordingTests.exe" } else { Join-Path $outDir "dsh-screenkit.exe" }
+if (@($TestScreenshots, $TestRecording, $TestHotkeys | Where-Object { $_.IsPresent }).Count -gt 1) { throw "Run one test suite at a time." }
+$exe = if ($TestScreenshots) { Join-Path $outDir "ScreenshotTests.exe" } elseif ($TestRecording) { Join-Path $outDir "RecordingTests.exe" } elseif ($TestHotkeys) { Join-Path $outDir "HotkeyTests.exe" } else { Join-Path $outDir "dsh-screenkit.exe" }
 $manifest = Join-Path $root "app.manifest"
 $icon = Join-Path $root "assets\app.ico"
 $config = Join-Path $root "app.config"
@@ -65,6 +66,9 @@ $cscArgs = @(
 if ($TestScreenshots) {
     $cscArgs += @("/target:exe", "/main:DshScreenKit.ScreenshotTests")
     $sources += Join-Path $root "..\test\ScreenshotTests.cs"
+} elseif ($TestHotkeys) {
+    $cscArgs += @("/target:exe", "/main:DshScreenKit.HotkeyTests")
+    $sources += Join-Path $root "..\test\HotkeyTests.cs"
 } elseif ($TestRecording) {
     $cscArgs += @("/target:exe", "/main:DshScreenKit.RecordingTests")
     $sources += Join-Path $root "..\test\RecordingTests.cs"
@@ -91,7 +95,7 @@ if ($LASTEXITCODE -ne 0) { throw "csc failed with exit code $LASTEXITCODE" }
 Copy-Item -LiteralPath $config -Destination ($exe + ".config") -Force
 $fi = Get-Item -LiteralPath $exe
 Write-Host ("Built {0} ({1:N0} bytes)" -f $fi.FullName, $fi.Length)
-if ($TestScreenshots -or $TestRecording) {
+if ($TestScreenshots -or $TestRecording -or $TestHotkeys) {
     & $exe
     if ($LASTEXITCODE -ne 0) { throw "Native tests failed with exit code $LASTEXITCODE" }
 }

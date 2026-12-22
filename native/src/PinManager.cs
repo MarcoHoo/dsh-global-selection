@@ -31,16 +31,14 @@ namespace DshScreenKit
 
         private const int MaxPins = 50;
         private const int MaxPinHistory = 32;
-        private readonly HostBridge _host;
         private readonly HelperConfig _cfg;
         private readonly Action<string, string> _notify;
         private readonly Func<bool> _screenshotActive;
         private readonly Func<bool> _screenshotPinShortcut;
-        private readonly HotkeyManager _pinHotkey;
-        private readonly HotkeyManager _clickThroughHotkey;
+        internal readonly HotkeyBinding PinShortcut;
+        internal readonly HotkeyBinding ClickThroughShortcut;
         private readonly List<PinWindow> _pins = new List<PinWindow>();
-        private bool _pinHotkeyInitialized;
-        private bool _ctHotkeyInitialized;
+        private bool _configInitialized;
         private bool _disposed;
         private bool _allHidden;
         private int _nextId = 1;
@@ -58,23 +56,20 @@ namespace DshScreenKit
 
         public PinManager(HostBridge host, HelperConfig cfg, Action<string, string> notify, Func<bool> screenshotActive, Func<bool> screenshotPinShortcut)
         {
-            _host = host;
             _cfg = cfg;
             _notify = notify;
             _screenshotActive = screenshotActive;
             _screenshotPinShortcut = screenshotPinShortcut;
-            _pinHotkey = new HotkeyManager();
-            _pinHotkey.Pressed += delegate { OnPinHotkey(); };
-            _clickThroughHotkey = new HotkeyManager();
-            _clickThroughHotkey.Pressed += delegate { ToggleClickThroughAtCursor(); };
+            PinShortcut = new HotkeyBinding("pinHotkey", c => c.PinHotkey, OnPinHotkey);
+            ClickThroughShortcut = new HotkeyBinding("pinClickThroughHotkey", c => c.PinClickThroughHotkey, ToggleClickThroughAtCursor);
         }
 
         public int Count { get { return _pins.Count; } }
         public bool PinsHidden { get { return _allHidden; } }
-        public bool IsPinHotkeyRegistered { get { return _pinHotkey.IsRegistered; } }
-        public string PinHotkeyError { get { return _pinHotkey.LastError; } }
-        public bool IsClickThroughHotkeyRegistered { get { return _clickThroughHotkey.IsRegistered; } }
-        public string ClickThroughHotkeyError { get { return _clickThroughHotkey.LastError; } }
+        public bool IsPinHotkeyRegistered { get { return PinShortcut.IsRegistered; } }
+        public string PinHotkeyError { get { return PinShortcut.LastError; } }
+        public bool IsClickThroughHotkeyRegistered { get { return ClickThroughShortcut.IsRegistered; } }
+        public string ClickThroughHotkeyError { get { return ClickThroughShortcut.LastError; } }
 
         // ------------------------------------------------------------------
         // config / hotkeys
@@ -84,35 +79,8 @@ namespace DshScreenKit
             try
             {
                 if (_disposed) return;
-                bool initial = !_pinHotkeyInitialized || previous == null;
-                bool pinChanged = initial
-                    || !string.Equals(previous.PinHotkey ?? "", _cfg.PinHotkey ?? "", StringComparison.Ordinal)
-                    || previous.ScreenshotEnabled != _cfg.ScreenshotEnabled;
-                if (pinChanged)
-                {
-                    _pinHotkeyInitialized = true;
-                    string spec = _cfg.ScreenshotEnabled ? (_cfg.PinHotkey ?? "") : "";
-                    bool ok = _pinHotkey.Apply(spec);
-                    if (!ok && spec.Trim().Length > 0)
-                    {
-                        try { _host.SendLog("warn", "pin hotkey unavailable: " + spec); } catch { }
-                        if (_notify != null) _notify("DSH " + UiText.T("pinImage"), UiText.Shortcut("hotkeyBusy", spec));
-                    }
-                }
-                bool ctChanged = !_ctHotkeyInitialized || previous == null
-                    || !string.Equals(previous.PinClickThroughHotkey ?? "", _cfg.PinClickThroughHotkey ?? "", StringComparison.Ordinal)
-                    || previous.ScreenshotEnabled != _cfg.ScreenshotEnabled;
-                if (ctChanged)
-                {
-                    _ctHotkeyInitialized = true;
-                    string spec2 = _cfg.ScreenshotEnabled ? (_cfg.PinClickThroughHotkey ?? "") : "";
-                    bool ok2 = _clickThroughHotkey.Apply(spec2);
-                    if (!ok2 && spec2.Trim().Length > 0)
-                    {
-                        try { _host.SendLog("warn", "pin click-through hotkey unavailable: " + spec2); } catch { }
-                        if (_notify != null) _notify("DSH " + UiText.T("pinImage"), UiText.Shortcut("hotkeyBusy", spec2));
-                    }
-                }
+                bool initial = !_configInitialized || previous == null;
+                _configInitialized = true;
                 if (!_cfg.ScreenshotEnabled) CloseAllPins();
                 else if (previous != null && previous.UiLanguage != _cfg.UiLanguage)
                     foreach (PinWindow pin in _pins) pin.RefreshLanguage();
@@ -717,8 +685,6 @@ namespace DshScreenKit
         {
             if (_disposed) return;
             _disposed = true;
-            try { _pinHotkey.Dispose(); } catch { }
-            try { _clickThroughHotkey.Dispose(); } catch { }
             CloseAllPins();
             Log.Info("pin manager disposed");
         }

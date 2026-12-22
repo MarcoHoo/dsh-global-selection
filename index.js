@@ -16,6 +16,7 @@ import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import z from '@deepseek-ai/schemastery'
 import { LEGACY_TARGETS, UI_LANGUAGES } from './languages.js'
+import { createHotkeyChannel } from './hotkeys.js'
 import {
   DEFAULTS,
   MAX_PROMPT_CHARS,
@@ -39,7 +40,7 @@ const LOG_DIR = path.join(process.env.LOCALAPPDATA || path.join(homedir(), 'AppD
 const LOG_FILE = path.join(LOG_DIR, 'host.log')
 const MAX_LOG_BYTES = 256 * 1024
 const MAX_RESTART_ATTEMPTS = 6
-const HELPER_VERSION = '1.3.4'
+const HELPER_VERSION = '1.3.5'
 // Match the native fallbacks and give desktopFiles.open absolute host paths.
 const DEFAULT_PIN_SAVE_DIR = path.join(LOG_DIR, 'pin-history')
 const DEFAULT_RECORDING_SAVE_DIR = path.join(LOG_DIR, 'Recordings')
@@ -246,6 +247,8 @@ function createBridge(ctx, rawConfig) {
     }
   }
 
+  const hotkeys = createHotkeyChannel(writeToHelper)
+
   const abortAllJobs = (reason) => {
     for (const controller of jobs.values()) {
       try {
@@ -451,8 +454,12 @@ function createBridge(ctx, rawConfig) {
         restartAttempts = 0
         log.info(`native helper ready (pid=${Number.isInteger(message.pid) ? message.pid : '?'}, version=${typeof message.version === 'string' ? message.version : '?'})`)
         // Re-send settings once the helper's stdin reader is certainly alive.
-        writeToHelper({ type: 'config', config: helperConfig(settings) })
+        hotkeys.configure({ type: 'config', config: helperConfig(settings) })
         writeToHelper({ type: 'translation-target', targetLanguage: settings.targetLanguage })
+        break
+      case 'hotkey-status':
+      case 'hotkey-captured':
+        hotkeys.receive(message)
         break
       case 'translate':
         void handleTranslate(message)
@@ -537,6 +544,7 @@ function createBridge(ctx, rawConfig) {
       settled = true
       if (child !== current) return
       child = null
+      hotkeys.reset()
       recordingActive = false
       abortAllJobs('native helper stopped')
       if (stopping) {
@@ -559,10 +567,11 @@ function createBridge(ctx, rawConfig) {
 
     // Pipe is buffered until the helper starts reading. It may also be sent
     // again after "ready" to cover any startup-order edge.
-    writeToHelper({ type: 'init', config: helperConfig(settings), version: HELPER_VERSION })
+    hotkeys.configure({ type: 'init', config: helperConfig(settings), version: HELPER_VERSION })
   }
 
   return {
+    hotkeyRoute: hotkeys.route,
     start() {
       startHelper()
     },
@@ -577,13 +586,14 @@ function createBridge(ctx, rawConfig) {
       if (nextJson !== lastHelperConfigJson) {
         lastHelperConfigJson = nextJson
         log.info('config updated live')
-        writeToHelper({ type: 'config', config: nextHelper })
+        hotkeys.configure({ type: 'config', config: nextHelper })
         writeToHelper({ type: 'translation-target', targetLanguage: settings.targetLanguage })
       }
     },
     stop() {
       if (stopping) return
       stopping = true
+      hotkeys.reset()
       if (restartTimer !== null) {
         clearTimeout(restartTimer)
         restartTimer = null
@@ -627,6 +637,10 @@ export function apply(ctx, rawConfig) {
     return () => bridge.stop()
   }, `${PACKAGE_NAME}: native helper`)
   ctx.effect(() => ctx.on('loader/volatile-update', () => bridge.refresh()), `${PACKAGE_NAME}: live config`)
+  ctx.inject?.(['connection'], scope => {
+    if (!scope.connection.fetch?.register) return
+    scope.effect(() => scope.connection.fetch.register(bridge.hotkeyRoute), `${PACKAGE_NAME}: hotkey status`)
+  })
 }
 
 /** Test-only surface: not used by DSH and safe to ignore. */

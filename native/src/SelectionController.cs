@@ -85,11 +85,10 @@ namespace DshScreenKit
         private bool _capturing;
         private bool _screenshotActive;
         private int _captureGen;
-        private bool _hotkeyInitialized;
 
         private ToolbarWindow _toolbar;
         private CardWindow _card;
-        private HotkeyManager _hotkey;
+        internal readonly HotkeyBinding Shortcut;
 
         // low-level mouse hook
         private Native.LowLevelMouseProc _mouseProc;
@@ -116,8 +115,8 @@ namespace DshScreenKit
         public Palette CurrentPalette { get { return _palette; } }
         public ToolbarWindow Toolbar { get { return _toolbar; } }
         public CardWindow Card { get { return _card; } }
-        public bool IsHotkeyRegistered { get { return _hotkey != null && _hotkey.IsRegistered; } }
-        public string HotkeyError { get { return _hotkey != null ? _hotkey.LastError : ""; } }
+        public bool IsHotkeyRegistered { get { return Shortcut != null && Shortcut.IsRegistered; } }
+        public string HotkeyError { get { return Shortcut != null ? Shortcut.LastError : ""; } }
         /// <summary>Invoked on a mouse-down outside all helper windows (used to dismiss the tray menu).</summary>
         public Action OutsideMouseDown;
         /// <summary>Invoked for every mouse-button-down (after the screenshot overlay closes); used for pin selection state.</summary>
@@ -144,8 +143,7 @@ namespace DshScreenKit
 
             _toolbarTimer = new ToolbarTimer(HideToolbar);
 
-            _hotkey = new HotkeyManager();
-            _hotkey.Pressed += delegate { OnHotkey(); };
+            Shortcut = new HotkeyBinding("hotkey", c => c.Hotkey, OnHotkey);
 
             try
             {
@@ -193,15 +191,6 @@ namespace DshScreenKit
                 if (previous == null || previous.ToolbarTimeoutSeconds != _cfg.ToolbarTimeoutSeconds)
                     _toolbarTimer.UpdateTimeout(_cfg.ToolbarTimeoutSeconds);
 
-                if (!_hotkeyInitialized || previous == null || !string.Equals(previous.Hotkey ?? "", _cfg.Hotkey ?? "", StringComparison.Ordinal))
-                {
-                    _hotkeyInitialized = true;
-                    bool ok = _hotkey.Apply(_cfg.Hotkey);
-                    if (!ok && !string.IsNullOrEmpty(_cfg.Hotkey) && _cfg.Hotkey.Trim().Length > 0)
-                    {
-                        try { _host.SendLog("warn", "hotkey unavailable: " + _cfg.Hotkey); } catch { }
-                    }
-                }
                 if (!_cfg.Enabled)
                 {
                     CancelPendingCapture();
@@ -1076,7 +1065,6 @@ namespace DshScreenKit
                 }
             }
             catch { }
-            try { if (_hotkey != null) _hotkey.Dispose(); } catch { }
             try
             {
                 if (_card != null)

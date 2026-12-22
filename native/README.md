@@ -28,7 +28,7 @@ For the real-desktop verification record, what remains unverified, and screensho
 | `src/DesktopDuplication.cs` | On-demand DXGI capture using the system D3D11 runtime |
 | `src/Capture.cs` | UIA `TextPattern` capture (Document/descendant + focused routes), stale-selection guard, timeout handling |
 | `src/Clipboard.cs` | clipboard snapshot/restore, Ctrl+C fallback, write helpers |
-| `src/HotkeyManager.cs` | message-only window + `RegisterHotKey`; chord parser |
+| `src/HotkeyManager.cs` | One message-only window for five global bindings, alias parsing, Windows registration, safe swaps and fallback recovery |
 | `src/ToolbarWindow.cs`, `ToolbarView.cs` | non-activating floating toolbar (`翻译`, `复制`, feedback) |
 | `src/CardWindow.cs`, `CardView.cs` | activatable result card: loading, streaming, done, stopped, error/retry, copy |
 | `src/TrayService.cs` | `NotifyIcon` status/tooltip, native WinForms `ContextMenuStrip` (**截图…**, pause/resume, open DSH), double-click open |
@@ -48,7 +48,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\native\build.ps1 -Clean
 
 Output: `native\dsh-screenkit.exe` plus `dsh-screenkit.exe.config`. Stop the running helper first (use the component switch on the plugin page or restart DSH) so Windows lets the old executable be replaced.
 
-Use `-OutputDirectory <folder>` to stage a build while the installed helper runs. The following command compiles a separate test executable under `%TEMP%` and runs it against synthetic images without reading the desktop, registering shortcuts or changing the clipboard.
+Use `-OutputDirectory <folder>` to stage a build while the installed helper runs. The shortcut tests temporarily register uncommon `Ctrl+Alt+Shift+F13` through `F24` combinations, with a second process holding two bindings. They send test messages only to their own window.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\native\build.ps1 -TestHotkeys
+```
+
+The following command compiles a separate test executable under `%TEMP%` and runs it against synthetic images without reading the desktop, registering shortcuts or changing the clipboard.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\native\build.ps1 -TestScreenshots
@@ -94,11 +100,13 @@ stdout carries protocol JSON only; diagnostics go to `%LOCALAPPDATA%\dsh-screenk
 
 | Message | Meaning |
 | --- | --- |
-| `{"type":"ready","version":"1.3.4","pid":…}` | initialization finished: mouse hook, tray and hotkey window are ready |
+| `{"type":"ready","version":"1.3.5","pid":…}` | initialization finished: mouse hook, tray and hotkey window are ready |
 | `{"type":"translate","id":"…","text":"…"}` | user clicked 翻译 or retried |
 | `{"type":"cancel","id":"…"}` | card closed, stopped, or superseded |
 | `{"type":"log","level":"info|warn|error","message":"…"}` | optional diagnostics; never includes selection/translation text |
 | `{"type":"suspended","suspended":true|false}` | local tray pause/resume changed |
+| `{"type":"hotkey-status","revision":1,"items":[…],"requestId":…}` | Complete snapshot after configuration, pause or retry. Each item includes field, configured and active strings, status, Win32 error code and conflicting field |
+| `{"type":"hotkey-captured","token":"…","spec":"…"}` | An existing plugin binding was pressed while editing in the foreground DSH window |
 | `{"type":"recording-state","state":"Saving"}` | MP4 or GIF lifecycle. An active session increases the host shutdown grace period from 600 ms to 15 s. `Finished` restores the normal timeout. |
 
 **Host → Helper**
@@ -107,6 +115,8 @@ stdout carries protocol JSON only; diagnostics go to `%LOCALAPPDATA%\dsh-screenk
 | --- | --- |
 | `{"type":"init","config":{…}}` | initial config (host sends it immediately and again after `ready`) |
 | `{"type":"config","config":{…}}` | live config update; only known, correctly typed keys are applied |
+| `{"type":"hotkey-retry","field":"*","requestId":"…"}` | Retry failed bindings only. A field name limits the retry to that action |
+| `{"type":"hotkey-listen","token":"…"}` / `{"type":"hotkey-end","token":"…"}` | Route this plugin's own hotkey messages to an active shortcut field for up to 3.5 seconds per renewal. Capture stops on blur or timeout and never takes priority over an active screenshot or recording |
 | `{"type":"translation-status","id":…,"phase":"thinking","target":"zh","targetLabel":"中文","route":"deepseek-flash"}` | resolved target and route; updates the card chip/footer |
 | `{"type":"translation-delta","id":…,"text":"<accumulated>"}` | accumulated translation text; non-empty text switches Loading → Streaming |
 | `{"type":"translation-done","id":…,"text":"<final>","route":…,"targetLabel":…}` | final translation |
@@ -128,7 +138,7 @@ The Host resolves the auto target and model route; the helper never holds API ke
    - Selection must match the gesture: for drags, mouse-down Y must be inside the selected line band (±36 px; no X constraint, so starting in trailing whitespace then dragging left is accepted); double-click keeps a near X+Y check. This prevents stale/foreign selections from popping up.
 3. Mouse gestures use UIA only, including retries. Only a manual selection hotkey can trigger the **clipboard fallback** after UIA misses. It snapshots cloneable clipboard formats, simulates `Ctrl+C` with `SendInput`, waits for the clipboard sequence to change, reads text and attempts to restore the previous clipboard. It skips the fallback for WPS Office, terminals, terminal-hosting IDEs, Explorer and shell surfaces, unidentified processes, held modifiers or a failed snapshot. A WPS clipboard owner or a recognized Kingsoft spreadsheet format also blocks the fallback after switching apps.
 4. `skipDSH` (default on) skips selections in the DeepSeek Harness process so the plugin does not overlap DSH's own selection menu. Turn it off in settings to use this popup inside DSH.
-5. Hotkey capture works on the current selection even when automatic capture is off; `RegisterHotKey` failures are logged and ignored.
+5. Hotkey capture works on the current selection even when automatic capture is off. Pausing or disabling selection releases the binding. A failed replacement keeps the old registration, with a fallback record under the helper data directory while unresolved. The tray aggregates issues and the host exposes the latest matching configuration revision through the owner-only `/api/dsh-screenkit.hotkeys` route. The browser reads cached results without probing working registrations. In `--dev`, hotkey notifications are emitted as `dev-hotkey-notice` messages instead of showing balloons.
 
 Captured selections are capped at 200,000 characters before UI; the Host refuses translations longer than 8,000 characters with a friendly message.
 

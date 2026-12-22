@@ -1,5 +1,13 @@
 # Verification record
 
+## Global shortcut editing and recovery, 2026-12-23
+
+- `npm test` covers aliases and equivalent modifier orders, disabled actions, invalid input, Enter, Escape, clearing, the five-field atomic reset, current revisions, filtered snapshots, targeted retries, cancellation and helper exit.
+- `native/build.ps1 -TestHotkeys` uses real Windows registrations and a second process holding two combinations. Both returned error 1409. Tests checked retained bindings, chained conflicts, a three-way swap, a synthetic `WM_HOTKEY` addressed to the test window, tray aggregation, retry, pause, feature switches and restoration after recreating the manager. The tests send no desktop keystrokes.
+- An isolated Edge run loaded the actual settings page with React 18 and a test configuration form. DSH 0.3.0-rc.4 Cordis and Connection served the plugin route in process. The owner request succeeded and a non-owner request received 403. The host launched the built helper with `--dev` and temporary data directories. The run covered a two-key summary, duplicate prevention, an occupied combination, the effective fallback, undo, manual entry, retry after release, reset, read-only controls and offline recovery. At 375 CSS pixels no page or shortcut-control overflow was found in any of the 66 locales.
+- The browser test simulated a forwarded plugin-owned shortcut. Windows registration and dispatch were tested separately. Production desktop notification delivery depends on Windows notification settings. The test did not modify a live DSH profile.
+- Both `-TestScreenshots` and `-TestRecording` passed using synthetic media.
+
 Historical entries use `<plugin-id>` and `<helper>.exe` for the names in use at the time. From v1.3.1 these are `dsh-screenkit` and `dsh-screenkit.exe`.
 
 Date: 2026-12-16 (Asia/Shanghai). Runtime: DeepSeek Harness `0.3.0-rc.2`, desktop profile, Windows 10 Pro 22H2 (build 19045.6456), .NET Framework 4.8, dual-monitor desktop captured at 7680×2160 physical pixels.

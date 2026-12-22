@@ -34,6 +34,7 @@ test('all 66 language files are complete and the generated settings script is cu
     const data = messages(code)
     assert.deepEqual(Object.keys(data).sort(), Object.keys(english).sort(), code)
     for (const key of ['promptHint', 'promptPlaceholder']) assert.ok(data[key].includes('{target}'), code + '/' + key)
+    assert.equal(data.hotkeyDuplicate.split('{0}').length, 2, code + '/hotkeyDuplicate')
     for (const key of locales) assert.ok(data['target.' + key]?.trim(), code + '/' + key)
     assert.notEqual(data.heroOn, data.heroOff, code)
     assert.notEqual(data.pinHistoryShortenCancel, data.pinHistoryShortenConfirm, code)
@@ -140,6 +141,72 @@ test('recording shortcut defaults to Alt+R, validates edits and allows disabling
   assert.equal(await row().onCommit('  '), true)
   assert.equal(row().value, '')
   assert.equal(value.screenshotHotkey, 'Alt+Q')
+})
+
+test('hotkey settings reject aliases of enabled bindings, record chords, cancel edits and reset in one mutation', async () => {
+  const render = settingsPage()
+  const value = {
+    uiLanguage: 'zh-CN', hotkey: 'Ctrl+Alt+A', screenshotHotkey: 'Alt+PageDown', recordingHotkey: 'F9',
+    pinHotkey: 'Ctrl+Equals', pinClickThroughHotkey: 'Win+F8', model: 'unchanged',
+  }
+  const changes = []
+  const mutations = []
+  const page = (writable = true) => render({ configForm: {
+    getSnapshot: () => ({ value, writable, status: 'ready' }),
+    set: (field, next) => { changes.push([field, next]); value[field] = next; return true },
+    mutate: ops => { mutations.push(ops); return true },
+  } })
+  function find(root, predicate) {
+    if (!root || typeof root !== 'object') return
+    if (predicate(root)) return root
+    for (const child of root.children || []) {
+      const match = find(child, predicate)
+      if (match) return match
+    }
+  }
+  const row = field => find(page(), node => node.props?.field === field)
+  const commit = text => row('recordingHotkey').props.onCommit(text)
+  for (const clash of ['option + Control + a', 'PGDN+Alt', 'CTRL+Plus', 'Ctrl+=', 'meta+f8']) {
+    assert.equal(await commit(clash), false, clash)
+  }
+  for (const bad of ['Ctrl', 'Ctrl++A', 'K', 'F25', 'Ctrl+X+Y', 'Alt+F01']) assert.equal(await commit(bad), false)
+  assert.equal(changes.length, 0)
+  value.enabled = false
+  assert.equal(await commit('Ctrl+Alt+A'), true)
+  value.enabled = true
+  const editor = () => {
+    const element = row('recordingHotkey')
+    return find(element.type(element.props), node => node.type === 'input').props
+  }
+  const press = (input, key, code, modifiers = {}) => input.onKeyDown({
+    key, code, ...modifiers, currentTarget: { blur: input.onBlur }, preventDefault() {}, stopPropagation() {},
+  })
+  const first = editor()
+  press(first, 'Control', 'ControlLeft', { ctrlKey: true })
+  press(first, 'b', 'KeyB', { ctrlKey: true, shiftKey: true })
+  press(first, 'Escape', 'Escape')
+  assert.equal(changes.length, 1)
+  for (const [key, code, mods, expected] of [
+    ['j', 'KeyJ', { ctrlKey: true, altKey: true }, 'Ctrl+Alt+J'],
+    ['F16', 'F16', {}, 'F16'], ['ArrowRight', 'ArrowRight', { metaKey: true }, 'Win+Right'],
+    ['+', 'Equal', { ctrlKey: true, shiftKey: true }, 'Ctrl+Shift+Equals'],
+    ['Backspace', 'Backspace', {}, ''],
+  ]) {
+    const input = editor()
+    press(input, key, code, mods)
+    press(input, 'Enter', 'Enter')
+    assert.deepEqual(changes.at(-1), ['recordingHotkey', expected])
+  }
+  const reset = writable => find(page(writable), node => node.type === 'button' && node.children[0] === '恢复默认快捷键')
+  assert.equal(reset(false).props.disabled, true)
+  reset(true).props.onClick()
+  assert.equal(mutations.length, 1)
+  assert.equal(mutations[0].length, 5)
+  assert.ok(mutations[0].every(op => op.op === 'set' && op.path.length === 1))
+  assert.deepEqual(Object.fromEntries(mutations[0].map(op => [op.path[0], op.value])), {
+    hotkey: 'Alt+Shift+T', screenshotHotkey: 'Alt+Q', pinHotkey: 'Alt+W', recordingHotkey: 'Alt+R', pinClickThroughHotkey: '',
+  })
+  assert.equal(value.model, 'unchanged')
 })
 
 test('recording quality buttons save the preference and reflect it on the next render', () => {

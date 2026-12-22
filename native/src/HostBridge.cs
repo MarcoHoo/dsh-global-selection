@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading;
 
@@ -11,7 +12,7 @@ namespace DshScreenKit
 {
     internal sealed class HostBridge : IDisposable
     {
-        public const string Version = "1.3.4";
+        public const string Version = "1.3.5";
 
         private readonly Stream _input;
         private readonly Stream _output;
@@ -147,6 +148,21 @@ namespace DshScreenKit
         public bool SendRecordingState(string state)
         {
             return Send(new Dictionary<string, object> { { "type", "recording-state" }, { "state", state } });
+        }
+
+        public bool SendHotkeys(HotkeyBinding[] entries, int revision, string requestId)
+        {
+            return Send(new Dictionary<string, object> {
+                { "type", "hotkey-status" }, { "revision", revision }, { "requestId", requestId },
+                { "items", entries.Select(k => k.Snapshot()).ToArray() }
+            });
+        }
+
+        public bool SendCapturedHotkey(string token, string spec)
+        {
+            return Send(new Dictionary<string, object> {
+                { "type", "hotkey-captured" }, { "token", token }, { "spec", spec }
+            });
         }
 
         public bool SendSuspended(bool suspended)

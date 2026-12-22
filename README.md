@@ -1,6 +1,6 @@
 # Translate, Screenshot & Record · dsh-screenkit
 
-**English** · [简体中文](README.zh.md) · **v1.3.4** · [Changelog](CHANGELOG.md) · [Settings](#settings) · [Troubleshooting](#troubleshooting)
+**English** · [简体中文](README.zh.md) · **v1.3.5** · [Changelog](CHANGELOG.md) · [Settings](#settings) · [Troubleshooting](#troubleshooting)
 
 **Translate selected text, take screenshots and record your screen** with one DeepSeek Harness (DSH) plugin for Windows. Select text to translate it, copy the original or review your history. The interface and translation targets support 66 languages and regional variants. Press `Alt+Q` to capture, annotate and pin screenshots, or `Alt+R` to select an area for an MP4 video or animated GIF.
 
@@ -18,7 +18,7 @@ Translation uses the model configured in DSH. Screenshots, pinned images, record
 ## Installation
 
 1. Use Windows 10/11 x64 with .NET Framework 4.8 and a DSH version compatible with `^0.3.0-rc.2`.
-2. To install from a local directory, extract the [complete v1.3.4 plugin ZIP](https://github.com/MarcoHoo/dsh-screenkit/releases/download/v1.3.4/dsh-screenkit-v1.3.4.zip). In DSH, open **Plugins → Add plugin** and choose the folder containing `package.json` and `cordis.patch.yml`.
+2. To install from a local directory, extract the [complete v1.3.5 plugin ZIP](https://github.com/MarcoHoo/dsh-screenkit/releases/download/v1.3.5/dsh-screenkit-v1.3.5.zip). In DSH, open **Plugins → Add plugin** and choose the folder containing `package.json` and `cordis.patch.yml`.
 3. Enable **Translate, Screenshot & Record**. The archive includes the Windows helper. DSH starts it automatically and a tray icon appears when it is ready.
 
 The plugin ID, the folder inside the ZIP and the default data folder are all named `dsh-screenkit`. The Windows helper is `native\dsh-screenkit.exe`.
@@ -199,6 +199,16 @@ Open **Plugins → Installed → Translate, Screenshot & Record** in DSH. Below 
 | Default recording quality | Choose SD, HD (default) or Full. GIF uses HD when you select Full. See [dimensions and frame rates](#choose-recording-quality) |
 | Recording save folder | Enter a full folder path such as `D:\Recordings` and press Enter or leave the field to save. Select **Open folder** to view the videos. The new path applies to future recordings. Existing files stay in place |
 
+### Entering shortcuts and resolving conflicts
+
+Click a shortcut field and press the combination. Press `Enter` or leave the field to save. Press `Esc` to cancel, or `Backspace` or `Delete` to clear the draft. The **×** button removes the binding immediately. If another application captures the keystroke, select **Aa** to type a combination such as `Ctrl+Alt+Q`. **Restore default shortcuts** resets all five bindings in one operation, including clearing the optional click-through shortcut. Other preferences stay unchanged.
+
+- **Duplicate**. The editor identifies the other action and rejects the edit. Modifier order, case and aliases are normalized.
+- **In use by Windows or another app**. The editor shows the requested shortcut and any previous shortcut that still works. Use **Undo** to restore the previous setting, or release the combination in the other app and select **Retry**.
+- **Shortcut issues**. The tray groups startup failures into one notification. Select a shortcut in the settings summary to focus that field. **Recheck shortcuts** in settings or the tray retries only failed bindings. Screenshot and pin commands remain available in the tray.
+
+**Active** means Windows accepted the registration. Application-specific shortcuts, keyboard remapping and key interception may still affect delivery. Pausing or disabling selection releases the selection shortcut. Turning off automatic capture keeps it registered. Disabling screenshots releases the screenshot, pin, click-through and recording shortcuts.
+
 ## Local history
 
 | Data | Default location | Storage and cleanup |
@@ -206,6 +216,7 @@ Open **Plugins → Installed → Translate, Screenshot & Record** in DSH. Below 
 | Translation history | `%LOCALAPPDATA%\dsh-screenkit\history.json` | Up to 100 entries with source, translation, target, model and time. Retranslating the same text updates the entry and moves it to the top. Hover over a title and click the trash icon to delete it immediately |
 | Screenshot history | `%LOCALAPPDATA%\dsh-screenkit\pin-history\` | Completed screenshots are saved as timestamped PNGs. Pins without an existing history file, such as clipboard images, are also saved when closed individually |
 | Screen recordings | `%LOCALAPPDATA%\dsh-screenkit\Recordings\` | MP4 and GIF files are independent of screenshot history retention |
+| Unresolved shortcut changes | `%LOCALAPPDATA%\dsh-screenkit\hotkey-fallbacks.json` | Stores the requested and active combinations only for failed replacements with a working fallback. On restart the requested key takes priority, with the previous key used if still available. Resolving, clearing or disabling the binding removes the entry |
 | Logs | `helper.log` and `host.log` in `%LOCALAPPDATA%\dsh-screenkit\` | Used to diagnose hotkeys, selection capture and model calls. Selected text, translations and prompts are excluded |
 
 Keep screenshots for 1, 3, 7 or 30 days, or forever. **Shortening the retention period asks for confirmation. Confirming immediately removes expired history files without using the Recycle Bin.** Save a separate copy of images you want to keep. Changing the folder leaves old files in their original location.
@@ -222,21 +233,21 @@ Keep screenshots for 1, 3, 7 or 30 days, or forever. **Shortening the retention 
 | Symptom | What to check |
 | --- | --- |
 | No toolbar | Check whether selection is paused or DSH windows are skipped. Try `Alt+Shift+T`. Images, scanned documents and some custom controls have no accessible text selection. Elevated windows may restrict access |
-| Hotkey does nothing | Check the feature switch and choose another combination if another app has registered it. The tray still offers screenshot and pin commands |
+| Hotkey does nothing | Check the feature switch and [shortcut status](#entering-shortcuts-and-resolving-conflicts). Free the shortcut and select **Recheck shortcuts** or choose a different combination |
 | A pin ignores clicks | Choose **Restore clicks on all images** in the tray |
 | Translation or copy failed | Check the model and connection, then retry. If another app is using the clipboard, try copying again shortly |
 | Helper is unresponsive | Check the logs. Save any pins you need, then disable and re-enable the entire plugin component or restart DSH |
 
 ## Architecture and development
 
-`index.js` manages DSH model calls and the helper lifecycle. `logic.js` handles settings and prompts. `client.js` renders the settings page. The C# and WPF helper supports Per-Monitor V2 DPI and exchanges UTF-8 NDJSON over standard input and output with DSH.
+`index.js` manages DSH model calls and the helper lifecycle. `logic.js` handles settings and prompts. `client.js` renders the settings page and reads shortcut status through the DSH route in `hotkeys.js`. The C# and WPF helper supports Per-Monitor V2 DPI and exchanges UTF-8 NDJSON over standard input and output with DSH.
 
 `languages.js` defines locale matching. `i18n/` contains 66 interface dictionaries, and `locale/` holds Chinese and English plugin metadata. After editing language files, regenerate the settings strings and language catalog before rebuilding the helper.
 
 ```powershell
 npm run build:languages
-npm run test:languages
-npm run test:logic
+npm test
+powershell -NoProfile -ExecutionPolicy Bypass -File .\native\build.ps1 -TestHotkeys
 powershell -NoProfile -ExecutionPolicy Bypass -File .\native\build.ps1 -TestScreenshots
 powershell -NoProfile -ExecutionPolicy Bypass -File .\native\build.ps1 -TestRecording
 npm run build:native

@@ -22,6 +22,11 @@ namespace DshScreenKit
         private ScreenshotController _screenshot;
         private PinManager _pins;
         private TrayService _tray;
+        private HotkeyManager _hotkeys;
+        private int _configRevision;
+        private string _captureToken;
+        private IntPtr _captureWindow;
+        private int _captureStarted;
         private Application _app;
         private bool _started;
         private bool _disposed;
@@ -76,11 +81,15 @@ namespace DshScreenKit
                     if (_tray != null) _tray.ShowBalloon(title, text);
                 }, delegate { return _screenshot != null && _screenshot.IsActive; }, delegate { return _screenshot != null && _screenshot.TryPinFromShortcut(); });
                 _screenshot.Pins = _pins;
+                _hotkeys = new HotkeyManager(_controller.Shortcut, _screenshot.Shortcut,
+                    _screenshot.RecordingShortcut, _pins.PinShortcut, _pins.ClickThroughShortcut);
+                _hotkeys.Capture = CaptureOwnHotkey;
+                _hotkeys.FallbackPath = Path.Combine(Log.DataDirectory, "hotkey-fallbacks.json");
                 _tray = new TrayService(
                     delegate { return _controller.CurrentPalette; },
                     delegate { return _cfg; },
                     delegate { return _controller.IsPaused; },
-                    delegate { _controller.TogglePauseLocal(); _tray.Refresh(); },
+                    TogglePause,
                     OpenDsh,
                     _iconPath,
                     delegate { if (_screenshot != null) _screenshot.StartFromTray(); },
@@ -90,6 +99,13 @@ namespace DshScreenKit
                     delegate { if (_pins != null) _pins.ToggleHideAllPins(); },
                     delegate { if (_pins != null) _pins.CancelAllClickThrough(); });
                 _tray.AttachRecording(_screenshot.Recording);
+                _tray.AttachHotkeys(_hotkeys, delegate { UpdateHotkeys("*", null, true); });
+                if (_devMode)
+                    _tray.HotkeyNotice = delegate(string title, string body) {
+                        _bridge.SendDevState(new Dictionary<string, object> {
+                            { "type", "dev-hotkey-notice" }, { "title", title }, { "body", body }
+                        });
+                    };
                 _controller.OutsideMouseDown = delegate { if (_tray != null) _tray.CloseMenu(); if (_pins != null) _pins.ClearPinSelection(); };
                 _controller.MouseDownObserver = delegate(int mx, int my) { if (_pins != null) _pins.HandlePinMouseDown(mx, my); };
                 _controller.TrayMenuOpenProvider = delegate { return _tray != null && _tray.MenuHwnd != IntPtr.Zero; };
@@ -219,6 +235,7 @@ namespace DshScreenKit
             if (_disposed) return;
             _disposed = true;
             UnhookSystemTheme();
+            try { if (_hotkeys != null) _hotkeys.Dispose(); } catch (Exception ex) { Log.Exception("dispose hotkeys", ex); }
             try { if (_screenshot != null) _screenshot.Dispose(); } catch (Exception ex) { Log.Exception("dispose screenshot", ex); }
             try { if (_pins != null) _pins.Dispose(); } catch (Exception ex) { Log.Exception("dispose pins", ex); }
             try { if (_controller != null) _controller.Dispose(); } catch (Exception ex) { Log.Exception("dispose controller", ex); }
@@ -252,6 +269,17 @@ namespace DshScreenKit
                 case "init":
                 case "config":
                     ApplyConfigMessage(msg);
+                    break;
+                case "hotkey-retry":
+                    UpdateHotkeys(Json.Str(msg, "field") ?? "*", Json.Str(msg, "requestId"), false);
+                    break;
+                case "hotkey-listen":
+                    _captureToken = Json.Str(msg, "token");
+                    _captureWindow = Native.GetForegroundWindow();
+                    _captureStarted = Environment.TickCount;
+                    break;
+                case "hotkey-end":
+                    if (_captureToken == Json.Str(msg, "token")) _captureToken = null;
                     break;
                 case "translation-status":
                     {
@@ -313,16 +341,45 @@ namespace DshScreenKit
             }
             HelperConfig before = _cfg.Clone();
             HelperConfig.ApplyFrom(_cfg, cfgObj);
+            _configRevision = Json.Int(msg, "revision") ?? 0;
             UiText.SetLanguage(_cfg.UiLanguage);
             Log.Info("config applied: " + _cfg.Describe());
+            UpdateHotkeys(null, null, false, Json.Bool(msg, "quiet") == true);
             if (_controller != null) _controller.ApplyConfig(before);
             if (_screenshot != null) _screenshot.ApplyConfig(before);
             if (_pins != null) _pins.ApplyConfig(before);
             if (_tray != null)
             {
-                _tray.Refresh();
                 _tray.CheckRecordings(_cfg.RecordingSaveDir);
             }
+        }
+
+        private void TogglePause()
+        {
+            _controller.TogglePauseLocal();
+            UpdateHotkeys(null, null, false);
+        }
+
+        private void UpdateHotkeys(string retry, string requestId, bool fromTray, bool quiet = false)
+        {
+            bool changed = _hotkeys.Apply(_cfg, _controller.IsPaused, retry);
+            _bridge.SendHotkeys(_hotkeys.Entries, _configRevision, requestId);
+            if (_tray == null) return;
+            _tray.Refresh();
+            if (changed || fromTray) _tray.ReportHotkeys(fromTray, quiet || requestId != null);
+        }
+
+        // Windows consumes our registered chords before the focused editor
+        // sees keydown. Forward only those WM_HOTKEY messages, and only while
+        // that DSH window is foreground and the editor renews its short lease.
+        private bool CaptureOwnHotkey(string spec)
+        {
+            if (string.IsNullOrEmpty(_captureToken) || _screenshot.IsActive ||
+                unchecked((uint)(Environment.TickCount - _captureStarted)) >= 3500) return false;
+            IntPtr window = Native.GetForegroundWindow();
+            if (window == IntPtr.Zero || window != _captureWindow ||
+                !AppRules.IsDshProcess(Native.ProcessNameOfPid(Native.PidOfWindow(window)))) return false;
+            return _bridge.SendCapturedHotkey(_captureToken, spec);
         }
 
         // ------------------------------------------------------------------
@@ -624,8 +681,7 @@ namespace DshScreenKit
                     SendDevState();
                     break;
                 case "dev-tray-pause":
-                    _controller.TogglePauseLocal();
-                    if (_tray != null) _tray.Refresh();
+                    TogglePause();
                     SendDevState();
                     break;
                 case "dev-snapshot":

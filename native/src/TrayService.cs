@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Diagnostics;
 using System.Drawing;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace DshScreenKit
@@ -27,6 +28,10 @@ namespace DshScreenKit
         private readonly Action _cancelAllPinClickThrough;
         private readonly Icon _icon;
         private RecordingController _recording;
+        private HotkeyManager _hotkeys;
+        private Action _retryHotkeys;
+        internal Action<string, string> HotkeyNotice;
+        private HashSet<string> _reportedIssues = new HashSet<string>();
         private readonly System.Windows.Threading.Dispatcher _dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
         private List<RecordingRecovery> _unfinished = new List<RecordingRecovery>();
         private int _scanId;
@@ -54,6 +59,7 @@ namespace DshScreenKit
             _pinsHidden = pinsHidden;
             _togglePinsHidden = togglePinsHidden;
             _cancelAllPinClickThrough = cancelAllPinClickThrough;
+            HotkeyNotice = ShowBalloon;
 
             _notify = new NotifyIcon();
             _nativeMenu = BuildNativeMenu();
@@ -81,6 +87,74 @@ namespace DshScreenKit
             recording.TrayAvailable = delegate { return !_disposed && _notify.Visible && _notify.Icon != null; };
             recording.Changed += Refresh;
             recording.Incomplete += Rescan;
+        }
+
+        public void AttachHotkeys(HotkeyManager hotkeys, Action retry)
+        {
+            _hotkeys = hotkeys;
+            _retryHotkeys = retry;
+        }
+
+        private static string Feature(string field)
+        {
+            switch (field)
+            {
+                case "hotkey": return UiText.T("groupSelectionTranslation");
+                case "screenshotHotkey": return UiText.T("groupScreenshot");
+                case "recordingHotkey": return UiText.Rec("record");
+                case "pinHotkey": return UiText.T("pinImage");
+                default: return UiText.T("clickThrough");
+            }
+        }
+
+        private static string Issue(HotkeyBinding key)
+        {
+            string reason = key.Status == "occupied" ? UiText.T("hotkeyOccupied")
+                : key.Status == "duplicate" ? UiText.T("hotkeyDuplicate").Replace("{0}", Feature(key.ConflictWith))
+                : key.Status == "invalid" ? UiText.T("hotkeyFormat")
+                : UiText.T("hotkeyFailed") + (key.ErrorCode == 0 ? "" : " (" + key.ErrorCode + ")");
+            return Feature(key.Field) + "  " + key.Configured + " · " + reason +
+                (key.IsRegistered ? "  (" + UiText.T("hotkeyOn") + " " + key.CurrentSpec + ")" : "");
+        }
+
+        // A repeated ready/config handshake and unrelated settings edits must
+        // not retrigger the same balloon. A tray retry requests explicit feedback.
+        public void ReportHotkeys(bool fromTray, bool quiet)
+        {
+            var issues = _hotkeys.Entries.Where(k => k.HasIssue).ToArray();
+            var current = new HashSet<string>(issues.Select(k => k.Field + "/" + k.Status + "/" + k.Configured + "/" + k.ConflictWith));
+            bool added = current.Except(_reportedIssues).Any();
+            _reportedIssues = current;
+            if (quiet || (!added && !fromTray)) return;
+            if (issues.Length == 0)
+            {
+                HotkeyNotice(UiText.T("appTitle"), UiText.T("hotkeyOn"));
+                return;
+            }
+            string title = UiText.T("appTitle") + " · " + UiText.T("hotkeyIssues") + " (" + issues.Length + ")";
+            string body = string.Join("\n", issues.Select(Issue));
+            if (body.Length > 190) body = string.Join(" · ", issues.Select(k => Feature(k.Field) + " " + k.Configured));
+            HotkeyNotice(title, body + "\n" + UiText.T("hotkeyEdit"));
+        }
+
+        private void AddHotkeyIssues(ContextMenuStrip menu)
+        {
+            if (_hotkeys == null) return;
+            var issues = _hotkeys.Entries.Where(k => k.HasIssue).ToArray();
+            if (issues.Length == 0) return;
+            var header = new ToolStripMenuItem("⚠ " + UiText.T("hotkeyIssues") + " (" + issues.Length + ")") { Enabled = false };
+            menu.Items.Add(header);
+            foreach (var issue in issues)
+                menu.Items.Add(new ToolStripMenuItem(Issue(issue).Replace("&", "&&")) { Enabled = false });
+            menu.Items.Add(UiText.T("hotkeyRetry"), null, delegate { _retryHotkeys(); });
+            menu.Items.Add(new ToolStripSeparator());
+        }
+
+        private string Active(string field)
+        {
+            if (_hotkeys == null) return "";
+            var entry = _hotkeys.Entries.FirstOrDefault(k => k.Field == field);
+            return entry == null ? "" : entry.CurrentSpec;
         }
 
         public void CheckRecordings(string folder)
@@ -228,10 +302,11 @@ namespace DshScreenKit
                     header.Enabled = false;
                     menu.Items.Add(header);
                     menu.Items.Add(new ToolStripSeparator());
+                    AddHotkeyIssues(menu);
 
                     ToolStripMenuItem shot = new ToolStripMenuItem(cfg.ScreenshotEnabled ? UiText.T("groupScreenshot") : UiText.T("groupScreenshot") + " · " + UiText.T("heroOff"));
                     shot.Enabled = cfg.ScreenshotEnabled;
-                    if (cfg.ScreenshotEnabled && !string.IsNullOrEmpty(cfg.ScreenshotHotkey)) shot.ShortcutKeyDisplayString = cfg.ScreenshotHotkey;
+                    shot.ShortcutKeyDisplayString = Active("screenshotHotkey");
                     shot.Click += delegate
                     {
                         try { if (_startScreenshot != null) _startScreenshot(); } catch (Exception ex) { Log.Exception("tray screenshot", ex); }
@@ -241,7 +316,7 @@ namespace DshScreenKit
 
                     ToolStripMenuItem pinClip = new ToolStripMenuItem(cfg.ScreenshotEnabled ? UiText.T("pinClipboard") : UiText.T("pinClipboard") + " · " + UiText.T("heroOff"));
                     pinClip.Enabled = cfg.ScreenshotEnabled;
-                    if (cfg.ScreenshotEnabled && !string.IsNullOrEmpty(cfg.PinHotkey)) pinClip.ShortcutKeyDisplayString = cfg.PinHotkey;
+                    pinClip.ShortcutKeyDisplayString = Active("pinHotkey");
                     pinClip.Click += delegate
                     {
                         try { if (_pinFromClipboard != null) _pinFromClipboard(); } catch (Exception ex) { Log.Exception("tray pin clipboard", ex); }
@@ -356,6 +431,7 @@ namespace DshScreenKit
                 }
                 else if (paused) text += " · " + UiText.T("paused");
                 else if (cfg != null && !cfg.Enabled) text += " · " + UiText.T("heroOff");
+                if (_hotkeys != null && _hotkeys.Entries.Any(k => k.HasIssue)) text += " · ⚠ " + UiText.T("hotkeyIssues");
                 if (!ReferenceEquals(_notify.Icon, icon)) _notify.Icon = icon;
                 _notify.Text = text.Length > 63 ? text.Substring(0, 62) + "…" : text;
             }
@@ -394,9 +470,9 @@ namespace DshScreenKit
                     _menu = null;
                 }
                 HelperConfig cfg = _getConfig();
-                TrayMenuWindow m = new TrayMenuWindow(_getPalette(), cfg.Enabled, _isPaused(), cfg.Hotkey,
+                TrayMenuWindow m = new TrayMenuWindow(_getPalette(), cfg.Enabled, _isPaused(), Active("hotkey"),
                     delegate { _togglePause(); }, delegate { _openDsh(); },
-                    cfg.ScreenshotEnabled, cfg.ScreenshotHotkey, delegate { if (_startScreenshot != null) _startScreenshot(); });
+                    cfg.ScreenshotEnabled, Active("screenshotHotkey"), delegate { if (_startScreenshot != null) _startScreenshot(); });
                 m.Closed += delegate
                 {
                     if (ReferenceEquals(_menu, m)) _menu = null;
