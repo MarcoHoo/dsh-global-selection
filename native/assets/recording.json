@@ -1,5 +1,7 @@
 {
   "zh-CN": {
+    "hotkeyLabel": "录屏快捷键",
+    "hotkeyHint": "框选后直接显示录屏工具栏，点击 ▶ 开始录制。留空可关闭快捷键。按 Enter 或移出输入框保存。",
     "qualityLabel": "默认录制清晰度",
     "qualityHint": "下次框选时生效。选择原画时，GIF 使用高清。",
     "settingsTitle": "录屏", "saveDirLabel": "录屏默认保存路径",
@@ -29,6 +31,8 @@
     "busy": "请先结束当前录制。", "stopUnavailable": "无法使用录制控制条、截图热键或托盘，请先启用一种停止方式。"
   },
   "am": {
+    "hotkeyLabel": "የማያ ገጽ ቀረጻ አቋራጭ",
+    "hotkeyHint": "ቦታ ከመረጡ በኋላ የቀረጻ መሣሪያ አሞሌው ይታያል። ለማሰናከል ባዶ ይተዉት።",
     "qualityLabel": "ነባሪ የቀረጻ ጥራት",
     "shot": "ፎቶ",
     "record": "ቪዲዮ",
@@ -50,6 +54,8 @@
     "tray": "ከስርዓት ምናሌው ለአፍታ ያቁሙ ወይም ያቁሙ"
   },
   "ar": {
+    "hotkeyLabel": "اختصار تسجيل الشاشة",
+    "hotkeyHint": "حدّد منطقة لإظهار شريط أدوات التسجيل. اترك الحقل فارغًا لتعطيل الاختصار.",
     "qualityLabel": "جودة التسجيل الافتراضية",
     "shot": "صورة",
     "record": "فيديو",
@@ -71,6 +77,8 @@
     "tray": "أوقف التسجيل مؤقتًا أو أنهه من قائمة علبة النظام"
   },
   "bg-BG": {
+    "hotkeyLabel": "Клавиш за запис на екрана",
+    "hotkeyHint": "Изберете област, за да се покаже лентата за запис. Оставете празно за изключване.",
     "qualityLabel": "Качество на записа по подразбиране",
     "shot": "Снимка",
     "record": "Видео",
@@ -92,6 +100,8 @@
     "tray": "Пауза и спиране от менюто в областта за известия"
   },
   "bn-BD": {
+    "hotkeyLabel": "স্ক্রিন রেকর্ডিংয়ের শর্টকাট",
+    "hotkeyHint": "এলাকা নির্বাচন করলে রেকর্ডিং টুলবার দেখাবে। শর্টকাট বন্ধ করতে ফাঁকা রাখুন।",
     "qualityLabel": "ডিফল্ট রেকর্ডিং মান",
     "shot": "ছবি",
     "record": "ভিডিও",
@@ -113,6 +123,8 @@
     "tray": "সিস্টেম ট্রে থেকে বিরতি দিন বা থামান"
   },
   "bs-BA": {
+    "hotkeyLabel": "Prečica za snimanje ekrana",
+    "hotkeyHint": "Odaberite područje za prikaz alatne trake za snimanje. Ostavite prazno da isključite prečicu.",
     "qualityLabel": "Zadani kvalitet snimanja",
     "shot": "Slika",
     "record": "Video",
@@ -134,6 +146,8 @@
     "tray": "Pauza ili zaustavljanje u sistemskoj traci"
   },
   "ca-ES": {
+    "hotkeyLabel": "Drecera de gravació de pantalla",
+    "hotkeyHint": "Selecciona una àrea per veure la barra de gravació. Deixa el camp en blanc per desactivar la drecera.",
     "qualityLabel": "Qualitat de gravació predeterminada",
     "shot": "Foto",
     "record": "Vídeo",
@@ -155,6 +169,8 @@
     "tray": "Posa en pausa o atura des de la safata del sistema"
   },
   "cs-CZ": {
+    "hotkeyLabel": "Zkratka pro nahrávání obrazovky",
+    "hotkeyHint": "Po výběru oblasti se zobrazí panel nahrávání. Prázdné pole zkratku vypne.",
     "qualityLabel": "Výchozí kvalita záznamu",
     "shot": "Snímek",
     "record": "Video",
@@ -176,6 +192,8 @@
     "tray": "Pozastavení nebo zastavení v nabídce oznamovací oblasti"
   },
   "da-DK": {
+    "hotkeyLabel": "Genvej til skærmoptagelse",
+    "hotkeyHint": "Vælg et område for at se optagelsesværktøjerne. Lad feltet stå tomt for at deaktivere genvejen.",
     "qualityLabel": "Standardkvalitet for optagelser",
     "shot": "Foto",
     "record": "Video",
@@ -197,6 +215,8 @@
     "tray": "Sæt på pause eller stop i proceslinjens menu"
   },
   "de-DE": {
+    "hotkeyLabel": "Tastenkürzel für die Bildschirmaufnahme",
+    "hotkeyHint": "Nach der Bereichsauswahl erscheint die Aufnahmeleiste. Leer lassen, um das Tastenkürzel zu deaktivieren.",
     "qualityLabel": "Standardqualität für Aufnahmen",
     "shot": "Foto",
     "record": "Video",
@@ -218,6 +238,8 @@
     "tray": "Über das Infobereichsmenü pausieren oder stoppen"
   },
   "el-GR": {
+    "hotkeyLabel": "Συντόμευση εγγραφής οθόνης",
+    "hotkeyHint": "Επιλέξτε περιοχή για να εμφανιστεί η γραμμή εγγραφής. Αφήστε το πεδίο κενό για απενεργοποίηση.",
     "qualityLabel": "Προεπιλεγμένη ποιότητα εγγραφής",
     "shot": "Εικόνα",
     "record": "Βίντεο",
@@ -239,6 +261,8 @@
     "tray": "Παύση ή διακοπή από το μενού της περιοχής ειδοποιήσεων"
   },
   "es-419": {
+    "hotkeyLabel": "Atajo de grabación de pantalla",
+    "hotkeyHint": "Selecciona un área para ver la barra de grabación. Deja el campo en blanco para desactivar el atajo.",
     "qualityLabel": "Calidad de grabación predeterminada",
     "shot": "Foto",
     "record": "Video",
@@ -260,6 +284,8 @@
     "tray": "Pausa o detén desde la bandeja del sistema"
   },
   "es-ES": {
+    "hotkeyLabel": "Atajo de grabación de pantalla",
+    "hotkeyHint": "Selecciona un área para ver la barra de grabación. Deja el campo en blanco para desactivar el atajo.",
     "qualityLabel": "Calidad de grabación predeterminada",
     "shot": "Foto",
     "record": "Vídeo",
@@ -281,6 +307,8 @@
     "tray": "Pausa o detén desde la bandeja del sistema"
   },
   "et-EE": {
+    "hotkeyLabel": "Ekraanisalvestuse kiirklahv",
+    "hotkeyHint": "Ala valimisel kuvatakse salvestusriba. Kiirklahvi keelamiseks jäta väli tühjaks.",
     "qualityLabel": "Salvestuse vaikekvaliteet",
     "shot": "Pilt",
     "record": "Video",
@@ -302,6 +330,8 @@
     "tray": "Peata või lõpeta süsteemisalve menüüst"
   },
   "fa": {
+    "hotkeyLabel": "میانبر ضبط صفحه",
+    "hotkeyHint": "با انتخاب ناحیه، نوار ابزار ضبط نمایش داده می‌شود. برای غیرفعال کردن میانبر، کادر را خالی بگذارید.",
     "qualityLabel": "کیفیت پیش‌فرض ضبط",
     "shot": "عکس",
     "record": "ویدیو",
@@ -323,6 +353,8 @@
     "tray": "مکث یا توقف از منوی سینی سیستم"
   },
   "fi-FI": {
+    "hotkeyLabel": "Näytön tallennuksen pikanäppäin",
+    "hotkeyHint": "Valitse alue, niin tallennuspalkki tulee näkyviin. Poista pikanäppäin käytöstä jättämällä kenttä tyhjäksi.",
     "qualityLabel": "Tallennuksen oletuslaatu",
     "shot": "Kuva",
     "record": "Video",
@@ -344,6 +376,8 @@
     "tray": "Keskeytä tai lopeta ilmaisinalueen valikosta"
   },
   "fr-CA": {
+    "hotkeyLabel": "Raccourci d’enregistrement d’écran",
+    "hotkeyHint": "Sélectionnez une zone pour afficher la barre d’enregistrement. Laissez le champ vide pour désactiver le raccourci.",
     "qualityLabel": "Qualité d’enregistrement par défaut",
     "shot": "Photo",
     "record": "Vidéo",
@@ -365,6 +399,8 @@
     "tray": "Menu de la zone de notification pour mettre en pause ou arrêter"
   },
   "fr-FR": {
+    "hotkeyLabel": "Raccourci d’enregistrement d’écran",
+    "hotkeyHint": "Sélectionnez une zone pour afficher la barre d’enregistrement. Laissez le champ vide pour désactiver le raccourci.",
     "qualityLabel": "Qualité d’enregistrement par défaut",
     "shot": "Photo",
     "record": "Vidéo",
@@ -386,6 +422,8 @@
     "tray": "Menu de la zone de notification pour mettre en pause ou arrêter"
   },
   "gu-IN": {
+    "hotkeyLabel": "સ્ક્રીન રેકોર્ડિંગ શૉર્ટકટ",
+    "hotkeyHint": "વિસ્તાર પસંદ કરતાં રેકોર્ડિંગ ટૂલબાર દેખાશે. શૉર્ટકટ બંધ કરવા ખાલી રાખો.",
     "qualityLabel": "ડિફૉલ્ટ રેકોર્ડિંગ ગુણવત્તા",
     "shot": "ફોટો",
     "record": "વિડિયો",
@@ -407,6 +445,8 @@
     "tray": "સિસ્ટમ ટ્રેમાંથી વિરામ આપો કે રોકો"
   },
   "hi-IN": {
+    "hotkeyLabel": "स्क्रीन रिकॉर्डिंग का शॉर्टकट",
+    "hotkeyHint": "क्षेत्र चुनने पर रिकॉर्डिंग टूलबार दिखेगा। शॉर्टकट बंद करने के लिए खाली छोड़ें।",
     "qualityLabel": "रिकॉर्डिंग की डिफ़ॉल्ट गुणवत्ता",
     "shot": "फ़ोटो",
     "record": "वीडियो",
@@ -428,6 +468,8 @@
     "tray": "सिस्टम ट्रे से रिकॉर्डिंग रोकें या समाप्त करें"
   },
   "hi-Latn": {
+    "hotkeyLabel": "Screen recording ka shortcut",
+    "hotkeyHint": "Area chunte hi recording toolbar dikhega. Shortcut band karne ke liye khaali chhodein.",
     "qualityLabel": "Default recording quality",
     "shot": "Photo",
     "record": "Video",
@@ -449,6 +491,8 @@
     "tray": "System tray se pause ya stop karein"
   },
   "hr-HR": {
+    "hotkeyLabel": "Prečac za snimanje zaslona",
+    "hotkeyHint": "Nakon odabira područja prikazuje se alatna traka za snimanje. Ostavite prazno za isključivanje prečaca.",
     "qualityLabel": "Zadana kvaliteta snimanja",
     "shot": "Slika",
     "record": "Video",
@@ -470,6 +514,8 @@
     "tray": "Pauzirajte ili zaustavite u području obavijesti"
   },
   "hu-HU": {
+    "hotkeyLabel": "Képernyőfelvétel gyorsbillentyűje",
+    "hotkeyHint": "A terület kijelölésekor megjelenik a felvételi eszköztár. A letiltáshoz hagyja üresen.",
     "qualityLabel": "Alapértelmezett felvételi minőség",
     "shot": "Kép",
     "record": "Videó",
@@ -491,6 +537,8 @@
     "tray": "Szüneteltetés vagy leállítás a tálca menüjéből"
   },
   "hy-AM": {
+    "hotkeyLabel": "Էկրանի ձայնագրման ստեղնաշարային դյուրանցում",
+    "hotkeyHint": "Ընտրեք տարածքը՝ ձայնագրման գործիքագոտին բացելու համար։ Անջատելու համար դաշտը թողեք դատարկ։",
     "qualityLabel": "Ձայնագրման լռելյայն որակ",
     "shot": "Նկար",
     "record": "Տեսանյութ",
@@ -512,6 +560,8 @@
     "tray": "Դադար կամ կանգ՝ համակարգի ընտրացանկից"
   },
   "id-ID": {
+    "hotkeyLabel": "Pintasan perekaman layar",
+    "hotkeyHint": "Pilih area untuk menampilkan bilah perekaman. Kosongkan untuk menonaktifkan pintasan.",
     "qualityLabel": "Kualitas rekaman default",
     "shot": "Foto",
     "record": "Video",
@@ -533,6 +583,8 @@
     "tray": "Jeda atau hentikan melalui baki sistem"
   },
   "is-IS": {
+    "hotkeyLabel": "Flýtilykill fyrir skjáupptöku",
+    "hotkeyHint": "Veldu svæði til að sýna upptökustikuna. Skildu reitinn eftir auðan til að slökkva á flýtilyklinum.",
     "qualityLabel": "Sjálfgefin upptökugæði",
     "shot": "Mynd",
     "record": "Myndskeið",
@@ -554,6 +606,8 @@
     "tray": "Gera hlé eða stöðva í valmynd tilkynningasvæðisins"
   },
   "it-IT": {
+    "hotkeyLabel": "Scorciatoia per registrare lo schermo",
+    "hotkeyHint": "Seleziona un’area per mostrare la barra di registrazione. Lascia vuoto per disattivare la scorciatoia.",
     "qualityLabel": "Qualità di registrazione predefinita",
     "shot": "Foto",
     "record": "Video",
@@ -575,6 +629,8 @@
     "tray": "Pausa o arresto dal menu nell’area di notifica"
   },
   "ja-JP": {
+    "hotkeyLabel": "画面録画のショートカット",
+    "hotkeyHint": "範囲を選択すると録画ツールバーが表示されます。▶ をクリックして録画を開始します。空欄にするとショートカットが無効になります。",
     "qualityLabel": "録画の初期画質",
     "shot": "撮影",
     "record": "録画",
@@ -596,6 +652,8 @@
     "tray": "トレイメニューで一時停止または停止できます"
   },
   "ka-GE": {
+    "hotkeyLabel": "ეკრანის ჩაწერის მალსახმობი",
+    "hotkeyHint": "აირჩიეთ არე ჩაწერის პანელის გამოსაჩენად. მალსახმობის გასათიშად ველი ცარიელი დატოვეთ.",
     "qualityLabel": "ჩაწერის ნაგულისხმევი ხარისხი",
     "shot": "სურათი",
     "record": "ვიდეო",
@@ -617,6 +675,8 @@
     "tray": "პაუზა ან შეჩერება სისტემური მენიუდან"
   },
   "kk": {
+    "hotkeyLabel": "Экранды жазу пернелер тіркесімі",
+    "hotkeyHint": "Аймақты таңдағанда жазу тақтасы ашылады. Өшіру үшін бос қалдырыңыз.",
     "qualityLabel": "Әдепкі жазба сапасы",
     "shot": "Сурет",
     "record": "Бейне",
@@ -638,6 +698,8 @@
     "tray": "Жүйелік науа мәзірінен кідірту немесе тоқтату"
   },
   "kn-IN": {
+    "hotkeyLabel": "ಸ್ಕ್ರೀನ್ ರೆಕಾರ್ಡಿಂಗ್ ಶಾರ್ಟ್‌ಕಟ್",
+    "hotkeyHint": "ಪ್ರದೇಶ ಆಯ್ಕೆ ಮಾಡಿದಾಗ ರೆಕಾರ್ಡಿಂಗ್ ಟೂಲ್‌ಬಾರ್ ಕಾಣಿಸುತ್ತದೆ. ಶಾರ್ಟ್‌ಕಟ್ ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲು ಖಾಲಿ ಬಿಡಿ.",
     "qualityLabel": "ಡೀಫಾಲ್ಟ್ ರೆಕಾರ್ಡಿಂಗ್ ಗುಣಮಟ್ಟ",
     "shot": "ಚಿತ್ರ",
     "record": "ವೀಡಿಯೊ",
@@ -659,6 +721,8 @@
     "tray": "ಸಿಸ್ಟಂ ಟ್ರೇಯಿಂದ ವಿರಾಮ ನೀಡಿ ಅಥವಾ ನಿಲ್ಲಿಸಿ"
   },
   "ko-KR": {
+    "hotkeyLabel": "화면 녹화 단축키",
+    "hotkeyHint": "영역을 선택하면 녹화 도구 모음이 표시됩니다. ▶ 버튼을 눌러 녹화를 시작하세요. 비워 두면 단축키가 비활성화됩니다.",
     "qualityLabel": "기본 녹화 화질",
     "shot": "캡처",
     "record": "녹화",
@@ -680,6 +744,8 @@
     "tray": "트레이 메뉴에서 일시 중지하거나 중지할 수 있습니다"
   },
   "lt": {
+    "hotkeyLabel": "Ekrano įrašymo spartieji klavišai",
+    "hotkeyHint": "Pasirinkus sritį rodoma įrašymo juosta. Norėdami išjungti, palikite lauką tuščią.",
     "qualityLabel": "Numatytoji įrašymo kokybė",
     "shot": "Vaizdas",
     "record": "Įrašas",
@@ -701,6 +767,8 @@
     "tray": "Pristabdykite arba sustabdykite pranešimų srities meniu"
   },
   "lv-LV": {
+    "hotkeyLabel": "Ekrāna ierakstīšanas īsinājumtaustiņš",
+    "hotkeyHint": "Pēc apgabala atlases parādās ierakstīšanas josla. Lai atspējotu, atstājiet lauku tukšu.",
     "qualityLabel": "Noklusējuma ieraksta kvalitāte",
     "shot": "Attēls",
     "record": "Video",
@@ -722,6 +790,8 @@
     "tray": "Pauze vai apturēšana sistēmas teknes izvēlnē"
   },
   "mk-MK": {
+    "hotkeyLabel": "Кратенка за снимање на екранот",
+    "hotkeyHint": "Изберете област за да се прикаже лентата за снимање. Оставете празно за да ја исклучите кратенката.",
     "qualityLabel": "Стандарден квалитет на снимање",
     "shot": "Слика",
     "record": "Видео",
@@ -743,6 +813,8 @@
     "tray": "Пауза или запирање од системската лента"
   },
   "ml": {
+    "hotkeyLabel": "സ്ക്രീൻ റെക്കോർഡിങ് കുറുക്കുവഴി",
+    "hotkeyHint": "ഒരു ഭാഗം തിരഞ്ഞെടുത്താൽ റെക്കോർഡിങ് ടൂൾബാർ കാണാം. കുറുക്കുവഴി ഒഴിവാക്കാൻ ശൂന്യമാക്കുക.",
     "qualityLabel": "ഡിഫോൾട്ട് റെക്കോർഡിംഗ് നിലവാരം",
     "shot": "ചിത്രം",
     "record": "വീഡിയോ",
@@ -764,6 +836,8 @@
     "tray": "സിസ്റ്റം ട്രേയിൽ നിന്ന് ഇടവേള എടുക്കുക അല്ലെങ്കിൽ നിർത്തുക"
   },
   "mn": {
+    "hotkeyLabel": "Дэлгэц бичих товчны хослол",
+    "hotkeyHint": "Хэсгийг сонгоход бичлэгийн самбар гарна. Идэвхгүй болгохын тулд хоосон үлдээнэ үү.",
     "qualityLabel": "Бичлэгийн үндсэн чанар",
     "shot": "Зураг",
     "record": "Видео",
@@ -785,6 +859,8 @@
     "tray": "Системийн цэснээс түр зогсоох эсвэл зогсоох"
   },
   "mr-IN": {
+    "hotkeyLabel": "स्क्रीन रेकॉर्डिंग शॉर्टकट",
+    "hotkeyHint": "भाग निवडल्यावर रेकॉर्डिंग टूलबार दिसेल. शॉर्टकट बंद करण्यासाठी रिकामे ठेवा.",
     "qualityLabel": "रेकॉर्डिंगची डीफॉल्ट गुणवत्ता",
     "shot": "फोटो",
     "record": "व्हिडिओ",
@@ -806,6 +882,8 @@
     "tray": "सिस्टम ट्रेवरून विराम द्या किंवा थांबवा"
   },
   "ms-MY": {
+    "hotkeyLabel": "Pintasan rakaman skrin",
+    "hotkeyHint": "Pilih kawasan untuk memaparkan bar alat rakaman. Biarkan kosong untuk melumpuhkan pintasan.",
     "qualityLabel": "Kualiti rakaman lalai",
     "shot": "Foto",
     "record": "Video",
@@ -827,6 +905,8 @@
     "tray": "Jeda atau hentikan melalui dulang sistem"
   },
   "my-MM": {
+    "hotkeyLabel": "မျက်နှာပြင် မှတ်တမ်းတင်ရန် ဖြတ်လမ်းခလုတ်",
+    "hotkeyHint": "ဧရိယာရွေးပြီးလျှင် မှတ်တမ်းတင်ကိရိယာဘား ပေါ်လာပါမည်။ ဖြတ်လမ်းကိုပိတ်ရန် ကွက်လပ်ထားပါ။",
     "qualityLabel": "မူရင်း မှတ်တမ်းတင်အရည်အသွေး",
     "shot": "ပုံ",
     "record": "ဗီဒီယို",
@@ -848,6 +928,8 @@
     "tray": "စနစ်မီနူးမှ ခဏရပ်နိုင် သို့မဟုတ် ရပ်နိုင်သည်"
   },
   "nb-NO": {
+    "hotkeyLabel": "Hurtigtast for skjermopptak",
+    "hotkeyHint": "Velg et område for å vise opptakslinjen. La feltet stå tomt for å deaktivere hurtigtasten.",
     "qualityLabel": "Standard opptakskvalitet",
     "shot": "Bilde",
     "record": "Video",
@@ -869,6 +951,8 @@
     "tray": "Sett på pause eller stopp i systemstatusfeltet"
   },
   "nl-NL": {
+    "hotkeyLabel": "Sneltoets voor schermopname",
+    "hotkeyHint": "Selecteer een gebied om de opnamebalk te openen. Laat het veld leeg om de sneltoets uit te schakelen.",
     "qualityLabel": "Standaardopnamekwaliteit",
     "shot": "Foto",
     "record": "Video",
@@ -890,6 +974,8 @@
     "tray": "Pauzeren of stoppen via het systeemvak"
   },
   "pa": {
+    "hotkeyLabel": "ਸਕ੍ਰੀਨ ਰਿਕਾਰਡਿੰਗ ਸ਼ਾਰਟਕੱਟ",
+    "hotkeyHint": "ਖੇਤਰ ਚੁਣਨ ਮਗਰੋਂ ਰਿਕਾਰਡਿੰਗ ਟੂਲਬਾਰ ਦਿਸੇਗੀ। ਸ਼ਾਰਟਕੱਟ ਬੰਦ ਕਰਨ ਲਈ ਖਾਲੀ ਛੱਡੋ।",
     "qualityLabel": "ਪੂਰਵ-ਨਿਰਧਾਰਤ ਰਿਕਾਰਡਿੰਗ ਗੁਣਵੱਤਾ",
     "shot": "ਫੋਟੋ",
     "record": "ਵੀਡੀਓ",
@@ -911,6 +997,8 @@
     "tray": "ਸਿਸਟਮ ਟਰੇ ਤੋਂ ਵਿਰਾਮ ਦਿਓ ਜਾਂ ਰੋਕੋ"
   },
   "pl-PL": {
+    "hotkeyLabel": "Skrót nagrywania ekranu",
+    "hotkeyHint": "Po zaznaczeniu obszaru pojawi się pasek nagrywania. Pozostaw pole puste, aby wyłączyć skrót.",
     "qualityLabel": "Domyślna jakość nagrywania",
     "shot": "Zdjęcie",
     "record": "Wideo",
@@ -932,6 +1020,8 @@
     "tray": "Wstrzymaj lub zatrzymaj w menu zasobnika"
   },
   "pt-BR": {
+    "hotkeyLabel": "Atalho de gravação de tela",
+    "hotkeyHint": "Selecione uma área para abrir a barra de gravação. Deixe em branco para desativar o atalho.",
     "qualityLabel": "Qualidade de gravação padrão",
     "shot": "Foto",
     "record": "Vídeo",
@@ -953,6 +1043,8 @@
     "tray": "Pause ou pare pelo menu da bandeja do sistema"
   },
   "pt-PT": {
+    "hotkeyLabel": "Atalho de gravação do ecrã",
+    "hotkeyHint": "Selecione uma área para abrir a barra de gravação. Deixe em branco para desativar o atalho.",
     "qualityLabel": "Qualidade de gravação predefinida",
     "shot": "Foto",
     "record": "Vídeo",
@@ -974,6 +1066,8 @@
     "tray": "Pause ou pare no menu da área de notificação"
   },
   "ro-RO": {
+    "hotkeyLabel": "Comandă rapidă pentru înregistrarea ecranului",
+    "hotkeyHint": "Selectați o zonă pentru a afișa bara de înregistrare. Lăsați câmpul gol pentru dezactivare.",
     "qualityLabel": "Calitatea implicită a înregistrării",
     "shot": "Poză",
     "record": "Video",
@@ -995,6 +1089,8 @@
     "tray": "Întrerupe sau oprește din zona de notificare"
   },
   "ru-RU": {
+    "hotkeyLabel": "Горячая клавиша записи экрана",
+    "hotkeyHint": "После выделения области появится панель записи. Оставьте поле пустым, чтобы отключить сочетание клавиш.",
     "qualityLabel": "Качество записи по умолчанию",
     "shot": "Снимок",
     "record": "Видео",
@@ -1016,6 +1112,8 @@
     "tray": "Пауза и остановка в меню системного трея"
   },
   "sk-SK": {
+    "hotkeyLabel": "Skratka na nahrávanie obrazovky",
+    "hotkeyHint": "Po výbere oblasti sa zobrazí panel nahrávania. Skratku vypnete ponechaním prázdneho poľa.",
     "qualityLabel": "Predvolená kvalita nahrávania",
     "shot": "Snímka",
     "record": "Video",
@@ -1037,6 +1135,8 @@
     "tray": "Pozastavenie alebo zastavenie v ponuke oblasti oznámení"
   },
   "sl-SI": {
+    "hotkeyLabel": "Bližnjica za snemanje zaslona",
+    "hotkeyHint": "Po izbiri območja se prikaže vrstica za snemanje. Polje pustite prazno, da izklopite bližnjico.",
     "qualityLabel": "Privzeta kakovost snemanja",
     "shot": "Slika",
     "record": "Video",
@@ -1058,6 +1158,8 @@
     "tray": "Začasno ustavite ali končajte v meniju sistemske vrstice"
   },
   "so-SO": {
+    "hotkeyLabel": "Gaabiyaha duubista shaashadda",
+    "hotkeyHint": "Dooro aag si aad u aragto qalabka duubista. Bannee si aad u damiso gaabiyaha.",
     "qualityLabel": "Tayada duubista ee caadiga ah",
     "shot": "Sawir",
     "record": "Fiidiyow",
@@ -1079,6 +1181,8 @@
     "tray": "Hakad geli ama jooji adigoo adeegsanaya liiska nidaamka"
   },
   "sq-AL": {
+    "hotkeyLabel": "Shkurtorja për regjistrimin e ekranit",
+    "hotkeyHint": "Zgjidhni një zonë që të shfaqet shiriti i regjistrimit. Lëreni bosh për ta çaktivizuar.",
     "qualityLabel": "Cilësia e parazgjedhur e regjistrimit",
     "shot": "Foto",
     "record": "Video",
@@ -1100,6 +1204,8 @@
     "tray": "Ndalo përkohësisht ose përfundo te shiriti i sistemit"
   },
   "sr-RS": {
+    "hotkeyLabel": "Пречица за снимање екрана",
+    "hotkeyHint": "Изаберите област да бисте приказали траку за снимање. Оставите празно да искључите пречицу.",
     "qualityLabel": "Подразумевани квалитет снимања",
     "shot": "Слика",
     "record": "Видео",
@@ -1121,6 +1227,8 @@
     "tray": "Пауза или заустављање на системској траци"
   },
   "sv-SE": {
+    "hotkeyLabel": "Kortkommando för skärminspelning",
+    "hotkeyHint": "Markera ett område för att visa inspelningsfältet. Lämna tomt för att inaktivera kortkommandot.",
     "qualityLabel": "Standardkvalitet för inspelning",
     "shot": "Bild",
     "record": "Video",
@@ -1142,6 +1250,8 @@
     "tray": "Pausa eller stoppa i meddelandefältets meny"
   },
   "sw-TZ": {
+    "hotkeyLabel": "Njia ya mkato ya kurekodi skrini",
+    "hotkeyHint": "Chagua eneo ili kuonyesha upau wa kurekodi. Acha wazi ili kuzima njia ya mkato.",
     "qualityLabel": "Ubora chaguomsingi wa kurekodi",
     "shot": "Picha",
     "record": "Video",
@@ -1163,6 +1273,8 @@
     "tray": "Sitisha au simamisha kwenye menyu ya mfumo"
   },
   "ta-IN": {
+    "hotkeyLabel": "திரைப் பதிவுக்கான குறுக்குவிசை",
+    "hotkeyHint": "பகுதியைத் தேர்ந்தெடுத்ததும் பதிவுக் கருவிப்பட்டி தோன்றும். குறுக்குவிசையை முடக்கக் காலியாக விடவும்.",
     "qualityLabel": "இயல்புநிலை பதிவுத் தரம்",
     "shot": "படம்",
     "record": "வீடியோ",
@@ -1184,6 +1296,8 @@
     "tray": "கணினித் தட்டில் இடைநிறுத்தலாம் அல்லது நிறுத்தலாம்"
   },
   "te-IN": {
+    "hotkeyLabel": "స్క్రీన్ రికార్డింగ్ సత్వరమార్గం",
+    "hotkeyHint": "ప్రాంతాన్ని ఎంచుకున్నప్పుడు రికార్డింగ్ టూల్‌బార్ కనిపిస్తుంది. సత్వరమార్గాన్ని నిలిపివేయడానికి ఖాళీగా ఉంచండి.",
     "qualityLabel": "డిఫాల్ట్ రికార్డింగ్ నాణ్యత",
     "shot": "చిత్రం",
     "record": "వీడియో",
@@ -1205,6 +1319,8 @@
     "tray": "సిస్టమ్ ట్రేలో విరామం ఇవ్వండి లేదా ఆపండి"
   },
   "th-TH": {
+    "hotkeyLabel": "ปุ่มลัดบันทึกหน้าจอ",
+    "hotkeyHint": "เลือกพื้นที่เพื่อแสดงแถบเครื่องมือบันทึก เว้นว่างไว้เพื่อปิดปุ่มลัด",
     "qualityLabel": "คุณภาพการบันทึกเริ่มต้น",
     "shot": "ภาพ",
     "record": "วิดีโอ",
@@ -1226,6 +1342,8 @@
     "tray": "พักหรือหยุดจากเมนูถาดระบบ"
   },
   "tl": {
+    "hotkeyLabel": "Shortcut sa pag-record ng screen",
+    "hotkeyHint": "Pumili ng bahagi para makita ang toolbar ng pag-record. Iwang blangko para i-disable ang shortcut.",
     "qualityLabel": "Default na kalidad ng pag-record",
     "shot": "Kuha",
     "record": "Video",
@@ -1247,6 +1365,8 @@
     "tray": "I-pause o ihinto sa system tray"
   },
   "tr-TR": {
+    "hotkeyLabel": "Ekran kaydı kısayolu",
+    "hotkeyHint": "Bir alan seçtiğinizde kayıt araç çubuğu görünür. Kısayolu devre dışı bırakmak için boş bırakın.",
     "qualityLabel": "Varsayılan kayıt kalitesi",
     "shot": "Resim",
     "record": "Video",
@@ -1268,6 +1388,8 @@
     "tray": "Sistem tepsisi menüsünden duraklatın veya durdurun"
   },
   "uk-UA": {
+    "hotkeyLabel": "Гаряча клавіша запису екрана",
+    "hotkeyHint": "Після вибору області з’явиться панель запису. Залиште поле порожнім, щоб вимкнути сполучення клавіш.",
     "qualityLabel": "Якість запису за замовчуванням",
     "shot": "Знімок",
     "record": "Відео",
@@ -1289,6 +1411,8 @@
     "tray": "Пауза й зупинка в меню системного трея"
   },
   "ur": {
+    "hotkeyLabel": "اسکرین ریکارڈنگ کا شارٹ کٹ",
+    "hotkeyHint": "حصہ منتخب کرنے پر ریکارڈنگ ٹول بار ظاہر ہو گی۔ شارٹ کٹ بند کرنے کے لیے خالی چھوڑ دیں۔",
     "qualityLabel": "ریکارڈنگ کا ڈیفالٹ معیار",
     "shot": "تصویر",
     "record": "ویڈیو",
@@ -1310,6 +1434,8 @@
     "tray": "سسٹم ٹرے سے وقفہ دیں یا روکیں"
   },
   "vi-VN": {
+    "hotkeyLabel": "Phím tắt quay màn hình",
+    "hotkeyHint": "Chọn vùng để hiện thanh công cụ quay. Để trống để tắt phím tắt.",
     "qualityLabel": "Chất lượng ghi mặc định",
     "shot": "Ảnh",
     "record": "Video",
@@ -1331,6 +1457,8 @@
     "tray": "Tạm dừng hoặc dừng từ khay hệ thống"
   },
   "zh-HK": {
+    "hotkeyLabel": "螢幕錄影快捷鍵",
+    "hotkeyHint": "框選後直接顯示錄影工具列，按 ▶ 開始錄影。留空可停用快捷鍵。按 Enter 或移出輸入框即可儲存。",
     "qualityLabel": "預設錄影清晰度",
     "qualityHint": "下次開啟選區時生效。選擇原畫時，GIF 使用高清。",
     "settingsTitle": "螢幕錄影",
@@ -1404,6 +1532,8 @@
     "stopUnavailable": "無法使用控制列、截圖快捷鍵或系統匣，請先啟用一種停止方式。"
   },
   "zh-TW": {
+    "hotkeyLabel": "螢幕錄影快捷鍵",
+    "hotkeyHint": "框選後直接顯示錄影工具列，按 ▶ 開始錄影。留空可停用快捷鍵。按 Enter 或移出輸入框即可儲存。",
     "qualityLabel": "預設錄影畫質",
     "qualityHint": "下次開啟選區時生效。選擇原畫時，GIF 使用高清。",
     "settingsTitle": "螢幕錄影",
@@ -1477,6 +1607,8 @@
     "stopUnavailable": "無法使用控制列、截圖快捷鍵或系統匣，請先啟用一種停止方式。"
   },
   "en-US": {
+    "hotkeyLabel": "Recording hotkey",
+    "hotkeyHint": "Select an area to open the recording toolbar. Click ▶ to start. Clear to disable the shortcut. Press Enter or leave the field to save.",
     "qualityLabel": "Default recording quality",
     "qualityHint": "Applies to new selections. When you choose Full, GIF uses HD.",
     "settingsTitle": "Screen recording", "saveDirLabel": "Recording save folder",

@@ -59,6 +59,7 @@ export const DEFAULTS = Object.freeze({
   screenshotTextFontSize: SCREENSHOT_TEXT_FONT_SIZE_DEFAULT,
   screenshotTextFontFamily: 'Microsoft YaHei UI',
   pinSaveDir: '',
+  recordingHotkey: 'Alt+R',
   recordingSaveDir: '',
   recordingQuality: 'high',
   pinHotkey: 'Alt+W',
@@ -109,6 +110,7 @@ export function normalizeConfig(raw) {
       : DEFAULTS.screenshotTextFontSize,
     screenshotTextFontFamily: stringValue(input.screenshotTextFontFamily, DEFAULTS.screenshotTextFontFamily).trim().slice(0, 100) || DEFAULTS.screenshotTextFontFamily,
     pinSaveDir: stringValue(input.pinSaveDir, DEFAULTS.pinSaveDir).trim().slice(0, 500),
+    recordingHotkey: stringValue(input.recordingHotkey, DEFAULTS.recordingHotkey).trim().slice(0, 80),
     recordingSaveDir: stringValue(input.recordingSaveDir, DEFAULTS.recordingSaveDir).trim(),
     recordingQuality: RECORDING_QUALITY_VALUES.includes(input.recordingQuality)
       ? input.recordingQuality : DEFAULTS.recordingQuality,
@@ -143,6 +145,7 @@ export function helperConfig(config) {
     screenshotTextFontSize: c.screenshotTextFontSize,
     screenshotTextFontFamily: c.screenshotTextFontFamily,
     pinSaveDir: c.pinSaveDir,
+    recordingHotkey: c.recordingHotkey,
     recordingSaveDir: c.recordingSaveDir,
     recordingQuality: c.recordingQuality,
     pinHotkey: c.pinHotkey,

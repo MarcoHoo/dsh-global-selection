@@ -1,4 +1,4 @@
-// ScreenshotController.cs - M1 screenshot session lifecycle: Alt+Q/tray entry,
+// ScreenshotController.cs - shared selection lifecycle: Alt+Q, Alt+R and tray entry,
 // frozen-frame overlay, clipboard capture, PNG save and hotkey config.
 using System;
 using System.Collections.Generic;
@@ -18,6 +18,7 @@ namespace DshScreenKit
         private readonly Action<string, string> _notify;
         private readonly Dispatcher _dispatcher;
         private readonly HotkeyManager _hotkey;
+        private readonly HotkeyManager _recordingHotkey;
         private readonly DispatcherTimer _trayTimer;
         private readonly DesktopDuplication _duplication = new DesktopDuplication();
         internal Func<DesktopDuplication, ScreenCaptureSnapshot> Capture = ScreenCaptureService.CaptureVirtualScreen;
@@ -50,9 +51,11 @@ namespace DshScreenKit
             _notify = notify;
             _dispatcher = Dispatcher.CurrentDispatcher;
             _hotkey = new HotkeyManager();
-            _hotkey.Pressed += delegate { OnHotkey(); };
+            _hotkey.Pressed += delegate { OnHotkey(false); };
+            _recordingHotkey = new HotkeyManager();
+            _recordingHotkey.Pressed += delegate { OnHotkey(true); };
             Recording = new RecordingController(host,
-                delegate { return IsHotkeyRegistered ? _cfg.ScreenshotHotkey : ""; },
+                RecordingStopHotkey,
                 delegate { _selection.EndScreenshotSession(); }, notify);
             _trayTimer = new DispatcherTimer();
             _trayTimer.Tick += delegate { _trayTimer.Stop(); StartSession("tray"); };
@@ -85,17 +88,15 @@ namespace DshScreenKit
                 }
                 bool changed = !_hotkeyInitialized || previous == null
                     || !string.Equals(previous.ScreenshotHotkey ?? "", _cfg.ScreenshotHotkey ?? "", StringComparison.Ordinal)
+                    || !string.Equals(previous.RecordingHotkey ?? "", _cfg.RecordingHotkey ?? "", StringComparison.Ordinal)
                     || previous.ScreenshotEnabled != _cfg.ScreenshotEnabled;
                 if (changed)
                 {
                     _hotkeyInitialized = true;
-                    string spec = _cfg.ScreenshotEnabled ? (_cfg.ScreenshotHotkey ?? "") : "";
-                    bool ok = _hotkey.Apply(spec);
-                    if (!ok && spec.Trim().Length > 0)
-                    {
-                        try { _host.SendLog("warn", "screenshot hotkey unavailable: " + spec); } catch { }
-                        if (_notify != null) _notify("DSH " + UiText.T("groupScreenshot"), UiText.Shortcut("hotkeyBusy", spec));
-                    }
+                    // Release both old bindings before applying a swap. Screenshot keeps priority on duplicates.
+                    if (_recordingHotkey.IsRegistered) _recordingHotkey.Apply("");
+                    ApplyShortcut(_hotkey, _cfg.ScreenshotHotkey, false);
+                    ApplyShortcut(_recordingHotkey, _cfg.RecordingHotkey, true);
                 }
                 if (!_cfg.ScreenshotEnabled && Recording.Active) Recording.Disable();
                 else if (!_cfg.ScreenshotEnabled && _overlay != null)
@@ -109,7 +110,22 @@ namespace DshScreenKit
             catch (Exception ex) { Log.Exception("screenshot apply config", ex); }
         }
 
-        private void OnHotkey()
+        private void ApplyShortcut(HotkeyManager key, string spec, bool video)
+        {
+            if (key.Apply(_cfg.ScreenshotEnabled ? spec : "")) return;
+            if (_host != null) _host.SendLog("warn", (video ? "recording" : "screenshot") + " hotkey unavailable: " + spec);
+            if (_notify != null) _notify("DSH " + (video ? UiText.Rec("settingsTitle") : UiText.T("groupScreenshot")),
+                UiText.Shortcut("hotkeyBusy", spec));
+        }
+
+        private string RecordingStopHotkey()
+        {
+            if (_recordingHotkey.IsRegistered && (_lastTrigger == "recording-hotkey" || !IsHotkeyRegistered))
+                return _recordingHotkey.CurrentSpec;
+            return IsHotkeyRegistered ? _hotkey.CurrentSpec : "";
+        }
+
+        internal void OnHotkey(bool video)
         {
             try
             {
@@ -120,7 +136,7 @@ namespace DshScreenKit
                     if (!_overlay.HandleRecordingCancel()) CancelSession("hotkey-toggle");
                     return;
                 }
-                StartSession("hotkey");
+                StartSession(video ? "recording-hotkey" : "hotkey", video);
             }
             catch (Exception ex) { Log.Exception("screenshot hotkey", ex); }
         }
@@ -147,7 +163,7 @@ namespace DshScreenKit
         // ------------------------------------------------------------------
         // session start / finish
         // ------------------------------------------------------------------
-        private void StartSession(string trigger)
+        private void StartSession(string trigger, bool startInVideoMode = false)
         {
             if (_disposed || _busy || !_cfg.ScreenshotEnabled || IsActive) return;
             var started = System.Diagnostics.Stopwatch.StartNew();
@@ -172,7 +188,8 @@ namespace DshScreenKit
                 _lastError = "";
                 Palette p = Theme.Resolve(_cfg.Appearance);
                 ScreenshotOverlayWindow w = new ScreenshotOverlayWindow(snap.Image, snap.Bounds, p, _cfg.ScreenshotAutoCopy,
-                    _cfg.ScreenshotStrokeWidth, _cfg.ScreenshotTextFontSize, _cfg.ScreenshotTextFontFamily, _cfg.DefaultRecordingQuality);
+                    _cfg.ScreenshotStrokeWidth, _cfg.ScreenshotTextFontSize, _cfg.ScreenshotTextFontFamily,
+                    _cfg.DefaultRecordingQuality, startInVideoMode);
                 w.CopyRequested += delegate { OnCopyRequested(); };
                 w.SaveRequested += delegate { OnSaveRequested(); };
                 w.PinRequested += delegate { OnPinRequested(); };
@@ -587,6 +604,9 @@ namespace DshScreenKit
             d["hotkey"] = _cfg.ScreenshotHotkey;
             d["hotkeyRegistered"] = IsHotkeyRegistered;
             d["hotkeyError"] = HotkeyError;
+            d["recordingHotkey"] = _cfg.RecordingHotkey;
+            d["recordingHotkeyRegistered"] = _recordingHotkey.IsRegistered;
+            d["recordingHotkeyError"] = _recordingHotkey.LastError;
             d["autoCopy"] = _cfg.ScreenshotAutoCopy;
             d["configuredStrokeWidth"] = _cfg.ScreenshotStrokeWidth;
             d["configuredTextFontSizePx"] = _cfg.ScreenshotTextFontSize;
@@ -697,6 +717,7 @@ namespace DshScreenKit
             try { Recording.Dispose(); } catch (Exception ex) { Log.Exception("dispose recording", ex); }
             try { if (_overlay != null) { ScreenshotOverlayWindow w = _overlay; w.CloseSilently(); FinishSession(w); } } catch { }
             try { if (_hotkey != null) _hotkey.Dispose(); } catch { }
+            try { _recordingHotkey.Dispose(); } catch { }
             _duplication.Dispose();
             Log.Info("screenshot controller disposed");
         }

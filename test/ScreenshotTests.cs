@@ -1,6 +1,6 @@
 // Compiled alongside native/src by native/build.ps1 -TestScreenshots.
-// Uses synthetic pixels only. Does not show a window, read the desktop, touch
-// the clipboard, register global hotkeys, or start the helper.
+// Uses synthetic pixels only. Set DSH_TEST_PIN_UI=1 on a test desktop to
+// exercise real pin windows. The default suite does not show any windows.
 using System;
 using System.IO;
 using System.Runtime.CompilerServices;
@@ -24,6 +24,12 @@ namespace DshScreenKit
             try
             {
                 var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                if (Environment.GetEnvironmentVariable("DSH_TEST_PIN_UI") == "1")
+                {
+                    TestPinRecallWindows();
+                    app.Shutdown();
+                    return 0;
+                }
                 TestToolbarTimeout();
                 TestLanguages();
                 TestPinZoom();
@@ -288,6 +294,18 @@ namespace DshScreenKit
 
         private static void TestPinPlacement()
         {
+            var workArea = new Native.RECT { Left = -1920, Top = 400, Right = 0, Bottom = 1440 };
+            var centered = PinPlacement.Centered(new Native.POINT(-900, 800), workArea, 301, 151);
+            Require(centered.X == -1050 && centered.Y == 725, "center odd-sized image on the current pointer");
+            var topLeft = PinPlacement.Centered(new Native.POINT(-1919, 401), workArea, 800, 450);
+            Require(topLeft.X == -1920 && topLeft.Y == 400, "keep image inside top and left edges");
+            var bottomRight = PinPlacement.Centered(new Native.POINT(-1, 1460), workArea, 800, 450);
+            Require(bottomRight.X == -800 && bottomRight.Y == 990, "avoid adjacent monitor and taskbar");
+            var wide = PinPlacement.Centered(new Native.POINT(-960, 420), workArea, 2560, 600);
+            Require(wide.X == -2240 && wide.Y == 400, "oversized width stays centered if it covers work area");
+            var large = PinPlacement.Centered(new Native.POINT(-1, 401), workArea, 2560, 1500);
+            Require(large.X == -1920 && large.Y == -60, "maximize visible pixels of oversized image near corner");
+
             var areas = new[] { new System.Drawing.Rectangle(-1920, 400, 1920, 1040),
                                 new System.Drawing.Rectangle(0, 0, 2560, 1400) };
             int x = -500, y = 50;
@@ -387,8 +405,7 @@ namespace DshScreenKit
                     for (int i = 0; i < entries.Count; i++)
                         Require(entries[i].HistoryPath == files[3 - i], "capture order at " + i);
                     var cached = entries[1];
-                    Require(ReferenceEquals(cached.Image, image) && cached.LeftPx == 75 && cached.TopPx == 50 &&
-                        cached.Scale == 0.8 && cached.Opacity == 0.65, "restore cached pin state");
+                    Require(ReferenceEquals(cached.Image, image) && cached.Opacity == 0.65, "cache image and opacity");
                     manager.MarkHistoryFileConsumed(files[3]);
                     Require(manager.GetRecallCandidates()[0].HistoryPath == files[2], "next press skips restored file");
                 }
@@ -400,6 +417,54 @@ namespace DshScreenKit
             }
             finally { Directory.Delete(dir, true); }
             Console.WriteLine("PASS pin recall by capture time across closed pins and saved screenshots");
+        }
+
+        private static void TestPinRecallWindows()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "dsh-recall-ui-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                var cfg = new HelperConfig { PinSaveDir = dir, PinHistoryRetention = "forever" };
+                using (var manager = new PinManager(null, cfg, null, null, null))
+                {
+                    var screen = System.Windows.Forms.Screen.PrimaryScreen.WorkingArea;
+                    int x = screen.Left + 40, y = screen.Top + 40;
+                    var work = new Native.RECT { Left = x, Top = y, Right = x + 600, Bottom = y + 400 };
+                    string path = manager.SaveScreenshotHistory(PinManager.MakeDevPattern(560, 160), "test");
+                    Require(File.Exists(path), "synthetic pin history");
+                    manager.RestoreNextPin(new Native.POINT(x + 300, y + 170), work);
+                    PumpFor(70);
+                    var pin = manager.PinByIndex(0);
+                    Require(pin != null && pin.LeftPx == x + 20 && pin.TopPx == y + 90 &&
+                        pin.ScaleFactor == 1 && pin.WidthPx == 560 && pin.HeightPx == 160, "disk pin at 100%");
+                    foreach (int delta in new[] { 12000, -12000 })
+                    {
+                        pin.RestoreOpacity(0.65);
+                        pin.DevWheel(delta, false);
+                        PumpFor(250);
+                        Require(pin.ScaleFactor == (delta > 0 ? 4.0 : 0.1), "zoom before close");
+                        pin.Close();
+                        bool right = delta > 0;
+                        var point = right ? new Native.POINT(x + 599, y + 399) : new Native.POINT(x, y);
+                        manager.RestoreNextPin(point, work);
+                        PumpFor(70);
+                        pin = manager.PinByIndex(0);
+                        Require(pin != null && pin.HistoryFilePath == path && pin.PinOpacity == 0.65 &&
+                            pin.ScaleFactor == 1 && pin.WidthPx == 560 && pin.HeightPx == 160, "cached pin at 100%");
+                        var window = Native.GetWindowRectSafe(new WindowInteropHelper(pin).Handle);
+                        Require(window.Left + pin.ShadowPadPx == x + (right ? 40 : 0) &&
+                            window.Top + pin.ShadowPadPx == y + (right ? 240 : 0), "visible pixels follow the new pointer");
+                    }
+                    pin.DevWheel(12000, false);
+                    PumpFor(250);
+                    Require(pin.RecoverIfOffscreen(new[] { new System.Drawing.Rectangle(-50000, -50000, 10, 10) }) &&
+                        pin.ScaleFactor == 1 && pin.WidthPx == 560 && pin.HeightPx == 160 && pin.PinOpacity == 0.65,
+                        "offscreen recovery resets zoom and preserves opacity");
+                }
+            }
+            finally { Directory.Delete(dir, true); }
+            Console.WriteLine("PASS disk, zoomed, reduced and offscreen pins return at 100% on recall");
         }
 
         private static void TestPinRecallAfterDeletedHistoryFile()

@@ -27,6 +27,7 @@ test('target languages and default config stay aligned', () => {
   assert.equal(DEFAULTS.skipDSH, true)
   assert.equal(DEFAULTS.screenshotEnabled, true)
   assert.equal(DEFAULTS.screenshotHotkey, 'Alt+Q')
+  assert.equal(DEFAULTS.recordingHotkey, 'Alt+R')
   assert.equal(DEFAULTS.screenshotAutoCopy, true)
   assert.equal(DEFAULTS.screenshotStrokeWidth, 6)
   assert.equal(SCREENSHOT_STROKE_WIDTH_DEFAULT, 6)
@@ -83,6 +84,9 @@ test('normalizeConfig fills defaults and rejects bad enum values', () => {
   assert.equal(value.skipDSH, true)
   assert.equal(value.screenshotEnabled, true)
   assert.equal(value.screenshotHotkey, 'Alt+Q')
+  assert.equal(helperConfig({ recordingHotkey: '  Ctrl+F8  ' }).recordingHotkey, 'Ctrl+F8')
+  assert.equal(helperConfig({ recordingHotkey: ' ' }).recordingHotkey, '')
+  assert.equal(helperConfig({ recordingHotkey: null }).recordingHotkey, 'Alt+R')
   assert.equal(value.screenshotAutoCopy, true)
   assert.equal(value.screenshotStrokeWidth, 6)
   assert.equal(normalizeConfig({ ...DEFAULTS, screenshotStrokeWidth: 1 }).screenshotStrokeWidth, 1)
@@ -135,7 +139,7 @@ test('recording quality defaults to HD and only accepts supported levels', () =>
 
 test('helperConfig exposes only helper keys', () => {
   const helper = helperConfig({ ...DEFAULTS, model: 'x', translatePrompt: 'secret' })
-  assert.deepEqual(Object.keys(helper).sort(), ['appearance', 'autoCapture', 'enabled', 'hotkey', 'pinClickThroughHotkey', 'pinHistoryRetention', 'pinHotkey', 'pinSaveDir', 'recordingQuality', 'recordingSaveDir', 'screenshotAutoCopy', 'screenshotEnabled', 'screenshotHotkey', 'screenshotStrokeWidth', 'screenshotTextFontFamily', 'screenshotTextFontSize', 'showSource', 'skipDSH', 'targetLanguage', 'toolbarTimeoutSeconds', 'uiLanguage'])
+  assert.deepEqual(Object.keys(helper).sort(), ['appearance', 'autoCapture', 'enabled', 'hotkey', 'pinClickThroughHotkey', 'pinHistoryRetention', 'pinHotkey', 'pinSaveDir', 'recordingHotkey', 'recordingQuality', 'recordingSaveDir', 'screenshotAutoCopy', 'screenshotEnabled', 'screenshotHotkey', 'screenshotStrokeWidth', 'screenshotTextFontFamily', 'screenshotTextFontSize', 'showSource', 'skipDSH', 'targetLanguage', 'toolbarTimeoutSeconds', 'uiLanguage'])
   assert.equal('model' in helper, false)
   assert.equal('translatePrompt' in helper, false)
   assert.equal(helper.screenshotHotkey, 'Alt+Q')

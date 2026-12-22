@@ -69,12 +69,12 @@
 | 中文标题 | 划词翻译与截图录屏 |
 | English title | Translate, Screenshot & Record |
 | Repository | [MarcoHoo/dsh-screenkit](https://github.com/MarcoHoo/dsh-screenkit) |
-| 版本 | `1.3.2` |
-| 固定提交 | 使用 `git rev-parse 'v1.3.2^{}'` 获取完整 40 位提交 SHA |
+| 版本 | `1.3.3` |
+| 固定提交 | 使用 `git rev-parse 'v1.3.3^{}'` 获取完整 40 位提交 SHA |
 | License | MIT + NO CLAUDE License (MITNC-1.0) |
 | DSH | `^0.3.0-rc.2` |
 | 平台 | Windows 10/11 x64，.NET Framework 4.8 |
-| 安装方式 | GitHub 固定提交，未发布 npm 包 |
+| 安装方式 | GitHub 固定提交 |
 
 4. 维护者会核对包归属、许可证、补丁、入口与构建产物，并做一次安全审查。有问题会在 Issue 中回复；按要求补充后，在原 Issue 回复新的版本或提交 SHA 即可。
 5. 通过后会出现在 `dshopen.org` 索引里；可在 DSH「发现」页刷新后搜索新插件 ID。标题、简介、图标由维护者写入索引；以后要改名称/简介/仓库，再用同一个「插件收录申请」表单说明要更正的内容。
@@ -82,7 +82,7 @@
 ## 备注
 
 - 收录后默认跟踪 npm `latest`；本插件走固定提交，所以以后每次升级都需要回到原 Issue 回复新版本号或新提交 SHA，由维护者重新核对。
-- 如果以后发布 npm：去掉 `private: true`，按 `files` 清单打包并发布，维护者可将来源改为 npm；这并非现在收录的必要条件。
+- [npm 包](https://www.npmjs.com/package/dsh-screenkit)与 GitHub Release 分别发布。提交固定版本时，请以对应 Git 标签解析出的完整提交 SHA 为准。
 - 其他社区索引（如 awesome-dsh-plugin 等）各有自己的收录流程；被 dshopen.org 收录不会自动出现在其他索引。
 
 

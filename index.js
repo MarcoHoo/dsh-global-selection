@@ -39,7 +39,7 @@ const LOG_DIR = path.join(process.env.LOCALAPPDATA || path.join(homedir(), 'AppD
 const LOG_FILE = path.join(LOG_DIR, 'host.log')
 const MAX_LOG_BYTES = 256 * 1024
 const MAX_RESTART_ATTEMPTS = 6
-const HELPER_VERSION = '1.3.2'
+const HELPER_VERSION = '1.3.3'
 // Match the native fallbacks and give desktopFiles.open absolute host paths.
 const DEFAULT_PIN_SAVE_DIR = path.join(LOG_DIR, 'pin-history')
 const DEFAULT_RECORDING_SAVE_DIR = path.join(LOG_DIR, 'Recordings')
@@ -63,6 +63,7 @@ export const Config = z.object({
   screenshotTextFontSize: z.number().min(6).max(300).step(1).default(30).volatile(),
   screenshotTextFontFamily: z.string().default('Microsoft YaHei UI').volatile(),
   pinSaveDir: z.string().default(DEFAULT_PIN_SAVE_DIR).volatile(),
+  recordingHotkey: z.string().default(DEFAULTS.recordingHotkey).volatile(),
   recordingSaveDir: z.string().default(DEFAULT_RECORDING_SAVE_DIR).volatile(),
   recordingQuality: z.union([...RECORDING_QUALITY_VALUES]).default(DEFAULTS.recordingQuality).volatile(),
   pinHotkey: z.string().default('Alt+W').volatile(),

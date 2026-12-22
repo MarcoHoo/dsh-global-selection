@@ -221,6 +221,7 @@ namespace DshScreenKit
         public int ScreenshotTextFontSize = 30;
         public string ScreenshotTextFontFamily = "Microsoft YaHei UI";
         public string PinSaveDir = "";
+        public string RecordingHotkey = "Alt+R";
         public string RecordingSaveDir = "";
         public RecordingQuality DefaultRecordingQuality = RecordingQuality.High;
         public string PinHotkey = "Alt+W";
@@ -246,6 +247,7 @@ namespace DshScreenKit
             c.ScreenshotTextFontSize = ScreenshotTextFontSize;
             c.ScreenshotTextFontFamily = ScreenshotTextFontFamily;
             c.PinSaveDir = PinSaveDir;
+            c.RecordingHotkey = RecordingHotkey;
             c.RecordingSaveDir = RecordingSaveDir;
             c.DefaultRecordingQuality = DefaultRecordingQuality;
             c.PinHotkey = PinHotkey;
@@ -279,6 +281,8 @@ namespace DshScreenKit
             s = Json.Str(cfg, "screenshotTextFontFamily"); if (s != null) target.ScreenshotTextFontFamily = s.Trim();
             s = Json.Str(cfg, "pinSaveDir");
             if (s != null) target.PinSaveDir = s.Trim();
+            s = Json.Str(cfg, "recordingHotkey");
+            if (s != null) target.RecordingHotkey = s.Trim();
             s = Json.Str(cfg, "recordingSaveDir");
             if (s != null) target.RecordingSaveDir = s.Trim();
             switch (Json.Str(cfg, "recordingQuality"))
@@ -314,6 +318,7 @@ namespace DshScreenKit
                 + " uiLanguage=" + UiLanguage + " showSource=" + ShowSource + " skipDSH=" + SkipDSH + " targetLanguage=" + TargetLanguage
                 + " screenshotEnabled=" + ScreenshotEnabled + " screenshotHotkey='" + ScreenshotHotkey + "' screenshotAutoCopy=" + ScreenshotAutoCopy + " screenshotStrokeWidth=" + ScreenshotStrokeWidth + " screenshotTextFontSize=" + ScreenshotTextFontSize + " screenshotTextFontFamily='" + ScreenshotTextFontFamily + "'"
                 + " pinSaveDir='" + PinSaveDir + "'"
+                + " recordingHotkey='" + RecordingHotkey + "'"
                 + " pinHotkey='" + PinHotkey + "' pinClickThroughHotkey='" + PinClickThroughHotkey + "'"
                 + " pinHistoryRetention='" + PinHistoryRetention + "'";
         }

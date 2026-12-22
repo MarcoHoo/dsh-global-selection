@@ -54,17 +54,24 @@ test('recording preferences reach the helper live and shutdown allows file final
       child.stdin.on('data', chunk => commands.push(JSON.parse(chunk.toString())))
       let folder = defaults.recordingSaveDir.get()
       let quality = defaults.recordingQuality.get()
-      apply(ctx, { ...defaults, recordingSaveDir: { get: () => folder }, recordingQuality: { get: () => quality } })
+      let shortcut = defaults.recordingHotkey.get()
+      apply(ctx, { ...defaults, recordingSaveDir: { get: () => folder }, recordingQuality: { get: () => quality },
+        recordingHotkey: { get: () => shortcut } })
       assert.equal(commands.at(-1).type, 'init')
+      assert.equal(commands.at(-1).config.recordingHotkey, 'Alt+R')
       assert.equal(commands.at(-1).config.recordingSaveDir, folder)
       assert.equal(commands.at(-1).config.recordingQuality, 'high')
       quality = 'original'
+      shortcut = 'Ctrl+Shift+R'
       events.emit('loader/volatile-update')
+      assert.equal(commands.at(-2).config.recordingHotkey, shortcut)
       assert.equal(commands.at(-2).config.recordingQuality, quality)
+      shortcut = ''
       folder = path.join(temp, '自定义 录屏')
       events.emit('loader/volatile-update')
       const update = commands.at(-2)
       assert.equal(update.type, 'config')
+      assert.equal(update.config.recordingHotkey, '')
       assert.equal(update.config.recordingSaveDir, folder)
       assert.equal(update.config.recordingQuality, quality)
       assert.equal(update.config.pinSaveDir, defaults.pinSaveDir.get())

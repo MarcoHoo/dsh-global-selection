@@ -144,8 +144,10 @@ namespace DshScreenKit
 
         public ScreenshotOverlayWindow(BitmapSource snapshot, Native.RECT bounds, Palette palette, bool autoCopy,
             int initialStrokeWidth = DefaultWidthPx, double initialTextFontSizePx = DefaultTextFontSizePx,
-            string initialTextFontFamily = null, RecordingQuality initialRecordingQuality = RecordingQuality.High)
+            string initialTextFontFamily = null, RecordingQuality initialRecordingQuality = RecordingQuality.High,
+            bool startInVideoMode = false)
         {
+            _videoMode = startInVideoMode;
             _recordOptions = new RecordingOptions(initialRecordingQuality);
             _snapshot = snapshot;
             _bounds = bounds;
@@ -256,6 +258,7 @@ namespace DshScreenKit
             _root.Children.Add(_fullImage);
 
             _annotationLayer = new ScreenshotAnnotationLayer();
+            if (_videoMode) _annotationLayer.Visibility = Visibility.Collapsed;
             _annotationLayer.Annotations = _annotations;
             _annotationLayer.PixelWidth = _snapshot.PixelWidth;
             _annotationLayer.PixelHeight = _snapshot.PixelHeight;

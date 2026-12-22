@@ -59,9 +59,16 @@ namespace DshScreenKit
 
         public static Native.POINT Centered(Native.POINT cursor, Native.RECT work, int width, int height)
         {
-            int x = Math.Max(work.Left, Math.Min(cursor.X - width / 2, work.Right - width));
-            int y = Math.Max(work.Top, Math.Min(cursor.Y - height / 2, work.Bottom - height));
-            return new Native.POINT(x, y);
+            return new Native.POINT(CenterAxis(cursor.X, work.Left, work.Right, width),
+                CenterAxis(cursor.Y, work.Top, work.Bottom, height));
+        }
+
+        private static int CenterAxis(int cursor, int start, int end, int size)
+        {
+            // Keep the image inside the work area, or the work area inside an oversized image.
+            // Of all positions with maximum visibility, choose the closest to cursor-centered.
+            int farEdge = end - size;
+            return Math.Max(Math.Min(start, farEdge), Math.Min(cursor - size / 2, Math.Max(start, farEdge)));
         }
     }
 }

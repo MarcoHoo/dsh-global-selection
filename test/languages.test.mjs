@@ -121,6 +121,27 @@ test('bundle, settings page and packaged Windows helper share the plugin ID', ()
   }
 })
 
+test('recording shortcut defaults to Alt+R, validates edits and allows disabling', async () => {
+  const render = settingsPage()
+  const value = { uiLanguage: 'zh-CN', screenshotHotkey: 'Alt+Q' }
+  const row = (writable = true) => {
+    const root = render({ configForm: {
+      getSnapshot: () => ({ value, writable }),
+      set(key, next) { value[key] = next; return true },
+    } })
+    const rec = root.children.find(node => node?.props?.['aria-labelledby'] === 'dsh-screenkit-recording-title')
+    return rec.children[1].children.find(node => node.props.label === '录屏快捷键').props
+  }
+  assert.equal(row().value, 'Alt+R')
+  assert.equal(await row().onCommit('R'), false)
+  assert.equal(await row().onCommit(' Alt+Shift+R '), true)
+  assert.equal(row().value, 'Alt+Shift+R')
+  assert.equal(await row(false).onCommit('F9'), false)
+  assert.equal(await row().onCommit('  '), true)
+  assert.equal(row().value, '')
+  assert.equal(value.screenshotHotkey, 'Alt+Q')
+})
+
 test('recording quality buttons save the preference and reflect it on the next render', () => {
   const render = settingsPage()
   const value = { uiLanguage: 'zh-CN' }
@@ -195,6 +216,10 @@ test('plugin settings follow the selected language independently of DSH', () => 
     assert.equal(root.props.lang, uiLanguage)
     const rec = root.children.find(node => node?.props?.['aria-labelledby'] === 'dsh-screenkit-recording-title')
     const folder = rec.children[1].children.find(node => node?.props?.inputClass === 'is-path')
+    const shortcut = rec.children[1].children.find(node => node?.props?.inputClass === 'is-short').props
+    assert.equal(shortcut.label, recording[uiLanguage].hotkeyLabel)
+    assert.equal(shortcut.hint, recording[uiLanguage].hotkeyHint)
+    assert.equal(shortcut.value, 'Alt+R')
     assert.equal(folder.props.label, recording[uiLanguage].saveDirLabel)
     assert.ok(folder.props.hint.includes('Recordings'))
     assert.ok(recording[uiLanguage].gifSilent.includes('GIF'))

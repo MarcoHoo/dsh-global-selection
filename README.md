@@ -1,8 +1,8 @@
 # Translate, Screenshot & Record · dsh-screenkit
 
-**English** · [简体中文](README.zh.md) · **v1.3.2** · [Changelog](CHANGELOG.md) · [Settings](#settings) · [Troubleshooting](#troubleshooting)
+**English** · [简体中文](README.zh.md) · **v1.3.3** · [Changelog](CHANGELOG.md) · [Settings](#settings) · [Troubleshooting](#troubleshooting)
 
-**Translate selected text, take screenshots and record your screen** with one DeepSeek Harness (DSH) plugin for Windows. Select text to translate it, copy the original or review your history. The interface and translation targets support 66 languages and regional variants. Press `Alt+Q` and select an area to annotate a screenshot, pin it above other windows, or record an MP4 video or animated GIF.
+**Translate selected text, take screenshots and record your screen** with one DeepSeek Harness (DSH) plugin for Windows. Select text to translate it, copy the original or review your history. The interface and translation targets support 66 languages and regional variants. Press `Alt+Q` to capture, annotate and pin screenshots, or `Alt+R` to select an area for an MP4 video or animated GIF.
 
 Translation uses the model configured in DSH. Screenshots, pinned images, recordings and history stay on your device.
 
@@ -13,12 +13,12 @@ Translation uses the model configured in DSH. Screenshots, pinned images, record
 | [Keep a screenshot on screen](#pin-images) | With a region selected, press `Alt+W` or `Ctrl+T`, click the pin button or middle-click |
 | [Bring back a pin or screenshot](#restore-an-image) | Outside the screenshot editor, press `Alt+W` once per image |
 | Pin the clipboard image immediately | Right-click the tray icon and choose **Pin image from clipboard** |
-| [Record MP4 or GIF](#screen-recording) | Press `Alt+Q`, select an area, choose **Video** and click the triangle. Press `Alt+Q` again to stop and save |
+| [Record MP4 or GIF](#screen-recording) | Press `Alt+R`, select an area and click the triangle. Press `Alt+R` again to stop and save |
 
 ## Installation
 
 1. Use Windows 10/11 x64 with .NET Framework 4.8 and a DSH version compatible with `^0.3.0-rc.2`.
-2. To install from a local directory, extract the [complete v1.3.2 plugin ZIP](https://github.com/MarcoHoo/dsh-screenkit/releases/download/v1.3.2/dsh-screenkit-v1.3.2.zip). In DSH, open **Plugins → Add plugin** and choose the folder containing `package.json` and `cordis.patch.yml`.
+2. To install from a local directory, extract the [complete v1.3.3 plugin ZIP](https://github.com/MarcoHoo/dsh-screenkit/releases/download/v1.3.3/dsh-screenkit-v1.3.3.zip). In DSH, open **Plugins → Add plugin** and choose the folder containing `package.json` and `cordis.patch.yml`.
 3. Enable **Translate, Screenshot & Record**. The archive includes the Windows helper. DSH starts it automatically and a tray icon appears when it is ready.
 
 The plugin ID, the folder inside the ZIP and the default data folder are all named `dsh-screenkit`. The Windows helper is `native\dsh-screenkit.exe`.
@@ -128,15 +128,17 @@ Capture a region and press `Alt+W` to pin it. Press `Alt+Q` again to capture a s
 
 Dragging or zooming leaves at least 60 × 60 pixels within one monitor's work area. If either dimension is smaller than 60 pixels, that dimension stays fully visible.
 
-Outside the screenshot editor, `Alt+W` first brings any fully off-screen pins back near the pointer, one per press. Once all pins are on screen, it restores screenshots **newest capture first**, regardless of the order in which you closed the pins.
+Outside the screenshot editor, `Alt+W` first brings back fully off-screen pins, one per press. Once all pins are on screen, it restores screenshots **newest capture first**, regardless of the order in which you closed the pins.
 
-- Open pins are skipped until you close them. The last 32 pins you closed keep their position, scale, rotation, flips and opacity while their PNG remains in the current history folder. Deleting that PNG discards the cached state; changing the history folder uses only the new folder.
+Each pin returns at **100% zoom**, centered on the pointer when you press the shortcut. Near an edge, the pin shifts inward to stay visible above the taskbar. If the original image is larger than the current monitor’s work area, it stays at 100% and shows as much as possible.
+
+- Open pins are skipped until you close them. The last 32 pins you closed keep their rotation, flips and opacity while their PNG remains in the current history folder. Deleting that PNG discards the cached state. Changing the history folder uses only the new folder.
 - After the helper restarts, recall begins with the newest screenshot on disk.
 - Once history runs out, press `Alt+W` to pin the clipboard image near the pointer. To skip history entirely, choose **Pin image from clipboard** from the tray.
 
 ## Screen recording
 
-Press `Alt+Q`, select an area and choose **Video** on the left to keep the same selection. The area can span adjacent monitors if every pixel is on a display.
+Press `Alt+R` and drag to select an area. Release the mouse to open the **Video** toolbar. Recording waits until you click the triangle. You can also start with `Alt+Q` and switch to **Video** without changing the selection. The area can span adjacent monitors if every pixel is on a display.
 
 ![Screenshot, HD MP4 and HD GIF toolbars, from top to bottom. Both audio controls and device menus are disabled for GIF.](docs/screenshots/recording-toolbar-plan-en.png)
 
@@ -145,7 +147,7 @@ Press `Alt+Q`, select an area and choose **Video** on the left to keep the same 
 
    ![Countdown with the Alt+Q shortcut, tray controls and Cancel countdown button](docs/screenshots/recording-countdown-en.png)
 
-3. **Pause or finish.** Pause or resume from the control bar or tray menu. Choose **Stop & save** or press the screenshot hotkey again to finish. For full-screen recording, use the hotkey or tray menu while the control bar is hidden.
+3. **Pause or finish.** Pause or resume from the control bar or tray menu. Choose **Stop & save** or press the recording or screenshot hotkey to finish. For full-screen recording, use the hotkey or tray menu while the control bar is hidden.
 
    ![Recording control bar with elapsed time, Pause and Stop & save](docs/screenshots/recording-controls-en.png)
 
@@ -193,6 +195,7 @@ Open **Plugins → Installed → Translate, Screenshot & Record** in DSH. Below 
 
 | Screen recording | Defaults and options |
 | --- | --- |
+| Recording hotkey | `Alt+R` opens area selection in Video mode. Clear the field to disable this shortcut. Press Enter or leave the field to save. |
 | Default recording quality | Choose SD, HD (default) or Full. GIF uses HD when you select Full. See [dimensions and frame rates](#choose-recording-quality) |
 | Recording save folder | Enter a full folder path such as `D:\Recordings` and press Enter or leave the field to save. Select **Open folder** to view the videos. The new path applies to future recordings. Existing files stay in place |
 
@@ -238,7 +241,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\native\build.ps1 -TestReco
 npm run build:native
 ```
 
-Native tests use synthetic images. Disable the component before replacing a running executable or use `-OutputDirectory` to stage a separate build. Re-enable the component after updating the Host or helper. See the [native helper guide](native/README.md), [verification record](docs/VERIFICATION.md) and [screenshot design](docs/SCREENSHOT_PLAN.md).
+Native tests use synthetic images. Disable the component before replacing a running executable or use `-OutputDirectory` to stage a separate build. Re-enable the component after updating the Host or helper. See the [native helper guide](native/README.md) and [verification record](docs/VERIFICATION.md).
 
 ## Support this project
 

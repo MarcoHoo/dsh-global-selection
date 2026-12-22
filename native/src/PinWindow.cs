@@ -372,8 +372,13 @@ namespace DshScreenKit
             }
             if (PinPlacement.IsOnScreen(left, top, _widthPx, _heightPx, areas)) return false;
             FinishZoom();
+            _scale = 1.0;
+            UpdateScaleText();
+            _widthPx = _logical.PixelWidth;
+            _heightPx = _logical.PixelHeight;
+            _workAreas = areas;
             CenterAtCursor();
-            PositionViewport();
+            ReserveViewport();
             return true;
         }
 

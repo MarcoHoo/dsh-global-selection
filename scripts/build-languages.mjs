@@ -48,10 +48,10 @@ for (const code of Object.keys(UI_LANGUAGES)) {
   for (const key of ['shot', 'record', 'start', 'pause', 'resume', 'system', 'mic', 'choose', 'gifSilent', 'quality', 'saved', 'ready', 'tray', 'play', 'recover', 'cleanup']) {
     if (!recording[code][key]?.trim()) throw new Error('Missing recording control ' + code + '/' + key)
   }
-  const { qualityLabel, sd: standard = 'SD', hd: high = 'HD', native: original = '1:1',
+  const { hotkeyLabel, hotkeyHint, qualityLabel, sd: standard = 'SD', hd: high = 'HD', native: original = '1:1',
     qualityHint = 'MP4 (' + original + ') → GIF (' + high + ')' } = recording[code]
-  if (!settingsTitle || !saveDirLabel || !saveDirHint || !qualityLabel) throw new Error('Missing recording settings for ' + code)
-  const fields = { settingsTitle, saveDirLabel, saveDirHint, qualityLabel, qualityHint, standard, high, original }
+  if (!settingsTitle || !saveDirLabel || !saveDirHint || !qualityLabel || !hotkeyLabel || !hotkeyHint) throw new Error('Missing recording settings for ' + code)
+  const fields = { settingsTitle, hotkeyLabel, hotkeyHint, saveDirLabel, saveDirHint, qualityLabel, qualityHint, standard, high, original }
   lines.push('      ' + JSON.stringify(code) + ': ' + JSON.stringify(fields) + ',')
 }
 lines.push('    }', end)

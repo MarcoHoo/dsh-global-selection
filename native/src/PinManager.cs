@@ -18,8 +18,7 @@ namespace DshScreenKit
             public readonly string HistoryPath;
             public readonly string SortName;
             public BitmapSource Image;
-            public int LeftPx, TopPx;
-            public double Scale, Opacity;
+            public double Opacity;
             public string Source;
 
             public PinHistoryEntry(string path)
@@ -136,7 +135,11 @@ namespace DshScreenKit
                     Log.Info("pin hotkey routed to screenshot selection ok=" + pinned);
                     return;
                 }
-                if (!TryRecoverOffscreenPin()) RestoreNextPin();
+                if (TryRecoverOffscreenPin()) return;
+                // Sample the pointer at keypress, before enumerating or decoding history files.
+                Native.RECT work;
+                Native.POINT cursor = PinPlacement.Cursor(out work);
+                RestoreNextPin(cursor, work);
             }
             catch (Exception ex) { Log.Exception("pin hotkey", ex); }
         }
@@ -203,7 +206,7 @@ namespace DshScreenKit
                 if (_notify != null) _notify("DSH " + UiText.T("pinImage"), UiText.T("clipboardEmpty"));
                 return false;
             }
-            PinWindow pin = PinCenteredAtCursor(img, "clipboard");
+            PinWindow pin = PinFittedClipboardImage(img);
             if (pin != null)
             {
                 _lastAction = "pin-clipboard"; _lastError = "";
@@ -212,7 +215,7 @@ namespace DshScreenKit
             return pin != null;
         }
 
-        private PinWindow PinCenteredAtCursor(BitmapSource img, string source)
+        private PinWindow PinFittedClipboardImage(BitmapSource img)
         {
             Native.RECT work;
             Native.POINT cur = PinPlacement.Cursor(out work);
@@ -226,7 +229,7 @@ namespace DshScreenKit
             int w = Math.Max(1, (int)Math.Round(img.PixelWidth * sc));
             int h = Math.Max(1, (int)Math.Round(img.PixelHeight * sc));
             Native.POINT position = PinPlacement.Centered(cur, work, w, h);
-            return PinBitmap(img, position.X, position.Y, sc, source);
+            return PinBitmap(img, position.X, position.Y, sc, "clipboard");
         }
 
         public PinWindow PinBitmap(BitmapSource image, int leftPx, int topPx, double scale, string source)
@@ -308,8 +311,7 @@ namespace DshScreenKit
                 if (string.IsNullOrEmpty(path)) path = SaveScreenshotHistory(pin.LogicalImage, "closed-pin");
                 PinHistoryEntry e = new PinHistoryEntry(path);
                 e.Image = pin.LogicalImage;
-                e.LeftPx = pin.LeftPx; e.TopPx = pin.TopPx;
-                e.Scale = pin.ScaleFactor; e.Opacity = pin.PinOpacity;
+                e.Opacity = pin.PinOpacity;
                 e.Source = pin.PinSource;
                 MarkHistoryFileConsumed(path);
                 _closedHistory.Add(e);
@@ -322,17 +324,6 @@ namespace DshScreenKit
                 Log.Info("pin: history push count=" + _closedHistory.Count);
             }
             catch (Exception ex) { Log.Exception("pin history push", ex); }
-        }
-
-        private void RestoreClosedPin(PinHistoryEntry rec)
-        {
-            PinWindow pin = PinBitmap(rec.Image, rec.LeftPx, rec.TopPx, rec.Scale, rec.Source);
-            if (pin == null) return;
-            _closedHistory.Remove(rec);
-            if (rec.Opacity > 0) pin.RestoreOpacity(rec.Opacity);
-            pin.HistoryFilePath = rec.HistoryPath;
-            _lastAction = "pin-history"; _lastError = "";
-            Log.Info("pin: restored history id=" + pin.Id + " remaining=" + _closedHistory.Count + " source=" + (rec.Source ?? ""));
         }
 
         // ------------------------------------------------------------------
@@ -496,24 +487,23 @@ namespace DshScreenKit
             catch (Exception ex) { Log.Exception("pin history save", ex); return ""; }
         }
 
-        private void RestoreNextPin()
+        internal void RestoreNextPin(Native.POINT cursor, Native.RECT work)
         {
             PruneScreenshotHistory();
             foreach (PinHistoryEntry entry in GetRecallCandidates())
             {
-                if (entry.Image != null)
-                {
-                    RestoreClosedPin(entry);
-                    return;
-                }
                 string file = entry.HistoryPath;
-                BitmapSource img = LoadScreenshotHistoryImage(file);
+                BitmapSource img = entry.Image ?? LoadScreenshotHistoryImage(file);
                 if (img == null) { _consumedHistoryFiles.Add(file); continue; }
-                PinWindow pin = PinCenteredAtCursor(img, "history");
+                Native.POINT position = PinPlacement.Centered(cursor, work, img.PixelWidth, img.PixelHeight);
+                PinWindow pin = PinBitmap(img, position.X, position.Y, 1.0, entry.Source ?? "history");
                 if (pin == null) return;
                 pin.HistoryFilePath = file;
-                _consumedHistoryFiles.Add(file);
-                _lastAction = "pin-history-file"; _lastError = "";
+                if (entry.Opacity > 0) pin.RestoreOpacity(entry.Opacity);
+                _closedHistory.Remove(entry);
+                MarkHistoryFileConsumed(file);
+                _lastAction = entry.Image != null ? "pin-history" : "pin-history-file";
+                _lastError = "";
                 Log.Info("pin: restored screenshot history file=" + Path.GetFileName(file) + " id=" + pin.Id + " w=" + img.PixelWidth + " h=" + img.PixelHeight);
                 return;
             }

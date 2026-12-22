@@ -216,12 +216,12 @@ namespace DshScreenKit
                 };
                 // Route through the actual screenshot hotkey handler without registering
                 // system shortcuts or injecting keystrokes into another application.
-                var key = typeof(ScreenshotController).GetMethod("OnHotkey", BindingFlags.NonPublic | BindingFlags.Instance);
-                Action press = delegate { key.Invoke(shots, null); };
+                Action press = delegate { shots.OnHotkey(false); };
+                Action video = delegate { shots.OnHotkey(true); };
                 press();
                 Pump(80);
                 var editor = (ScreenshotOverlayWindow)shots.OverlayWindow;
-                Require(editor != null && selection.ScreenshotActive, "Alt+Q when translation off");
+                Require(editor != null && !editor.VideoMode && selection.ScreenshotActive, "Alt+Q when translation off");
                 Require(editor.Options.CurrentQuality == RecordingQuality.High && editor.Options.GifQuality == RecordingQuality.High,
                     "default recording quality");
                 editor.Options.CurrentQuality = RecordingQuality.Standard;
@@ -264,6 +264,26 @@ namespace DshScreenKit
                     "new selection reads preference, GIF capped at HD");
                 press();
                 Require(!shots.IsActive && !selection.ScreenshotActive, "ordinary capture cancel");
+                video();
+                Pump(80);
+                editor = (ScreenshotOverlayWindow)shots.OverlayWindow;
+                Require(editor != null && !editor.ToolbarVisible && !editor.HasSelection, "Alt+R awaits area");
+                editor.DevPointerDown(30, 40);
+                editor.DevPointerMove(560, 375);
+                Require(!editor.ToolbarVisible, "no toolbar during drag");
+                editor.DevPointerUp(560, 375);
+                Require(editor.VideoMode && editor.ToolbarVisible && editor.InfoText.Contains(UiText.Rec("ready"))
+                    && !recording.Active && begins == 2 && !shots.TryPinFromShortcut(), "Alt+R selects recording without starting");
+                var rect = editor.SelectionPx;
+                Require(editor.DevClickButton("capture-mode") && editor.SelectionPx == rect && !editor.VideoMode,
+                    "direct recording can switch back to screenshot");
+                Require(editor.DevClickButton("video-mode") && editor.SelectionPx == rect, "can switch back to recording");
+                video();
+                Require(!shots.IsActive && !selection.ScreenshotActive, "Alt+R cancels selection");
+                press();
+                Require(!((ScreenshotOverlayWindow)shots.OverlayWindow).VideoMode, "Alt+Q stays in screenshot mode");
+                press();
+                log.WriteLine("PASS Alt+R opens the recording toolbar after selection, Alt+Q still opens screenshots");
                 log.WriteLine("PASS Alt+Q start/cancel/stop, Alt+W suppression, full screen stop guard, no HUD, translation gate restored");
             }
         }
