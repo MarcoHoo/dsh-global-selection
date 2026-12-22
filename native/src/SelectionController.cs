@@ -533,9 +533,7 @@ namespace DshScreenKit
                     return;
                 }
 
-                bool allowClipboard = !AppRules.IsTerminal(proc, cls) && pid != (uint)_myPid
-                    && !string.Equals(proc, PluginIdentity.Id, StringComparison.OrdinalIgnoreCase);
-                bool isClick = trigger == CaptureTrigger.Click;
+                bool allowClipboard = pid != (uint)_myPid && AppRules.CanUseClipboardFallback(trigger, proc, cls);
                 Native.POINT downPoint = trigger == CaptureTrigger.Drag ? _downPt : anchor;
                 if (trigger == CaptureTrigger.Drag || trigger == CaptureTrigger.Click)
                 {
@@ -561,7 +559,7 @@ namespace DshScreenKit
                 // click => mouse-up near the selected glyphs; drag => mouse-down near them.
                 int geometry = trigger == CaptureTrigger.Click ? 1 : (trigger == CaptureTrigger.Drag ? 2 : 0);
                 Log.Info("capture start trigger=" + trigger + " proc=" + proc + " clipboardFallback=" + allowClipboard);
-                RunCaptureAsync(gen, anchor, trigger, fg, pid, proc, allowClipboard, isClick, downPoint, geometry);
+                RunCaptureAsync(gen, anchor, trigger, fg, pid, proc, allowClipboard, downPoint, geometry);
             }
             catch (Exception ex)
             {
@@ -579,7 +577,7 @@ namespace DshScreenKit
         // capture pipeline
         // ------------------------------------------------------------------
         private async void RunCaptureAsync(int gen, Native.POINT anchor, CaptureTrigger trigger, IntPtr targetHwnd,
-            uint targetPid, string targetProc, bool allowClipboard, bool isClick, Native.POINT downPoint, int geometry)
+            uint targetPid, string targetProc, bool allowClipboard, Native.POINT downPoint, int geometry)
         {
             try
             {
@@ -605,19 +603,10 @@ namespace DshScreenKit
                 }
                 if (text.Length > 0) Log.Info("uia captured chars=" + text.Length + " path=" + uia.Path + " ms=" + uia.ElapsedMs);
                 else Log.Info("uia miss path=" + (uia.Path ?? "") + " ms=" + uia.ElapsedMs);
-                // Chromium lazily enables renderer accessibility on the first UIA query. Do not
-                // send a synthetic Ctrl+C on pass 1 for Chromium: give UIA a short retry instead.
-                if (text.Length == 0 && allowClipboard && !chromium)
-                {
-                    if (Native.GetForegroundWindow() == targetHwnd)
-                    {
-                        text = await RunClipboardFallbackAsync(targetHwnd);
-                    }
-                }
 
-                // One retry when the app finalised the selection a little late (or Chromium's UIA
-                // tree was still waking up). The clipboard fallback is allowed on the retry.
-                if (text.Length == 0 && trigger != CaptureTrigger.Hotkey && gen == _captureGen && !_disposed)
+                // Mouse selections can settle late. Chromium may also need a second
+                // query to expose its accessibility tree, even on a manual hotkey.
+                if (text.Length == 0 && (trigger != CaptureTrigger.Hotkey || chromium))
                 {
                     await Task.Delay(chromium ? ChromiumRetryDelayMs : RetryDelayMs);
                     if (gen != _captureGen || _disposed || !EffectiveEnabled) return;
@@ -632,11 +621,11 @@ namespace DshScreenKit
                     text = uia.Text ?? "";
                     if (text.Length > 0) Log.Info("uia captured chars=" + text.Length + " path=" + uia.Path + " ms=" + uia.ElapsedMs + " (retry)");
                     else Log.Info("uia miss path=" + (uia.Path ?? "") + " ms=" + uia.ElapsedMs + " (retry)");
-                    if (text.Length == 0 && allowClipboard && Native.GetForegroundWindow() == targetHwnd)
-                    {
-                        text = await RunClipboardFallbackAsync(targetHwnd);
-                    }
                 }
+
+                // Only an explicit selection hotkey can reach this fallback.
+                if (text.Length == 0 && allowClipboard && Native.GetForegroundWindow() == targetHwnd)
+                    text = await RunClipboardFallbackAsync(targetHwnd);
 
                 if (gen != _captureGen || _disposed) return;
                 if (text.Length == 0)
@@ -750,6 +739,11 @@ namespace DshScreenKit
                 return "";
             }
 
+            if (ClipboardService.IsWpsClipboard())
+            {
+                Log.Info("clipboard fallback skipped: WPS clipboard");
+                return "";
+            }
             ClipboardSnapshot snap = ClipboardSnapshot.Capture();
             if (!snap.Captured)
             {
@@ -774,9 +768,9 @@ namespace DshScreenKit
             {
                 while (attempts < 2 && text.Length == 0 && total.ElapsedMilliseconds < 1800)
                 {
-                    if (Native.GetForegroundWindow() != targetHwnd)
+                    if (Native.GetForegroundWindow() != targetHwnd || ClipboardService.IsWpsClipboard())
                     {
-                        Log.Info("clipboard fallback stopped: foreground changed before attempt");
+                        Log.Info("clipboard fallback stopped: foreground changed or WPS clipboard");
                         break;
                     }
                     attempts++;
@@ -809,16 +803,15 @@ namespace DshScreenKit
                     if (text.Length > 0 || changed) break;
                     Thread.Sleep(70);
                 }
-                if (changed)
-                {
-                    Thread.Sleep(6);
-                    restored = snap.Restore();
-                }
             }
             catch (Exception ex)
             {
                 Log.Exception("clipboard fallback", ex);
-                try { if (changed) restored = snap.Restore(); } catch { }
+            }
+            if (changed)
+            {
+                Thread.Sleep(6);
+                restored = snap.Restore();
             }
             Log.Info("clipboard fallback captured=" + (text.Length > 0) + " chars=" + text.Length
                 + " attempts=" + attempts + " changed=" + changed + " sendFailed=" + sendFailed

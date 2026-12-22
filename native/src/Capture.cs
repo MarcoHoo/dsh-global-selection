@@ -40,6 +40,13 @@ namespace DshScreenKit
             "org.wezfurlong.wezterm", "Alacritty", "PuTTY", "PuTTYConfigBox", "VcXsrv"
         };
 
+        // WPS Spreadsheets can use either the shared wps frame or its own et window.
+        // Replacing its clipboard cancels copy mode even if the text is restored.
+        private static readonly HashSet<string> WpsProcs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "wps", "et", "wpp", "wpspdf", "wpsoffice"
+        };
+
         // Clicks on these shell surfaces must never be treated as double/triple-click text
         // selections (tray icon, taskbar, desktop, start menu, lock screen).
         private static readonly HashSet<string> ShellProcs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -63,11 +70,17 @@ namespace DshScreenKit
                 || string.Equals(procName, "Winlogon", StringComparison.OrdinalIgnoreCase);
         }
 
-        public static bool IsTerminal(string procName, string className)
+        public static bool IsWpsProcess(string procName)
         {
-            if (!string.IsNullOrEmpty(procName) && TerminalProcs.Contains(procName)) return true;
-            if (!string.IsNullOrEmpty(className) && TerminalClasses.Contains(className)) return true;
-            return false;
+            return WpsProcs.Contains(procName);
+        }
+
+        public static bool CanUseClipboardFallback(CaptureTrigger trigger, string procName, string className)
+        {
+            return trigger == CaptureTrigger.Hotkey
+                && !string.IsNullOrEmpty(procName) && !IsWpsProcess(procName)
+                && !TerminalProcs.Contains(procName) && !TerminalClasses.Contains(className)
+                && !string.Equals(procName, PluginIdentity.Id, StringComparison.OrdinalIgnoreCase);
         }
 
         public static bool IsShellSurfaceForClicks(string procName, string className)

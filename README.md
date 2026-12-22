@@ -1,6 +1,6 @@
 # Translate, Screenshot & Record · dsh-screenkit
 
-**English** · [简体中文](README.zh.md) · **v1.3.3** · [Changelog](CHANGELOG.md) · [Settings](#settings) · [Troubleshooting](#troubleshooting)
+**English** · [简体中文](README.zh.md) · **v1.3.4** · [Changelog](CHANGELOG.md) · [Settings](#settings) · [Troubleshooting](#troubleshooting)
 
 **Translate selected text, take screenshots and record your screen** with one DeepSeek Harness (DSH) plugin for Windows. Select text to translate it, copy the original or review your history. The interface and translation targets support 66 languages and regional variants. Press `Alt+Q` to capture, annotate and pin screenshots, or `Alt+R` to select an area for an MP4 video or animated GIF.
 
@@ -18,7 +18,7 @@ Translation uses the model configured in DSH. Screenshots, pinned images, record
 ## Installation
 
 1. Use Windows 10/11 x64 with .NET Framework 4.8 and a DSH version compatible with `^0.3.0-rc.2`.
-2. To install from a local directory, extract the [complete v1.3.3 plugin ZIP](https://github.com/MarcoHoo/dsh-screenkit/releases/download/v1.3.3/dsh-screenkit-v1.3.3.zip). In DSH, open **Plugins → Add plugin** and choose the folder containing `package.json` and `cordis.patch.yml`.
+2. To install from a local directory, extract the [complete v1.3.4 plugin ZIP](https://github.com/MarcoHoo/dsh-screenkit/releases/download/v1.3.4/dsh-screenkit-v1.3.4.zip). In DSH, open **Plugins → Add plugin** and choose the folder containing `package.json` and `cordis.patch.yml`.
 3. Enable **Translate, Screenshot & Record**. The archive includes the Windows helper. DSH starts it automatically and a tray icon appears when it is ready.
 
 The plugin ID, the folder inside the ZIP and the default data folder are all named `dsh-screenkit`. The Windows helper is `native\dsh-screenkit.exe`.
@@ -31,7 +31,7 @@ The plugin ID, the folder inside the ZIP and the default data folder are all nam
 
 ## Translate selected text
 
-Drag to select text, double-click a word or triple-click in a browser, document or chat window. The toolbar appears beside the pointer. You can also select text and press `Alt+Shift+T`.
+Drag to select text, double-click a word or triple-click in a browser, document or chat window. If the app exposes selected text, the toolbar appears beside the pointer. If it stays hidden, keep the text selected and press the selection hotkey (default `Alt+Shift+T`).
 
 ![Selection toolbar with Translate, Copy and History buttons](docs/screenshots/toolbar-en.png)
 
@@ -212,7 +212,8 @@ Keep screenshots for 1, 3, 7 or 30 days, or forever. **Shortening the retention 
 
 ### How data is handled
 
-- The helper tries Windows UI Automation first. If needed, it can back up the clipboard, simulate `Ctrl+C` to read the selection, then restore the clipboard. It skips simulated copying in terminals, some IDEs and shell windows.
+- Automatic selection uses only Windows UI Automation and leaves the clipboard untouched. Only when you press the selection hotkey and UI Automation cannot read the selection can the helper back up the clipboard, simulate `Ctrl+C` and attempt to restore the clipboard.
+- The helper skips simulated copying in WPS Office, terminals, some IDEs and shell windows. If WPS does not expose selected text, the toolbar stays hidden. After you switch apps, the helper also skips simulated copying while WPS owns the clipboard or it contains a recognized WPS spreadsheet format.
 - Translation requests go to your chosen provider through DSH. The Windows helper does not read API keys. Translations run independently of DSH conversations and use none of the current chat context. Each request has an 8,000-character limit and a 90-second timeout. DSH's default model can be overridden in advanced settings.
 - Enabling screenshots warms up the graphics device. The helper takes a snapshot when requested and begins continuous region capture after the recording countdown. GIF never opens audio devices. Screenshots, annotations, pins and recordings stay on the device.
 

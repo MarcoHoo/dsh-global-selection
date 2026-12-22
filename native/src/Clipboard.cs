@@ -15,6 +15,15 @@ namespace DshScreenKit
         private const uint CF_UNICODETEXT = 13;
         private const uint GMEM_MOVEABLE = 0x0002;
 
+        // Check metadata only. WPS cell data may outlive the foreground WPS window,
+        // and flushing a cloned WPS OLE object can crash inside OleFlushClipboard.
+        public static bool IsWpsClipboard()
+        {
+            return AppRules.IsWpsProcess(Native.ProcessNameOfWindow(Native.GetClipboardOwner()))
+                || Native.IsClipboardFormatAvailable((uint)DataFormats.GetDataFormat("WPS Spreadsheets 6.0 Format").Id)
+                || Native.IsClipboardFormatAvailable((uint)DataFormats.GetDataFormat("Kingsoft Data Descriptor").Id);
+        }
+
         /// <summary>Trim, strip NULs and canonicalise newlines to '\n'.</summary>
         public static string NormalizeText(string s)
         {
@@ -104,7 +113,7 @@ namespace DshScreenKit
                 {
                     try
                     {
-                        if (!Native.IsClipboardFormatAvailable(CF_UNICODETEXT)) return "";
+                        if (!Native.IsClipboardFormatAvailable(CF_UNICODETEXT) || IsWpsClipboard()) return "";
                         IntPtr h = Native.GetClipboardData(CF_UNICODETEXT);
                         if (h == IntPtr.Zero) return "";
                         long bytesLen = (long)Native.GlobalSize(h);
@@ -280,6 +289,7 @@ namespace DshScreenKit
             {
                 for (int attempt = 0; attempt < 5; attempt++)
                 {
+                    if (ClipboardService.IsWpsClipboard()) return false;
                     try { Clipboard.Clear(); return true; }
                     catch (COMException) { Thread.Sleep(22 + attempt * 15); }
                     catch (ExternalException) { Thread.Sleep(22 + attempt * 15); }
@@ -302,6 +312,8 @@ namespace DshScreenKit
         {
             for (int attempt = 0; attempt < attempts; attempt++)
             {
+                // A WPS copy can arrive while an earlier restore is waiting to retry.
+                if (ClipboardService.IsWpsClipboard()) return false;
                 try
                 {
                     Clipboard.SetDataObject(d, true);

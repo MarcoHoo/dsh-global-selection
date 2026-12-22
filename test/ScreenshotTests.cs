@@ -30,6 +30,7 @@ namespace DshScreenKit
                     app.Shutdown();
                     return 0;
                 }
+                TestClipboardFallbackPolicy();
                 TestToolbarTimeout();
                 TestLanguages();
                 TestPinZoom();
@@ -161,6 +162,28 @@ namespace DshScreenKit
             delay.Tick += delegate { delay.Stop(); frame.Continue = false; };
             delay.Start();
             Dispatcher.PushFrame(frame);
+        }
+
+        private static void TestClipboardFallbackPolicy()
+        {
+            foreach (CaptureTrigger trigger in new[] { CaptureTrigger.Drag, CaptureTrigger.Click, CaptureTrigger.Dev })
+            {
+                Require(!AppRules.CanUseClipboardFallback(trigger, "notepad", "Notepad"), "UIA only for " + trigger);
+                Require(!AppRules.CanUseClipboardFallback(trigger, "chrome", "Chrome_WidgetWin_1"), "UIA only on retry for " + trigger);
+            }
+            const CaptureTrigger hotkey = CaptureTrigger.Hotkey;
+            foreach (string proc in new[] { "wps", "et", "WPS", "ET", "wpp", "wpspdf", "wpsoffice" })
+            {
+                Require(AppRules.IsWpsProcess(proc), "protect WPS clipboard owner " + proc);
+                Require(!AppRules.CanUseClipboardFallback(hotkey, proc, ""), "UIA only in " + proc);
+            }
+            Require(!AppRules.CanUseClipboardFallback(hotkey, "", ""), "unidentified foreground");
+            Require(!AppRules.CanUseClipboardFallback(hotkey, "pwsh", ""), "terminal process");
+            Require(!AppRules.CanUseClipboardFallback(hotkey, "other", "ConsoleWindowClass"), "terminal class");
+            Require(!AppRules.CanUseClipboardFallback(hotkey, PluginIdentity.Id, ""), "helper process");
+            Require(AppRules.CanUseClipboardFallback(hotkey, "notepad", "Notepad"), "ordinary hotkey fallback");
+            Require(AppRules.CanUseClipboardFallback(hotkey, "chrome", "Chrome_WidgetWin_1"), "browser hotkey retry");
+            Console.WriteLine("PASS hotkey-only clipboard fallback and WPS exclusions");
         }
 
         private static void TestToolbarTimeout()

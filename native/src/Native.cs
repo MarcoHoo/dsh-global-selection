@@ -245,6 +245,9 @@ namespace DshScreenKit
         [DllImport("user32.dll")]
         public static extern uint GetClipboardSequenceNumber();
 
+        [DllImport("user32.dll")]
+        public static extern IntPtr GetClipboardOwner();
+
         [DllImport("user32.dll", SetLastError = true)]
         public static extern bool OpenClipboard(IntPtr hWndNewOwner);
 

@@ -6,8 +6,8 @@ using System.Runtime.Versioning;
 [assembly: AssemblyDescription("Text translation, annotated screenshots and screen recording for DeepSeek Harness")]
 [assembly: AssemblyCompany("MarcoHoo")]
 [assembly: AssemblyProduct("划词翻译与截图录屏")]
-[assembly: AssemblyVersion("1.3.3.0")]
-[assembly: AssemblyFileVersion("1.3.3.0")]
+[assembly: AssemblyVersion("1.3.4.0")]
+[assembly: AssemblyFileVersion("1.3.4.0")]
 [assembly: ComVisible(false)]
 // The target framework attribute matters for WPF: it enables Per-Monitor DPI V2
 // layout behaviour in .NET Framework 4.8 (BinaryCompatibility checks it at runtime).

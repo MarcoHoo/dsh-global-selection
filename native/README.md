@@ -94,7 +94,7 @@ stdout carries protocol JSON only; diagnostics go to `%LOCALAPPDATA%\dsh-screenk
 
 | Message | Meaning |
 | --- | --- |
-| `{"type":"ready","version":"1.3.3","pid":…}` | initialization finished: mouse hook, tray and hotkey window are ready |
+| `{"type":"ready","version":"1.3.4","pid":…}` | initialization finished: mouse hook, tray and hotkey window are ready |
 | `{"type":"translate","id":"…","text":"…"}` | user clicked 翻译 or retried |
 | `{"type":"cancel","id":"…"}` | card closed, stopped, or superseded |
 | `{"type":"log","level":"info|warn|error","message":"…"}` | optional diagnostics; never includes selection/translation text |
@@ -126,7 +126,7 @@ The Host resolves the auto target and model route; the helper never holds API ke
    - reads `TextPattern.GetSelection()`, preserves internal line breaks and trims surrounding whitespace;
    - runs with a bounded timeout so a hung provider cannot freeze the UI; stale results are discarded.
    - Selection must match the gesture: for drags, mouse-down Y must be inside the selected line band (±36 px; no X constraint, so starting in trailing whitespace then dragging left is accepted); double-click keeps a near X+Y check. This prevents stale/foreign selections from popping up.
-3. If UIA yields nothing, a **clipboard fallback** is attempted only when safe: snapshot the existing clipboard (common and cloneable formats), simulate `Ctrl+C` with `SendInput`, wait for the clipboard sequence to change, read text, then restore the previous clipboard if it changed. It does not send `Ctrl+C` when the old clipboard cannot be snapshotted, when modifiers are held, or for excluded processes: terminals (`WindowsTerminal`, `conhost`, `cmd`, `powershell`, `pwsh`, `mintty`, `bash`, `wsl`, `Alacritty`, `WezTerm`, `Tabby`, …), terminal-hosting IDEs (`Code`, `Cursor`, `Windsurf`, `Kiro`, `Positron`), and Explorer/shell surfaces. Those apps still get UIA.
+3. Mouse gestures use UIA only, including retries. Only a manual selection hotkey can trigger the **clipboard fallback** after UIA misses. It snapshots cloneable clipboard formats, simulates `Ctrl+C` with `SendInput`, waits for the clipboard sequence to change, reads text and attempts to restore the previous clipboard. It skips the fallback for WPS Office, terminals, terminal-hosting IDEs, Explorer and shell surfaces, unidentified processes, held modifiers or a failed snapshot. A WPS clipboard owner or a recognized Kingsoft spreadsheet format also blocks the fallback after switching apps.
 4. `skipDSH` (default on) skips selections in the DeepSeek Harness process so the plugin does not overlap DSH's own selection menu. Turn it off in settings to use this popup inside DSH.
 5. Hotkey capture works on the current selection even when automatic capture is off; `RegisterHotKey` failures are logged and ignored.
 

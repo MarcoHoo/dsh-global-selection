@@ -1,6 +1,6 @@
 # 划词翻译与截图录屏 · dsh-screenkit
 
-[English](README.md) · **简体中文** · **v1.3.3** · [更新日志](CHANGELOG.md) · [设置](#设置) · [常见问题](#常见问题)
+[English](README.md) · **简体中文** · **v1.3.4** · [更新日志](CHANGELOG.md) · [设置](#设置) · [常见问题](#常见问题)
 
 在 Windows 上用一个 DeepSeek Harness（DSH）插件完成**划词翻译、截图和录屏**。选中文字即可翻译、复制原文或回看历史，界面和翻译目标均支持 66 种语言及地区版本。按 `Alt+Q` 截图、标注或贴图，按 `Alt+R` 框选区域录制 MP4 视频或 GIF 动图。
 
@@ -18,7 +18,7 @@
 ## 安装与启动
 
 1. 准备 Windows 10/11 x64、.NET Framework 4.8 和兼容 `^0.3.0-rc.2` 的 DSH。
-2. 使用本地目录安装时，下载并解压 [v1.3.3 完整插件 ZIP](https://github.com/MarcoHoo/dsh-screenkit/releases/download/v1.3.3/dsh-screenkit-v1.3.3.zip)。在 DSH 的「插件 → 添加插件」中选择包含 `package.json` 和 `cordis.patch.yml` 的目录。
+2. 使用本地目录安装时，下载并解压 [v1.3.4 完整插件 ZIP](https://github.com/MarcoHoo/dsh-screenkit/releases/download/v1.3.4/dsh-screenkit-v1.3.4.zip)。在 DSH 的「插件 → 添加插件」中选择包含 `package.json` 和 `cordis.patch.yml` 的目录。
 3. 启用「划词翻译与截图录屏」。托盘出现插件图标后即可使用。完整包已经包含 Windows 助手，DSH 会自动启动它。
 
 插件 ID、ZIP 内的目录名和默认数据目录名均为 `dsh-screenkit`。Windows 助手位于 `native\dsh-screenkit.exe`。
@@ -31,7 +31,7 @@
 
 ## 划词翻译
 
-在浏览器、文档或聊天窗口选中文字。拖选、双击或三击后，光标旁会出现悬浮条。也可以先选中文字，再按 `Alt+Shift+T`。
+在浏览器、文档或聊天窗口中拖选、双击或三击选中文字。应用能提供选区时，光标旁会出现悬浮条。如果没有出现，可以保持选中并按划词快捷键（默认 `Alt+Shift+T`）。
 
 ![选中文字后，悬浮条提供翻译、复制和历史三个操作](docs/screenshots/toolbar.png)
 
@@ -205,7 +205,8 @@
 
 ### 数据如何处理
 
-- 划词优先通过 Windows UI Automation 读取选区。读取不到时，助手会尝试备份剪贴板、模拟 `Ctrl+C` 读取文本，再恢复剪贴板。终端、部分 IDE 和系统外壳等场景会跳过模拟复制。
+- 自动划词只通过 Windows UI Automation 读取选区，不使用剪贴板。只有手动按划词快捷键且系统无法读取选区时，助手才可能备份剪贴板、模拟 `Ctrl+C` 取词并尝试恢复剪贴板。
+- WPS、终端、部分 IDE 和系统外壳会跳过模拟复制。WPS 未提供选中文字时，悬浮条不会出现。切到其他应用后，如果剪贴板仍归 WPS 所有或含有可识别的 WPS 表格格式，划词也会跳过模拟复制。
 - 翻译通过 DSH 的模型服务发送给所选提供方，助手本身不读取 API 密钥。翻译独立于 DSH 对话，不占用当前对话上下文。每次最多 8,000 字符，超时为 90 秒。默认使用 DSH 的默认模型，也可在高级设置中覆盖。
 - 启用截图后，助手会预热图形设备。触发截图时抓取桌面，录屏倒数结束后才连续采集选区。GIF 全程不打开音频设备。截图、标注、贴图和录屏文件均在本地处理。
 
