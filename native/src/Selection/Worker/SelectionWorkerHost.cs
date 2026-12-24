@@ -35,9 +35,11 @@ namespace DshScreenKit
                     parent.Exited += delegate { Environment.Exit(0); };
                     if (parent.HasExited) return 0;
                     Stream input = Console.OpenStandardInput(), output = Console.OpenStandardOutput();
+                    bool firstFrame = true;
                     while (true)
                     {
-                        var request = SelectionWorkerProtocol.ReadRequest(input);
+                        var request = SelectionWorkerProtocol.ReadRequest(input, firstFrame);
+                        firstFrame = false;
                         SelectionResult result;
                         try
                         {

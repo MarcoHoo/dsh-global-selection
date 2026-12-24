@@ -92,7 +92,39 @@ namespace DshScreenKit
                 catch (Exception) { rejected = true; }
                 Check(rejected, "invalid frame");
             }
-            Console.WriteLine("PASS all selection outcomes, malformed and truncated packets");
+            foreach (bool preamble in new[] { false, true })
+            {
+                using (var input = new MemoryStream())
+                {
+                    byte[] bom = new byte[] { 0xef, 0xbb, 0xbf };
+                    if (preamble) input.Write(bom, 0, bom.Length);
+                    var first = new SelectionRequest { ProcessName = "fixture", Pane = new string('a', 300) };
+                    SelectionWorkerProtocol.WriteRequest(input, first);
+                    SelectionWorkerProtocol.WriteRequest(input, new SelectionRequest { ProcessName = "next" });
+                    input.Write(bom, 0, bom.Length);
+                    SelectionWorkerProtocol.WriteRequest(input, first);
+                    input.Position = 0;
+                    Check(SelectionWorkerProtocol.ReadRequest(input, true).Pane == first.Pane, "first request length");
+                    Check(SelectionWorkerProtocol.ReadRequest(input, false).ProcessName == "next", "following request");
+                    bool rejected = false;
+                    try { SelectionWorkerProtocol.ReadRequest(input, false); }
+                    catch (InvalidDataException) { rejected = true; }
+                    Check(rejected, "preamble inside stream");
+                }
+            }
+            foreach (var invalid in new byte[][] {
+                new byte[] { 0xef, 0xbb, 0xbf, 4 },
+                new byte[] { 0xef, 0xbb, 0xbf, 1, 32, 0, 0 },
+                new byte[] { 0xef, 0xbb, 0xbf, 0xef, 0xbb, 0xbf, 1 },
+            })
+            {
+                bool rejected = false;
+                try { SelectionWorkerProtocol.ReadRequest(new MemoryStream(invalid), true); }
+                catch (EndOfStreamException) { rejected = true; }
+                catch (InvalidDataException) { rejected = true; }
+                Check(rejected, "invalid request with UTF-8 preamble");
+            }
+            Console.WriteLine("PASS selection outcomes, malformed packets and first-frame UTF-8 preamble");
         }
 
         private sealed class View : ISelectionDisplay

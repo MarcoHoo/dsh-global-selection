@@ -19,9 +19,11 @@ namespace DshScreenKit
         internal static int FakeWorker()
         {
             Stream input = Console.OpenStandardInput(), output = Console.OpenStandardOutput();
+            bool firstFrame = true;
             while (true)
             {
-                var request = SelectionWorkerProtocol.ReadRequest(input);
+                var request = SelectionWorkerProtocol.ReadRequest(input, firstFrame);
+                firstFrame = false;
                 if (request.ProcessName == "stuck" || request.ProcessName == "FoxitPDFEditor") Thread.Sleep(Timeout.Infinite);
                 if (request.ProcessName == "crash") return 3;
                 if (request.ProcessName == "slow") Thread.Sleep(5000);
@@ -127,8 +129,10 @@ namespace DshScreenKit
                 using (var reader = new SelectionWorker(Fixture))
                 {
                     var timeout = reader.Query(new SelectionRequest { ProcessName = "FoxitPDFEditor" }, 1200).Result;
-                    Check(timeout.Status == SelectionStatus.Timeout && timeout.Text == "" && policy.RecordFailure("FoxitPDFEditor", SelectionStatus.Timeout) &&
-                        !policy.RecordFailure("foxitpdfeditor.exe", SelectionStatus.Timeout), "a blocked editor triggers a single persistent pause");
+                    Check(timeout.Status == SelectionStatus.Timeout && timeout.Text == "",
+                        "expected blocked worker timeout, got " + timeout.Status + " after " + timeout.ElapsedMs + "ms");
+                    Check(policy.RecordFailure("FoxitPDFEditor", timeout.Status), "pause on blocked editor");
+                    Check(!policy.RecordFailure("foxitpdfeditor.exe", timeout.Status), "only one pause per editor");
                 }
                 policy = new CapturePolicy(file);
                 Check(policy.BlockReason("FoxitPDFEditor", false) == "application auto-paused" &&

@@ -22,9 +22,9 @@ namespace DshScreenKit
             }, RequestLimit);
         }
 
-        internal static SelectionRequest ReadRequest(Stream stream)
+        internal static SelectionRequest ReadRequest(Stream stream, bool firstFrame)
         {
-            var data = Read(stream, RequestLimit);
+            var data = Read(stream, RequestLimit, firstFrame);
             int trigger = (int)data["trigger"];
             if (trigger < (int)CaptureTrigger.Drag || trigger > (int)CaptureTrigger.Hotkey ||
                 !(data["process"] is string) || !(data["pane"] is string)) throw new InvalidDataException();
@@ -102,10 +102,19 @@ namespace DshScreenKit
             stream.Flush();
         }
 
-        private static Dictionary<string, object> Read(Stream stream, int limit)
+        private static Dictionary<string, object> Read(Stream stream, int limit, bool allowUtf8Preamble = false)
         {
             var reader = new BinaryReader(stream, Utf8, true);
             int size = reader.ReadInt32();
+            // On a UTF-8 console .NET Framework can flush the StandardInput
+            // writer's preamble before the parent writes to BaseStream.
+            // EF BB BF cannot begin a valid little-endian request length.
+            if (allowUtf8Preamble && (size & 0x00ffffff) == 0x00bfbbef)
+            {
+                // The fourth byte is already the low byte of the real length.
+                size = (int)((uint)size >> 24) | (reader.ReadByte() << 8) |
+                    (reader.ReadByte() << 16) | (reader.ReadByte() << 24);
+            }
             if (size <= 0 || size > limit) throw new InvalidDataException();
             byte[] data = reader.ReadBytes(size);
             if (data.Length != size) throw new EndOfStreamException();

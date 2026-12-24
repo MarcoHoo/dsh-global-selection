@@ -48,6 +48,8 @@
 
 ## 独立子进程
 
+部分 Windows 环境会在标准输入管道开头写入 UTF-8 字节顺序标记（`EF BB BF`）。取词子进程仅在首条请求前允许一次该标记。发送方仍直接写入长度和数据。后续请求及所有响应不允许添加标记，消息大小限制保持不变。
+
 - `--selection-worker` 使用小端 32 位长度加 UTF-8 JSON。请求最大 8 KiB，结果最大 2 MiB。请求包含前台窗口、进程、起止坐标、触发方式和窗格信息。结果由 [SelectionWorkerProtocol](../native/src/Selection/Worker/SelectionWorkerProtocol.cs) 映射为统一状态。普通空选区与超时、进程退出分开处理。
 - `--mp4-encoder` 使用共享内存传输帧和采样数据，独立命令通道负责应答。具体布局由 [RecordingEncoder](../native/src/Recording/Encoding/RecordingEncoder.cs) 定义。
 - `dev-` 命令只在显式开发模式下处理。生产设置路由不转发任意调试命令。协议变更需要覆盖旧助手、未知协议、部分能力、乱序、重复和迟到消息，见[回归清单](TESTING.md)。
