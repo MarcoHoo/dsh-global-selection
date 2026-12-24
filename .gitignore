@@ -1,3 +1,9 @@
 /docs/ideas-and-plan/
 # Windows can keep the previous executable mapped until the helper exits.
 /native/dsh-screenkit.exe~RF*.TMP
+
+# Runtime dependencies are already tracked. Development tools stay local.
+/node_modules/
+
+# Locally generated archives and checksums
+/dist/

@@ -1,5 +1,14 @@
 # Verification record
 
+## Six-stage local integration preview, 2026-12-25
+
+- Ran the Windows regression suites with isolated application data. The local preview uses the existing 1.3.6 package version. It has no separate release tag.
+- Verified the 0.4.0-alpha.1 compatibility check, settings defaults, protocol negotiation, cancellation, retries, late replies, helper restarts, and a real WPF translation card with synthetic model events. Replaying 400 ten-character increments sent 4,000 characters of incremental text compared with 802,000 characters in cumulative snapshots. The final 4,000-character result is sent in both cases.
+- Compared 30 offscreen helper previews with the stage-three build. Checked the settings page with React in an isolated browser across 66 languages, including light, dark, narrow and right-to-left samples. Tested manual program entry and fallback messages for older helpers.
+- Exercised a negative virtual-desktop origin, seven simulated DPI scales, annotation editing, and transitions between capture and recording. Synthetic MP4 and GIF tests cover encoder errors and cleanup. The image store used one full directory scan across 12 saves and 20 recalls in a folder with 1,200 files. Checked deletion, folder changes, retention changes, a full queue, a failed write followed by retry, and preservation of manually replaced images.
+- Checked a clean offline installation and ZIP extraction in paths containing spaces and Chinese characters. The release checks rejected a missing module, changed client, extra private data, incorrect checksum and incorrect README version. Tested the local workflow guards without publishing.
+- Live provider responses, hardware-specific recording, mixed physical monitors, and third-party office and PDF applications remain separate manual checks. The [combined checklist](TESTING.md) describes these cases. Previous application-specific results below refer to their respective builds.
+
 ## v1.3.6 default capture policy, 2026-12-24
 
 - Tested a missing rules file, explicit Safety first and Balanced preferences, reopening the file, resetting preferences, and resetting after malformed JSON. New and reset profiles use Compatibility with automatic protection enabled. A malformed rules file blocks reads until reset.

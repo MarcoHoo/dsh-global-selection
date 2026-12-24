@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "Einnig notuð fyrir „{0}“",
   "hotkeyFormat": "Ógilt snið",
   "hotkeyFailed": "Skráning mistókst",
+  "helperUpdate": "Útgáfurnar passa ekki saman. Uppfærðu allan viðbótarpakkann og endurhladdu honum.",
+  "helperStopped": "Sjálfvirk endurræsing var stöðvuð eftir endurtekin hrun hjálparforritsins. Endurhlaðið viðbótina.",
   "hotkeyOffline": "Staða flýtilykla er ekki tiltæk",
   "hotkeyRetry": "Athuga flýtilykla aftur",
   "hotkeyReset": "Endurheimta sjálfgefna flýtilykla",

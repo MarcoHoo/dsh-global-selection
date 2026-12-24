@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "Używany również dla „{0}”",
   "hotkeyFormat": "Nieprawidłowy format",
   "hotkeyFailed": "Błąd rejestracji",
+  "helperUpdate": "Wersje są różne. Zaktualizuj cały pakiet wtyczki i załaduj go ponownie.",
+  "helperStopped": "Po kilku awariach programu pomocniczego wstrzymano automatyczne ponawianie uruchamiania. Załaduj wtyczkę ponownie.",
   "hotkeyOffline": "Stan skrótów niedostępny",
   "hotkeyRetry": "Sprawdź skróty ponownie",
   "hotkeyReset": "Przywróć skróty domyślne",

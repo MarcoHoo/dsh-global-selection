@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "Also used by {0}",
   "hotkeyFormat": "Invalid format",
   "hotkeyFailed": "Registration failed",
+  "helperUpdate": "Component versions differ. Update the entire plugin package and reload it.",
+  "helperStopped": "The helper stopped repeatedly. Automatic restarts have stopped. Reload the plugin to try again.",
   "hotkeyOffline": "Shortcut status unavailable",
   "hotkeyRetry": "Recheck shortcuts",
   "hotkeyReset": "Restore default shortcuts",

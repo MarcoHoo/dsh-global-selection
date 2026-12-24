@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "Turut digunakan untuk “{0}”",
   "hotkeyFormat": "Format tidak sah",
   "hotkeyFailed": "Pendaftaran gagal",
+  "helperUpdate": "Versi komponen berbeza. Kemas kini seluruh pakej pemalam dan muatkan semula.",
+  "helperStopped": "Mula semula automatik dihentikan kerana pembantu kerap terhenti. Muat semula pemalam.",
   "hotkeyOffline": "Status pintasan tidak tersedia",
   "hotkeyRetry": "Semak semula pintasan",
   "hotkeyReset": "Pulihkan pintasan lalai",

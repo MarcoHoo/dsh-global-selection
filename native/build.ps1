@@ -10,6 +10,8 @@ param(
     [switch]$TestScreenshots,
     [switch]$TestRecording,
     [switch]$TestHotkeys,
+    [switch]$TestTranslation,
+    [switch]$TestSelection,
     [switch]$TestWpsWriter,
     [switch]$TestWpsSpreadsheets,
     [switch]$TestWpsPresentation,
@@ -23,14 +25,14 @@ $srcDir = Join-Path $root "src"
 $fx = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319"
 $csc = Join-Path $fx "csc.exe"
 $wpsSuites = @($TestWpsWriter, $TestWpsSpreadsheets, $TestWpsPresentation, $TestWpsGestures, $TestWpsCopyPaste)
-$suites = @(@($TestScreenshots, $TestRecording, $TestHotkeys) + $wpsSuites | Where-Object { $_.IsPresent })
+$suites = @(@($TestScreenshots, $TestRecording, $TestHotkeys, $TestSelection, $TestTranslation) + $wpsSuites | Where-Object { $_.IsPresent })
 $wps = $TestWpsWriter -or $TestWpsSpreadsheets -or $TestWpsPresentation -or $TestWpsGestures -or $TestWpsCopyPaste
 if ($suites.Count -gt 1) { throw "Run one test suite at a time." }
 if (-not $OutputDirectory) {
     $OutputDirectory = if ($suites.Count) { Join-Path $env:TEMP "dsh-screenkit-tests" } else { $root }
 }
 $outDir = [IO.Directory]::CreateDirectory($OutputDirectory).FullName
-$exe = if ($TestScreenshots) { Join-Path $outDir "ScreenshotTests.exe" } elseif ($TestRecording) { Join-Path $outDir "RecordingTests.exe" } elseif ($TestHotkeys) { Join-Path $outDir "HotkeyTests.exe" } elseif ($wps) { Join-Path $outDir "WpsWriterTests.exe" } else { Join-Path $outDir "dsh-screenkit.exe" }
+$exe = if ($TestScreenshots) { Join-Path $outDir "ScreenshotTests.exe" } elseif ($TestRecording) { Join-Path $outDir "RecordingTests.exe" } elseif ($TestHotkeys) { Join-Path $outDir "HotkeyTests.exe" } elseif ($TestSelection) { Join-Path $outDir "SelectionTests.exe" } elseif ($TestTranslation) { Join-Path $outDir "TranslationTests.exe" } elseif ($wps) { Join-Path $outDir "WpsWriterTests.exe" } else { Join-Path $outDir "dsh-screenkit.exe" }
 $manifest = Join-Path $root "app.manifest"
 $icon = Join-Path $root "assets\app.ico"
 $config = Join-Path $root "app.config"
@@ -56,7 +58,7 @@ $refs = @(
 )
 foreach ($r in $refs) { if (-not (Test-Path $r)) { throw "missing reference assembly: $r" } }
 
-$sources = @(Get-ChildItem -LiteralPath $srcDir -Filter *.cs | Sort-Object Name | ForEach-Object { $_.FullName })
+$sources = @(Get-ChildItem -LiteralPath $srcDir -Filter *.cs -Recurse | Sort-Object FullName | ForEach-Object { $_.FullName })
 if ($sources.Count -eq 0) { throw "no C# sources found in $srcDir" }
 
 $cscArgs = @(
@@ -75,10 +77,24 @@ $cscArgs = @(
 if ($TestScreenshots) {
     $cscArgs += @("/target:exe", "/main:DshScreenKit.ScreenshotTests")
     $sources += Join-Path $root "..\test\ScreenshotTests.cs"
+    $sources += Join-Path $root "..\test\ScreenshotModuleTests.cs"
+    $sources += Join-Path $root "..\test\PinHistoryTests.cs"
     $sources += Join-Path $root "..\test\SelectionSafetyTests.cs"
+} elseif ($TestTranslation) {
+    $cscArgs += @("/target:exe", "/main:DshScreenKit.TranslationTests")
+    $sources += Join-Path $root "..\test\TranslationTests.cs"
+} elseif ($TestSelection) {
+    $cscArgs += @("/target:exe", "/main:DshScreenKit.SelectionTests")
+    $sources += Join-Path $root "..\test\SelectionTests.cs"
+    $sources += Join-Path $root "..\test\SelectionWindowTests.cs"
+    $sources += Join-Path $root "..\test\SelectionSafetyTests.cs"
+    $sources += Join-Path $root "..\test\ClipboardTests.cs"
+    $sources += Join-Path $root "..\test\ClipboardIntegrationTests.cs"
+    $sources += Join-Path $root "..\test\SelectionBaseline.cs"
 } elseif ($TestHotkeys) {
     $cscArgs += @("/target:exe", "/main:DshScreenKit.HotkeyTests")
     $sources += Join-Path $root "..\test\HotkeyTests.cs"
+    $sources += Join-Path $root "..\test\SettingsTests.cs"
 } elseif ($wps) {
     $cscArgs += @("/target:exe", "/main:DshScreenKit.WpsWriterTests")
     $sources += Join-Path $root "..\test\WpsWriterTests.cs"
@@ -103,8 +119,17 @@ foreach ($dictionary in Get-ChildItem -LiteralPath $languageDir -Filter '*.json'
 $cscArgs += $sources
 
 Write-Host "Compiling $($sources.Count) source files with $csc ..."
-& $csc @cscArgs
-if ($LASTEXITCODE -ne 0) { throw "csc failed with exit code $LASTEXITCODE" }
+# Avoid repeating the full checkout path for every source and dictionary.
+# Keep the executable and paths outside this checkout absolute.
+$checkout = Split-Path -Parent $root
+$shortArgs = @($cscArgs | ForEach-Object {
+    if ($_.StartsWith('/out:')) { $_ } else { $_.Replace($checkout + '\', '.\') }
+})
+Push-Location -LiteralPath $checkout
+try {
+    & $csc @shortArgs
+    if ($LASTEXITCODE -ne 0) { throw "csc failed with exit code $LASTEXITCODE" }
+} finally { Pop-Location }
 
 Copy-Item -LiteralPath $config -Destination ($exe + ".config") -Force
 $fi = Get-Item -LiteralPath $exe

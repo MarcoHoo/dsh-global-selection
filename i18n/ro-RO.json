@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "Folosită și pentru „{0}”",
   "hotkeyFormat": "Format nevalid",
   "hotkeyFailed": "Înregistrare eșuată",
+  "helperUpdate": "Versiunile diferă. Actualizați întregul pachet al extensiei și reîncărcați-l.",
+  "helperStopped": "Repornirile automate au fost oprite după mai multe închideri ale programului auxiliar. Reîncărcați extensia.",
   "hotkeyOffline": "Starea comenzilor rapide nu este disponibilă",
   "hotkeyRetry": "Verifică din nou comenzile rapide",
   "hotkeyReset": "Restabilește comenzile rapide implicite",

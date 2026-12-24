@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "ለ«{0}» ጭምር ጥቅም ላይ ውሏል",
   "hotkeyFormat": "ቅርጸቱ ልክ አይደለም",
   "hotkeyFailed": "መመዝገብ አልተቻለም",
+  "helperUpdate": "ስሪቶቹ አይዛመዱም። ሙሉውን የተሰኪ ጥቅል ያዘምኑና ዳግም ይጫኑት።",
+  "helperStopped": "ረዳቱ በተደጋጋሚ ስለቆመ ራስ-ሰር ዳግም ማስጀመር ቆሟል። ተሰኪውን እንደገና ይጫኑ።",
   "hotkeyOffline": "የአቋራጭ ቁልፎች ሁኔታ አይገኝም",
   "hotkeyRetry": "አቋራጮችን እንደገና ፈትሽ",
   "hotkeyReset": "ነባሪ አቋራጮችን መልስ",

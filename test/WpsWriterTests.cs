@@ -19,7 +19,7 @@ namespace DshScreenKit
         [STAThread]
         public static int Main(string[] args)
         {
-            if (SelectionWorker.IsWorker(args)) return SelectionWorker.Run(args);
+            if (SelectionWorkerHost.IsWorker(args)) return SelectionWorkerHost.Run(args);
             try
             {
                 VerifyWorker();
@@ -76,7 +76,7 @@ namespace DshScreenKit
                     !existing.Contains((int)target.EditorPid) && target.IsCurrent() &&
                     Object.ReferenceEquals(WpsCapture.GetWindow(target.Editor), (object)window),
                     "Could not bind Presentation to the test pane");
-                uint before = ClipboardService.Sequence();
+                uint before = ClipboardProtection.Sequence();
                 WpsGestureTests.Run((object)app, (object)window, target.Editor, false, (object)shape);
                 var pt = new Native.POINT();
                 Func<string> read = () => target.ReadAsync(CaptureTrigger.Hotkey, pt, pt, () => true).Result;
@@ -99,7 +99,7 @@ namespace DshScreenKit
                 Check(!target.IsCurrent() && read() == "" &&
                     WpsPresentationCapture.ReadSelection(target.Editor, CaptureTrigger.Hotkey, pt, pt) == "",
                     "Inactive presentation returned stale text");
-                Check(ClipboardService.Sequence() == before, "Presentation changed clipboard");
+                Check(ClipboardProtection.Sequence() == before, "Presentation changed clipboard");
                 Console.WriteLine("PASS Presentation Unicode, paragraphs, soft breaks, caret, shape and inactive window");
             }
             finally
@@ -163,10 +163,10 @@ namespace DshScreenKit
         private static void VerifyRead(IntPtr document, string expected)
         {
             var pane = Editor(document);
-            uint before = ClipboardService.Sequence();
+            uint before = ClipboardProtection.Sequence();
             string text = WpsCapture.OnStaAsync(() => WpsWriterCapture.ReadSelection(pane, document), 500).Result;
             Check(text == expected, "Wrong text or missing result for selection of length " + expected.Length);
-            Check(ClipboardService.Sequence() == before, "Clipboard changed during Writer query");
+            Check(ClipboardProtection.Sequence() == before, "Clipboard changed during Writer query");
         }
 
         private static void VerifyWriter(bool copyPaste, bool gestures = false)
@@ -250,11 +250,11 @@ namespace DshScreenKit
 
         private static void VerifyGridRead(IntPtr hwnd, string expected)
         {
-            uint before = ClipboardService.Sequence();
+            uint before = ClipboardProtection.Sequence();
             var p = new Native.POINT();
             var result = WpsCapture.OnStaAsync(() => WpsSpreadsheetCapture.ReadSelection(hwnd,
                 CaptureTrigger.Hotkey, p, p, () => true), 2500).Result;
-            Check(ClipboardService.Sequence() == before, "Clipboard changed during grid query");
+            Check(ClipboardProtection.Sequence() == before, "Clipboard changed during grid query");
             Check(result == expected, "Grid read failed, expected length " + expected.Length +
                 ", actual length " + (result == null ? -1 : result.Length));
         }
@@ -372,11 +372,11 @@ namespace DshScreenKit
                 sheet.Range["B2"].Formula = "=A2+1";
                 sheet.Range["A1:B2"].Select();
                 sheet.Range["A1:B2"].Copy();
-                uint sequence = ClipboardService.Sequence();
+                uint sequence = ClipboardProtection.Sequence();
                 IntPtr owner = Native.GetClipboardOwner();
                 Console.WriteLine("Clipboard belongs to new ET instance=" + (Native.PidOfWindow(owner) == Native.PidOfWindow(sheetWindow)) +
-                    " protected=" + ClipboardService.IsProtectedClipboard() + " mode=" + app.CutCopyMode);
-                Check(Native.PidOfWindow(owner) == Native.PidOfWindow(sheetWindow) && ClipboardService.IsProtectedClipboard(),
+                    " protected=" + ClipboardProtection.IsProtectedClipboard() + " mode=" + app.CutCopyMode);
+                Check(Native.PidOfWindow(owner) == Native.PidOfWindow(sheetWindow) && ClipboardProtection.IsProtectedClipboard(),
                     "Spreadsheet clipboard not owned by test instance");
                 int mode = Convert.ToInt32(app.CutCopyMode);
                 Check(mode != 0, "Spreadsheet did not enter copy mode");
@@ -387,7 +387,7 @@ namespace DshScreenKit
                     VerifyRead(writer, "alpha");
                     VerifyGridRead(sheetWindow, marker + "\ttest\n41\t42");
                     Check(Convert.ToInt32(app.CutCopyMode) == mode && Native.GetClipboardOwner() == owner &&
-                        ClipboardService.Sequence() == sequence, "Clipboard ownership or copy mode lost");
+                        ClipboardProtection.Sequence() == sequence, "Clipboard ownership or copy mode lost");
                     sheet.Range[left + "1"].PasteSpecial(-4104); // xlPasteAll, using the original Copy
                     Check((string)sheet.Range[left + "1"].Value2 == marker && (string)sheet.Range[right + "1"].Value2 == "test"
                         && (double)sheet.Range[left + "2"].Value2 == 41 && (double)sheet.Range[right + "2"].Value2 == 42

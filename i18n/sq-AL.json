@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "Përdoret edhe për “{0}”",
   "hotkeyFormat": "Format i pavlefshëm",
   "hotkeyFailed": "Regjistrimi dështoi",
+  "helperUpdate": "Versionet nuk përputhen. Përditësoni të gjithë paketën e shtojcës dhe ringarkojeni.",
+  "helperStopped": "Rinisjet automatike u ndalën pasi programi ndihmës u mbyll disa herë. Ringarkoni shtojcën.",
   "hotkeyOffline": "Gjendja e shkurtoreve nuk është e disponueshme",
   "hotkeyRetry": "Rikontrollo shkurtoret",
   "hotkeyReset": "Rikthe shkurtoret e parazgjedhura",

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate } from 'node:timers/promises'
-import { createHotkeyChannel } from '../hotkeys.js'
+import { createHotkeyChannel } from '../host/routes/HotkeyRoute.js'
 import { DEFAULTS } from '../logic.js'
 
 const fields = ['hotkey', 'screenshotHotkey', 'pinHotkey', 'pinClickThroughHotkey', 'recordingHotkey']

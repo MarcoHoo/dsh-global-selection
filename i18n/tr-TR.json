@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "“{0}” için de kullanılıyor",
   "hotkeyFormat": "Geçersiz biçim",
   "hotkeyFailed": "Kayıt başarısız",
+  "helperUpdate": "Sürümler eşleşmiyor. Eklenti paketinin tamamını güncelleyin ve yeniden yükleyin.",
+  "helperStopped": "Yardımcı uygulama birkaç kez kapandığı için otomatik yeniden başlatma durduruldu. Eklentiyi yeniden yükleyin.",
   "hotkeyOffline": "Kısayol durumu alınamadı",
   "hotkeyRetry": "Kısayolları yeniden denetle",
   "hotkeyReset": "Varsayılan kısayolları geri yükle",

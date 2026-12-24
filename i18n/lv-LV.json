@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "Izmanto arī darbībai “{0}”",
   "hotkeyFormat": "Nederīgs formāts",
   "hotkeyFailed": "Reģistrācija neizdevās",
+  "helperUpdate": "Versijas nesakrīt. Atjauniniet visu spraudņa pakotni un ielādējiet to vēlreiz.",
+  "helperStopped": "Palīgprogramma vairākkārt pārstāja darboties. Automātiskā restartēšana ir apturēta. Atkārtoti ielādējiet spraudni.",
   "hotkeyOffline": "Īsinājumtaustiņu statuss nav pieejams",
   "hotkeyRetry": "Pārbaudīt vēlreiz",
   "hotkeyReset": "Atjaunot noklusējuma īsinājumtaustiņus",

@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "Cũng được dùng cho “{0}”",
   "hotkeyFormat": "Sai định dạng",
   "hotkeyFailed": "Đăng ký không thành công",
+  "helperUpdate": "Phiên bản không khớp. Hãy cập nhật toàn bộ gói tiện ích rồi tải lại.",
+  "helperStopped": "Trình hỗ trợ đã dừng nhiều lần nên hệ thống đã ngừng tự động khởi động lại. Hãy tải lại tiện ích.",
   "hotkeyOffline": "Không lấy được trạng thái phím tắt",
   "hotkeyRetry": "Kiểm tra lại phím tắt",
   "hotkeyReset": "Khôi phục phím tắt mặc định",

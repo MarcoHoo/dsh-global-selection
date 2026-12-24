@@ -6,45 +6,26 @@ For the real-desktop verification record, what remains unverified, and screensho
 
 ## Source map
 
-| File | Responsibility |
-| --- | --- |
-| `src/TargetLanguageMenu.cs` | Search, keyboard navigation and selection for the WPF target picker. The generated `target-languages.json` contains native names, old codes and search aliases. |
-| `src/UiText.cs` | Reads embedded dictionaries from `../i18n/`, resolves legacy history labels and provides localized UI text. The Host sends the resolved language through `config.uiLanguage`. |
-| `src/Program.cs`, `AppHost.cs` | entry point, single-instance mutex, lifecycle, WPF application context, config wiring |
-| `src/SelectionController.cs` | `WH_MOUSE_LL` state machine (drag/double-click/hotkey), capture coordination, toolbar/card actions, live config, local pause; pauses all selection gestures during a screenshot session |
-| `src/ScreenshotController.cs` | screenshot and recording controller with `Alt+Q` and `Alt+R` shortcuts, tray start, session lifecycle, clipboard copy of annotated output, PNG save dialog, quick save, dev hooks/state |
-| `src/ScreenshotOverlayWindow.cs` | M2 screenshot editor: 8-handle selection, move/reselect, Snipaste-style main toolbar + contextual style panel, tool gestures, undo/redo, inline text input, selection label/toast, dev hooks |
-| `src/ScreenshotAnnotation.cs` | Physical-pixel annotations, filter and drawing caches, live preview and export |
-| `src/SelectionMask.cs` | Four independent dimming strips above the snapshot and marks |
-| `src/ScreenshotToolbarIcons.cs` | Snipaste-style vector icons for the screenshot toolbar |
-| `src/RecordingModeSwitch.cs`, `src/ScreenshotRecordingToolbar.cs` | Each new selection reads `recordingQuality` (`standard`, `high` by default, or `original`). GIF uses HD for `original`. Toolbar changes stay local to each format and selection. |
-| `src/RecordingController.cs`, `src/RecordingHud.cs` | Countdown, input handoff, controls outside the selection, tray coordination and save result |
-| `src/RecordingOptions.cs`, `src/RecordingSession.cs`, `src/RecordingFiles.cs` | Monitor coverage, quality, capture clock, pause/resume and publication. Each start snapshots `recordingSaveDir` (default `%LOCALAPPDATA%\dsh-screenkit\Recordings`). A folder picked after a storage error overrides it for that selection only. |
-| `src/RecordingFrames.cs`, `src/RecordingDuplication.cs` | DXGI capture on one screen, GDI fallback, per-display GDI crops for multi-monitor selections, cursor and MP4 padding |
-| `src/GifWriter.cs`, `src/RecordingRecovery.cs` | Streaming GIF89a, local palettes, LZW, frame timing, file checks and user-initiated recovery from the tray |
-| `src/WasapiInput.cs`, `src/RecordingAudio.cs` | WASAPI endpoint selection, loopback, optional microphone and stereo mixing |
-| `src/RecordingCom.cs`, `src/RecordingEncoder.cs`, `src/Mp4Writer.cs` | One local encoder process per recording, one shared sample buffer, H.264 and optional AAC using Windows Media Foundation |
-| `src/ScreenCaptureService.cs` | Frozen desktop snapshot, GDI fallback, pixel-exact crop, PNG saving and clipboard |
-| `src/DesktopDuplication.cs` | On-demand DXGI capture using the system D3D11 runtime |
-| `src/Capture.cs` | Bounded UIA selection, geometry and password checks |
-| `src/CapturePolicy.cs` | Device rules, built-in exclusions and persistent pause state |
-| `src/SelectionWorker.cs` | Single-flight selection process, foreground validation, IPC and deadlines |
-| `src/WpsCapture.cs` | Focused WPS pane, mouse target, STA worker and native object lifetime |
-| `src/WpsWriterCapture.cs` | Writer text and character hit testing |
-| `src/WpsPresentationCapture.cs` | Slide text selection, active slide and shape validation, gesture bounds |
-| `src/WpsSpreadsheetCapture.cs` | Bounded spreadsheet reads, range hit testing and tab-separated output |
-| `src/Clipboard.cs` | clipboard snapshot/restore, Ctrl+C fallback, write helpers |
-| `src/HotkeyManager.cs` | One message-only window for five global bindings, alias parsing, Windows registration, safe swaps and fallback recovery |
-| `src/ToolbarWindow.cs`, `ToolbarView.cs` | non-activating floating toolbar (`翻译`, `复制`, feedback) |
-| `src/CardWindow.cs`, `CardView.cs` | activatable result card: loading, streaming, done, stopped, error/retry, copy |
-| `src/TrayService.cs` | `NotifyIcon` status/tooltip, native WinForms `ContextMenuStrip` (**截图…**, pause/resume, open DSH), double-click open |
-| `src/TrayMenuWindow.cs` | earlier themed WPF menu, kept only for `--dev` snapshots; not the production right-click menu |
-| `src/Core.cs`, `Ui.cs`, `Native.cs` | config types, palettes, shared control helpers, P/Invoke |
-| `src/HostBridge.cs` | UTF-8 NDJSON protocol over stdin/stdout |
-| `src/PreviewRenderer.cs` | optional `--render-previews` renderer for development |
-| `assets/`, `app.manifest`, `app.config`, `build.ps1` | icon, PerMonitorV2 manifest, runtime config, reproducible csc build |
+All paths below are relative to `native/src/`. The compiler discovers C# files recursively.
 
+| Directory | Responsibilities |
+| --- | --- |
+| `App/`, `IPC/` | Application lifetime, startup modes, settings updates, process communication and shutdown |
+| `Configuration/`, `Generated/` | Validated settings, generated limits, capability names and package version |
+| `Infrastructure/`, `UI/`, `Tray/` | Logging, JSON, native methods, themes, reusable controls and tray commands |
+| `Hotkeys/` | Windows registration, conflict checks, retry and fallback |
+| `Selection/` | Input hooks, capture coordinator, policy and circuit breaker, reader process, UI Automation, WPS providers, toolbar |
+| `Clipboard/` | Format checks, snapshots, bounded fallback, guarded restoration and explicit user copies |
+| `Translation/` | Request state, card layout and incremental rendering, target picker, history sidebar and serialized writer |
+| `Screenshot/` | Session ownership, desktop capture, selection, editor gestures, annotation history, transforms, text editing, toolbars and export |
+| `Pins/` | Pin placement and selection, frozen image queue, recent history cache, file identity checks and cleanup |
+| `Recording/` | Recording state, HUD, frame sources, WASAPI inputs, GIF and MP4 output, storage and recovery |
+| `Diagnostics/` | Preview rendering, exception reporting and developer commands |
+
+See the [architecture guide](../docs/ARCHITECTURE.md) and [regression checklist](../docs/TESTING.md) for control flow and module boundaries.
 ## Build
+
+Run `npm run build` from the repository root after changing version metadata, settings, language resources, client source or generators. `npm run build:native` also compiles the helper. `npm run test:native` runs all five default suites in a private temporary folder. Use `-TestTranslation` to run only the request, history and off-screen card checks. See the [settings regression guide](../docs/SETTINGS-REGRESSION.md).
 
 Requirements: Windows 10/11 x64 with .NET Framework 4.8 (the `csc.exe` and WPF/UIAutomation assemblies shipped with Windows are sufficient; no .NET SDK, NuGet or network access is needed).
 
@@ -58,6 +39,12 @@ Use `-OutputDirectory <folder>` to stage a build while the installed helper runs
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\native\build.ps1 -TestHotkeys
+```
+
+The selection suite uses local fixture processes and simulated clipboard access. Run it separately from the screenshot suite. See [selection regression checks](../docs/SELECTION-REGRESSION.md) for timing commands and the opt-in Windows clipboard test.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\native\build.ps1 -TestSelection
 ```
 
 On a Windows machine with WPS Writer installed, run `-TestWpsWriter` to test native reads in new, hidden documents with synthetic text. The test checks clipboard sequence numbers. It aborts if it cannot isolate the test instance.
@@ -108,52 +95,25 @@ dsh-screenkit.exe [--icon "<bundle>\icon.ico"] [--dsh-exe "<DeepSeek Harness.exe
 - On stdin EOF, a `shutdown` message, or host exit, the helper releases hooks, tray icon, windows, hotkeys and exits (normally well under a second).
 - DPI: PerMonitorV2 manifest. Hook coordinates, monitor work areas, toolbar/card placement and DPI scaling use physical pixels; placement is clamped and flipped at screen edges.
 
-## Stdio protocol (UTF-8 NDJSON, one object per line)
+The host waits for 60 continuous seconds after the first ready message before resetting the restart counter. The six delays are 400, 800, 1,600, 3,200, 5,000 and 5,000 ms. If the last attempt also fails, the settings page reports that the helper stopped and suggests reloading the plugin. Deactivation cancels any pending restart.
 
-stdout carries protocol JSON only; diagnostics go to `%LOCALAPPDATA%\dsh-screenkit\helper.log`.
+## Stdio protocol
 
-**Helper → Host**
+The host and helper exchange UTF-8 NDJSON. See [the protocol reference](../docs/PROTOCOL.md) for handshake fields, messages, limits, shutdown, HTTP routes and worker framing. The package version and protocol version are independent.
 
-| Message | Meaning |
-| --- | --- |
-| `{"type":"ready","version":"1.3.6","pid":…}` | initialization finished: mouse hook, tray and hotkey window are ready |
-| `{"type":"translate","id":"…","text":"…"}` | user clicked 翻译 or retried |
-| `{"type":"cancel","id":"…"}` | card closed, stopped, or superseded |
-| `{"type":"log","level":"info|warn|error","message":"…"}` | optional diagnostics; never includes selection/translation text |
-| `{"type":"suspended","suspended":true|false}` | local tray pause/resume changed |
-| `{"type":"hotkey-status","revision":1,"items":[…],"requestId":…}` | Complete snapshot after configuration, pause or retry. Each item includes field, configured and active strings, status, Win32 error code and conflicting field |
-| `{"type":"hotkey-captured","token":"…","spec":"…"}` | An existing plugin binding was pressed while editing in the foreground DSH window |
-| `{"type":"recording-state","state":"Saving"}` | MP4 or GIF lifecycle. An active session increases the host shutdown grace period from 600 ms to 15 s. `Finished` restores the normal timeout. |
+Protocol 2 supports incremental patches with sequential numbers. The final message carries the complete translation. The helper also accepts the original snapshot stream. Unknown protocol versions disable normal commands. A package mismatch or missing capability is surfaced in settings.
 
-**Host → Helper**
-
-| Message | Meaning |
-| --- | --- |
-| `{"type":"init","config":{…}}` | initial config (host sends it immediately and again after `ready`) |
-| `{"type":"config","config":{…}}` | live config update; only known, correctly typed keys are applied |
-| `{"type":"hotkey-retry","field":"*","requestId":"…"}` | Retry failed bindings only. A field name limits the retry to that action |
-| `{"type":"hotkey-listen","token":"…"}` / `{"type":"hotkey-end","token":"…"}` | Route this plugin's own hotkey messages to an active shortcut field for up to 3.5 seconds per renewal. Capture stops on blur or timeout and never takes priority over an active screenshot or recording |
-| `{"type":"translation-status","id":…,"phase":"thinking","target":"zh","targetLabel":"中文","route":"deepseek-flash"}` | resolved target and route; updates the card chip/footer |
-| `{"type":"translation-delta","id":…,"text":"<accumulated>"}` | accumulated translation text; non-empty text switches Loading → Streaming |
-| `{"type":"translation-done","id":…,"text":"<final>","route":…,"targetLabel":…}` | final translation |
-| `{"type":"translation-error","id":…,"message":"<friendly>"}` | error state with 重试; message is shown, never logged |
-| `{"type":"translation-target","targetLanguage":"auto"}` | display hint accepted after ready |
-| `{"type":"shutdown"}` | prompt clean exit |
-
-Config keys understood by the helper: `enabled` (selection feature switch; pending captures/toolbar/card/hotkey suppressed while false), `autoCapture` (mouse drag/double-click; hotkey still works), `toolbarTimeoutSeconds` (integer 0–3600, default 10, 0 disables automatic hiding), `hotkey` (default `Alt+A`, empty disables), `appearance` (`dark`/`light`/`system`), `showSource`, `skipDSH`, `uiLanguage` (resolved interface locale), `targetLanguage` (default target locale or `auto`). **Screenshot keys (M1)**: `screenshotEnabled` (default `true`; independent of `enabled`; also controls recording and pinning), `recordingHotkey` (default `Alt+R`, empty disables), `screenshotHotkey` (default `Alt+Q`; empty disables), `screenshotAutoCopy` (default `true`), `screenshotStrokeWidth` (integer 1–24, default `6`; initial annotation stroke width for each new screenshot overlay), `screenshotTextFontSize` (integer 6–300 physical px, default `30`; initial text font size for each new screenshot overlay, replacing the old fixed 16 DIP × DPI default), `screenshotTextFontFamily` (string, default `Microsoft YaHei UI`; initial text font family; empty or unavailable names fall back to the default font). **Pin keys (M3)**: `pinHotkey` (default `Alt+W`; empty disables), `pinClickThroughHotkey` (default empty; optional toggle for the pin under the cursor, or cancel all click-through when no pin is under it), `pinHistoryRetention` (`1d`/`3d`/`7d`/`1m`=30 days/`forever`, default `7d`; older auto-saved history PNGs are pruned), `pinSaveDir` (empty = `<helper.log dir>\pin-history`; absolute path or env vars supported; drives history and the Save-pin dialog initial folder). Unknown or mistyped values are ignored. `translation-*` messages for an id other than the active request are ignored. The card has its own 120 s watchdog if the Host stops responding.
-
-The Host resolves the auto target and model route; the helper never holds API keys or calls model APIs.
-
+The host chooses the model and translation target. The helper receives display labels and output text. Provider credentials stay in DSH.
 ## Selection capture
 
 The helper checks the device policy before requesting a hit test, UI Automation or WPS COM. New and reset profiles use Compatibility with automatic protection enabled. Saved preferences take precedence. Safety first restricts automatic reads to known executable names. Manual-only rules, disabled rules and persistent pauses are enforced before dispatch. PDF viewers use the ordinary selection path. The browser uses the owner-only `/api/dsh-screenkit.compatibility` route and `selection-policy` messages. GET reads a snapshot including a read-only catalog of editable groups and locked protections. The catalog is generated from the process sets used by the native helper. A read-only POST with `listPrograms` returns current-session executable names on demand. Policy edits require the revision and one of `mode`, `protect`, `set`, `remove`, `resume` or `reset`. The helper writes `selection-rules.json` atomically. Malformed rules suspend reads until reset.
 
-One lazy `--selection-worker <parent-pid>` child handles one request at a time through private length-prefixed UTF-8 JSON pipes. Busy requests are dropped. A timeout or failed pipe retires the worker. The first such failure per app triggers a persistent pause and one notification when protection is enabled. Disabling protection keeps deadlines and existing pauses. Closing the helper stops the child. The child also watches its parent's process handle. The deadline bounds the plugin's wait. It cannot cancel work already executing in another application's process.
+One lazy `--selection-worker <parent-pid>` child handles one request at a time through private length-prefixed UTF-8 JSON pipes. Only the latest gesture can complete. It waits up to 100 ms for a previous query to finish before returning busy. A timeout or failed pipe retires the worker. The first such failure per app triggers a persistent pause and one notification when protection is enabled. Disabling protection keeps deadlines and existing pauses. Closing the helper stops the child. The child also watches its parent's process handle. The deadline bounds the plugin's wait. It cannot cancel work already executing in another application's process.
 
-1. A low-level mouse hook detects left-button drags (distance beyond a small threshold, not in title bar/scrollbar/non-client region) and double/triple clicks. Simple clicks dismiss open popups. A click inside our toolbar/card/tray menu is not treated as a new selection. The tray menu uses a **native WinForms `ContextMenuStrip`** because the earlier WPF popup lost clicks when the Windows notification-overflow flyout collapsed; a WPF epoch/own-point fallback was not reliable enough in real use.
+1. Idle pointer moves never reach the dispatcher. A drag posts a single move at the threshold, even if the pointer returns to its origin. The gesture detector handles left-button drags (distance beyond a small threshold, not in title bar/scrollbar/non-client region) and double/triple clicks. Simple clicks dismiss open popups. A click inside our toolbar/card/tray menu is not treated as a new selection. The tray menu uses a **native WinForms `ContextMenuStrip`** because the earlier WPF popup lost clicks when the Windows notification-overflow flyout collapsed; a WPF epoch/own-point fallback was not reliable enough in real use.
 2. After mouse-up the helper waits 30 ms for a drag or 50 ms for a double or triple click. The hotkey opens the toolbar with only History enabled, then waits 15 ms before querying the selection. Explorer and shell surfaces skip the query. The query depends on the application and trigger.
    - The WPS Office group uses the reserved `:wps` rule key. It matches the same eight executable names as WPS routing. Off outranks manual and automatic at either scope. A pause applies to the exact process name until resumed. Removing a group leaves individual rules and pauses intact. The hotkey opens History even when reads are blocked.
-   - For WPS, check the focused HWND and visible pane classes before hit testing. An embedded Chromium editor skips both native and UI Automation reads. Ignore hidden tabs. A focused native editor takes precedence over a web sidebar. There is no UI Automation prewarming. Each WPS window search stops after 512 handles.
+   - For WPS, check the focused HWND and visible pane classes before hit testing. An embedded Chromium editor skips both native and UI Automation reads. Ignore hidden tabs. A focused native editor takes precedence over a web sidebar. A single scan identifies visible web and local panes, stopping at 512 handles. Each asynchronous boundary revalidates the editor identity.
    - WPS Writer, Spreadsheets and Presentation resolve the focused visible pane in the foreground frame. The native reader uses `AccessibleObjectFromWindow(OBJID_NATIVEOM)` on a dedicated STA in the selection process. Timeouts end the read without fallback. An invocation, tab or foreground change cancels stale results. Mouse gestures must start and end in the captured pane.
    - Writer binds `_WwG` to its `_WwB` document. It checks the window handle, selection type, range bounds and, for mouse gestures, the document positions reported by `Window.RangeFromPoint`. The native deadline is 500 ms. Only the manual Writer shortcut can try the same editor through UI Automation if the native interface is unavailable within the same deadline.
    - Presentation uses the visible `mdiClass` inside the matching `MDIClient`. It reads the active slide pane’s nonempty `ppSelectionText` and checks the slide ID, shape ID, start and length again before returning text. A drag must originate in the editor and hit the selected shape. Both ends must match the selected text bounds. The same process’s formatting popup may overlap the release point. The 1,200 ms deadline covers cold COM initialization. The helper skips UI Automation and clipboard fallback on failure.
@@ -163,6 +123,9 @@ One lazy `--selection-worker <parent-pid>` child handles one request at a time t
    - Other applications use the focused element, the point under the gesture, at most six parents per route, the target window and at most six direct children. No recursive queries or retries. Deadlines are 1,100 ms for generic UIA, 1,250 ms for Chromium, 2,850 ms for WPS grids and 1,600 ms for other WPS reads. A cold launch adds 400 ms.
    - UI Automation checks the gesture against the reported text bounds. For drags, mouse-down Y must be inside the selected line band (±36 px; no X constraint, so starting in trailing whitespace then dragging left is accepted); double-click keeps a near X+Y check. This prevents stale/foreign selections from popping up.
 3. Mouse gestures never use the clipboard. Only a manual selection hotkey in Compatibility mode can trigger the **clipboard fallback** when UIA cannot report a selection. Errors, timeouts and confirmed empty selections skip this fallback. One STA transaction in the helper keeps a pending restore alive across reader shutdown. It snapshots cloneable clipboard formats, simulates `Ctrl+C` with `SendInput`, waits for the clipboard sequence to change, reads text and attempts to restore the previous clipboard. It skips the fallback for WPS Office, terminals, terminal-hosting IDEs, Explorer and shell surfaces, unidentified processes, held modifiers or a failed snapshot. A WPS clipboard owner or a recognized Kingsoft spreadsheet format also blocks the fallback after switching apps.
+   - The first observed change must come from the target process. Each read, clear and restore attempt checks the expected sequence and owner. A newer copy, an unidentifiable source or a protected format stops restoration. OLE flushing is retried only for the same published object.
+   - Standard Unicode, text, locale, RTF and HTML payloads are copied as raw bytes under a single Win32 lock, with a combined 16 MiB limit. An incomplete or unavailable backup blocks simulated copy. For compound data the helper uses OLE and checks critical formats before sending any input.
+   - A cancelled request cannot update the toolbar. After three seconds a blocked clipboard thread may finish cleanup, while new read-only queries are allowed. No other simulated copy can start before the original thread has finished.
 4. `skipDSH` (default on) skips selections in the DeepSeek Harness process so the plugin does not overlap DSH's own selection menu. Turn it off in settings to use this popup inside DSH.
 5. The manual shortcut works even when automatic capture is off. Only a nonempty result for the current invocation enables Translate and Copy. Dismissing the toolbar or opening History cancels pending results. Pausing or disabling selection releases the binding. A failed replacement keeps the old registration, with a fallback record under the helper data directory while unresolved. The tray aggregates issues and the host exposes the latest matching configuration revision through the owner-only `/api/dsh-screenkit.hotkeys` route. The browser reads cached results without probing working registrations. In `--dev`, hotkey notifications are emitted as `dev-hotkey-notice` messages instead of showing balloons.
 
@@ -196,7 +159,7 @@ The original M2 notes below describe the editor at that milestone. The later pin
 ## UI behaviour
 
 - A fresh selection or hotkey invocation starts the toolbar timer. Live duration edits use the original show time. Closing the toolbar cancels the timer. Copy feedback replaces it with the existing 950 ms success or 1500 ms failure timer.
-- **Toolbar**: non-activating (does not steal focus), topmost, frameless, rounded, with a soft shadow. Three actions: `翻译` (accent sparkle), `复制`, and `历史` (clock icon, tooltip 查看最近一次翻译), separated by dividers. Copy shows `已复制` and hides after ~0.95 s, or `复制失败` if the clipboard cannot be set. History hides the toolbar and calls `SelectionController.OnHistoryClicked` → `CardWindow.OpenHistory(anchor)`, which opens the card directly on `HistoryStore.All()[0]` (newest entry) without sending a translate request. If the store is empty, the card opens in `CardState.Empty` with the sidebar empty hint and a main-pane **暂无翻译历史** placeholder; changing the language dropdown in that state only updates the choice and sends no request. Placed near the mouse-up/cursor anchor, below or above depending on room, clamped to the monitor working area. Dark or light palettes match the DSH aesthetic; backgrounds are neutral grey and accents keep the accent colour.
+- **Toolbar**: non-activating (does not steal focus), topmost, frameless, rounded, with a soft shadow. Three actions: `翻译` (accent sparkle), `复制`, and `历史` (clock icon, tooltip 查看最近一次翻译), separated by dividers. Copy shows `已复制` and hides after ~0.95 s, or `复制失败` if the clipboard cannot be set. History hides the toolbar and calls `ToolbarController.OnHistoryClicked` → `CardWindow.OpenHistory(anchor)`, which opens the card directly on `HistoryStore.All()[0]` (newest entry) without sending a translate request. If the store is empty, the card opens in `CardState.Empty` with the sidebar empty hint and a main-pane **暂无翻译历史** placeholder; changing the language dropdown in that state only updates the choice and sends no request. Placed near the mouse-up/cursor anchor, below or above depending on room, clamped to the monitor working area. Dark or light palettes match the DSH aesthetic; backgrounds are neutral grey and accents keep the accent colour.
 - **Open paths**: `OpenForSelection` and `OpenHistory` share `OpenWindow` for geometry/restore/activate logic. A history button card has `_historyId` set to the latest entry, so copy/scroll/target-retranslation update that same entry; a selection-opened card starts with `_historyId=""` and no selection until its request completes. `DevClick` understands `toolbar-history` for test harnesses.
 - **Result card**: activatable topmost window. Header with translate glyph, target-language dropdown, optional error/stopped chip, six-dot drag handle and close; optional source block showing character count with an invisible vertical-resize strip along its bottom edge; selectable read-only result area (fills spare height, scrolls, and fades out at the bottom when overflowing); footer with route and 复制译文, 停止 while streaming, 重试 after stop/error. `Esc` closes. Closing/cancelling aborts the Host request. Stale deltas/done/error are ignored.
 - **Target picker**. The card displays the resolved target and opens a searchable WPF popup. The settings page and the popup offer the 66 interface locales plus Auto. The Host resolves Auto to the current interface language on each new request. Explicit changes retranslate the current text and set a session preference until the configured default changes or the helper restarts. A history entry retains both the requested choice and the resolved code. Legacy short codes and Chinese labels are read without rewriting existing records.
@@ -204,7 +167,8 @@ The original M2 notes below describe the editor at that milestone. The later pin
 - **Source box height**: the 原文 text box defaults to automatic content height (capped at `CardView.MaxSourceHeight` = 78 DIP) and can be resized vertically between `MinSourceHeight` (40 DIP) and the available room by dragging near the bottom edge of the source frame. The source frame's bottom padding is only 6 DIP, so the text sits close to the lower edge. No handle indicator is drawn: the source block and a transparent `Thumb` live in a host Grid, with the Thumb as an invisible 16 DIP overlay aligned to the bottom edge (full frame width; it covers the bottom padding, border and bottom ~9 DIP of the text viewport, and reserves no layout height). Hovering it shows `Cursor.SizeNS` (tooltip 上下拖动调整原文高度 · 双击恢复默认); hover/click goes through the normal `Thumb` even though it is fully transparent. The drag uses the absolute cursor Y and DPI scale instead of Thumb-relative deltas, so cards that grow upward above a bottom anchor keep tracking the pointer. In auto-height (`SizeToContent=Height`) mode the card first grows/shrinks with the source box up to `Window.MaxHeight` (568 DIP outer / 520 DIP inner); once capped, or in a manually resized window, source and translation share the current height. `ComputeMaxSourceHeight`/`ClampSourceHeight` keep the translation body at `MinBodyHeight` (72 DIP) or its shorter natural content height (`NaturalBodyHeight`, using `TextBox.ExtentHeight` for the result) so a one-line translation can be smaller without being mistaken for a squeezed one. Re-clamping runs from `LayoutUpdated` on manual window resizes, loading→done transitions and restore/open, and after the bottom-right resize grip finishes. Double-clicking near the bottom edge restores the default height and forgets the remembered value. Source height is remembered statically in `CardWindow` for the helper session (like position/size) and restored in `OpenForSelection`/`OpenHistory`.
 - **Overflow fade**: when `_sourceBox` or `_translationBox` overflows vertically (`ExtentHeight > ViewportHeight`), an opacity mask fades the bottom of its content to transparent. `FadeHeight` is 44 DIP (capped to 55% of the viewport and at least 10 DIP) with a deeper-than-linear ease-out: opaque to the start of the zone, then alpha 255→190→105→32→8→0 through the zone, so the clipped last line is already almost invisible before the viewport edge. The mask is applied to the inner `ScrollContentPresenter`, so the scrollbar stays fully visible and the fade reveals the real card/source background rather than a solid-colour cover. No mask is applied when the content fits, and **no mask is applied when the box is scrolled to the bottom** (`VerticalOffset >= ExtentHeight - ViewportHeight - 1.0`): the last line becomes fully readable at the end of the scroll, and the mask returns when the user scrolls up again. `UpdateFadeMasks()` runs from `LayoutUpdated` and from the `ScrollChanged` handlers of both inner `ScrollViewer`s (`_resultScroll`/`_sourceScroll`), updates `_sourceFadeActive`/`_translationFadeActive` (also exposed in dev-state together with extents/viewports/offsets), and offscreen previews render the same fades.
 - **History sidebar**: the card is 692 DIP wide by default (448 DIP main pane + 196 DIP sidebar + shadow; minimum 600 DIP). `SidebarHost` measures the sidebar with infinite height so history length never stretches an auto-height card, then reports zero desired height. Previously WPF arranged the Border at its huge infinite-measure desired height, so the inner `ScrollViewer` never got a finite viewport and could not scroll when the list exceeded the card height. `SidebarHost.ArrangeOverride` now assigns `Child.Height = arrangeSize.Height` before `Child.Arrange`, constraining the sidebar to the card height on every layout pass; the `ScrollViewer` then reports a real viewport/scrollable height, shows its thin scrollbar and scrolls with the wheel or drag. Rows are a Grid (title star column + 16 DIP trash button column with a 2 DIP left margin; meta row spans both). Row margins are 5 DIP and the row template padding is 8/7/4/7 DIP, giving the title more width. Titles are rebuilt from `Source` with `HistoryStore.MakeTitle` on every sidebar rebuild; `HistoryStore.TitleChars` is 40 (was 18), so English titles are no longer cut short while space remains and are only visually trimmed with `TextTrimming.CharacterEllipsis` when the available column is actually exhausted. The header has no bulk **清空** control: each row's trash button is `Visibility.Hidden` until the row is hovered (its MouseEnter/Leave handlers toggle it), shows the trash outline icon to the right of the title, and turns the accent/danger colour with a subtle button background on hover. Clicking the trash button sets `RoutedEventArgs.Handled` so the row's own select click does not fire, calls `DeleteHistory(id)` → `HistoryStore.Delete(id)`, rebuilds the list (preserving `ScrollViewer.VerticalOffset` when the deleted row was not selected), and raises `HistoryEntryDeleted(id)`. `CardWindow.OnHistoryEntryDeleted` ignores non-selected ids; for the selected id it selects/opens the newest remaining entry, or switches to `ShowHistoryEmpty()` with the source hidden when none remain. Clicking a row still raises `HistoryEntrySelected` → `OpenHistoryEntry`; the selected row uses `AccentSoft`. Changing target language while viewing an entry re-translates and updates that same entry on completion.
-- **History store**: `HistoryStore.cs` persists up to 100 entries as JSON beside `helper.log` (`%LOCALAPPDATA%\dsh-screenkit\history.json` by default, or the `--log` directory in developer runs). It stores id/title/source/translation/targetChoice/targetLabel/route/updatedAt, deduplicates by id and then by exact source, moves touched entries to the top, supports single-entry `Delete(id)`, and writes atomically via a `.tmp` + `File.Replace` (fallback copy). Malformed or unreadable history is ignored with a warning and never blocks translation. `HistoryStore.UsePreviewHistory()` seeds sample entries for `--render-previews` without touching the real file. No history content is logged.
+- **History store**. `Translation/History/HistoryStore.cs` retains up to 100 records in `history.json` beside the helper log. `HistoryWriter` coalesces snapshots and atomically replaces the file in the background. Unreadable or newer files are preserved. The helper waits briefly for pending writes at shutdown.
+- **Pin history**. `Pins/PinHistoryStore.cs` queues PNG saves, recall and cleanup. Removed files and previous folders cannot be recalled from cache. Retention only removes verified, unchanged automatic captures. Older files and files on storage without stable file identity remain available for manual cleanup.
 - **Appearance**: `dark`/`light`/`system` (follows `AppsUseLightTheme` and system preference changes at runtime). Card/toolbar/menu background, borders, neutral text and scrollbars are achromatic greys (R=G=B for opaque colours); accent, badge, target dropdown, primary button, error/success highlights and selection keep colour. High-contrast themes are not separately styled.
 - **Tray**: icon tooltip reflects running/paused/closed; native menu has status, 暂停划词/继续划词 and 打开 DeepSeek Harness; double-click opens DSH. Pause is local to this helper run and is logged to the Host.
 - **Logging**: bounded `%LOCALAPPDATA%\dsh-screenkit\helper.log`; logs event names, counts, process names, route/timing and errors, never selected text, translations, prompts or clipboard contents.
@@ -213,7 +177,7 @@ The original M2 notes below describe the editor at that milestone. The later pin
 
 - Windows 10/11 only; x64 build.
 - UIA support depends on the target app. Canvas/owner-drawn text, some Electron/WebView2 surfaces and many PDF viewers may not expose selections; automatic capture may skip these surfaces. The manual shortcut still opens History when no text can be read.
-- Clipboard fallback cannot preserve exotic clipboard formats that cannot be deep-cloned; it skips those formats (logs format names only) and falls back to a reduced common-format restore. It is skipped entirely if snapshotting fails.
+- Clipboard fallback can only restore cloneable formats. It logs format counts and may retry with common formats. It skips copying when a backup is unavailable. Clipboard ownership checks reduce races, but Windows has no atomic compare-and-set for OLE data. A second copy from the same process before the first observation can be indistinguishable from the requested copy.
 - Terminal apps and terminal-hosting IDEs are excluded from Ctrl+C fallback to avoid SIGINT/cancel side effects. UIA still applies there.
 - A hung UIA provider may leave a worker thread behind after the timeout; its late result is ignored.
 - Elevated windows may be unreadable by a non-elevated helper due to Windows UIPI.
@@ -222,7 +186,9 @@ The original M2 notes below describe the editor at that milestone. The later pin
 - At the absolute minimum window height (`MinWindowHeight` = 280 DIP) the source box clamps to `MinSourceHeight` (40 DIP) and the translation body can be shorter than its 72 DIP minimum, because the window itself is too short for both; enlarging the window or pulling the source grip back gives the translation area room again.
 - There is no image/OCR translation, no macOS/Linux support, and no automatic ima uninstall.
 
-## Development notes
+## Historical development notes
+
+The entries below describe earlier builds. For the current layout, wire format and file retention rules, use the guides above.
 
 - `--dev` enables deterministic test hooks (`dev-*` messages) and is inert without the flag. `--render-previews <dir>` renders offscreen WPF views for visual review.
 - The automated state-machine and lifecycle harnesses used during development are not part of the delivered bundle. `docs/VERIFICATION.md` records their coverage and the real-input pass; rebuild a harness from the protocol and source map above before changing capture/state logic.

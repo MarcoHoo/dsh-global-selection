@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "与「{0}」重复",
   "hotkeyFormat": "格式无效",
   "hotkeyFailed": "注册失败",
+  "helperUpdate": "插件组件版本不一致，请用完整安装包更新插件后重新加载。",
+  "helperStopped": "助手多次异常退出，已停止自动重启。请重新加载插件。",
   "hotkeyOffline": "无法读取快捷键状态",
   "hotkeyRetry": "重新检测快捷键",
   "hotkeyReset": "恢复默认快捷键",

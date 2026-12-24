@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "「{0}」と重複",
   "hotkeyFormat": "形式が無効です",
   "hotkeyFailed": "登録に失敗しました",
+  "helperUpdate": "コンポーネントのバージョンが一致しません。プラグイン全体を更新し、再読み込みしてください。",
+  "helperStopped": "ヘルパーが繰り返し終了したため、自動再起動を停止しました。プラグインを再読み込みしてください。",
   "hotkeyOffline": "ショートカットの状態を取得できません",
   "hotkeyRetry": "ショートカットを再確認",
   "hotkeyReset": "既定のショートカットに戻す",

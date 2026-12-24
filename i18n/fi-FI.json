@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "Käytössä myös toiminnolla ”{0}”",
   "hotkeyFormat": "Virheellinen muoto",
   "hotkeyFailed": "Rekisteröinti epäonnistui",
+  "helperUpdate": "Versiot eivät täsmää. Päivitä koko liitännäispaketti ja lataa se uudelleen.",
+  "helperStopped": "Apuohjelman automaattinen uudelleenkäynnistys keskeytettiin toistuvien kaatumisten vuoksi. Lataa lisäosa uudelleen.",
   "hotkeyOffline": "Pikanäppäinten tilaa ei ole saatavilla",
   "hotkeyRetry": "Tarkista pikanäppäimet uudelleen",
   "hotkeyReset": "Palauta oletuspikanäppäimet",

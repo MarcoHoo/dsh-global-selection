@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "與「{0}」重複",
   "hotkeyFormat": "格式無效",
   "hotkeyFailed": "註冊失敗",
+  "helperUpdate": "外掛程式組件版本不一致，請使用完整安裝套件更新外掛程式後重新載入。",
+  "helperStopped": "助手多次異常結束，已停止自動重新啟動。請重新載入外掛程式。",
   "hotkeyOffline": "無法讀取快捷鍵狀態",
   "hotkeyRetry": "重新檢查快捷鍵",
   "hotkeyReset": "還原預設快捷鍵",

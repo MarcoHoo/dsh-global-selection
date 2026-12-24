@@ -1,0 +1,51 @@
+.dsh-screenkit-policyLine {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-block: 12px;
+  border-top: 1px solid var(--dsw-alias-border-l1); font-size: 13px;
+}
+.dsh-screenkit-policyLine > :first-child { flex: 1 1 135px; min-width: 0; overflow-wrap: anywhere; }
+.dsh-screenkit-policyLine > .dsh-screenkit-selectWrap { max-width: 100%; width: auto; }
+.dsh-screenkit-policyLine > .dsh-screenkit-selectWrap select { min-width: 125px; max-width: 100%; width: auto; }
+.dsh-screenkit-policy .dsh-screenkit-advancedBody > .dsh-screenkit-label { margin: 10px 0 4px; }
+.dsh-screenkit-policy .dsh-screenkit-advancedBody > .dsh-screenkit-hint { margin-bottom: 12px; }
+.dsh-screenkit-policyLine:last-child { justify-content: flex-end; }
+.dsh-screenkit-policyLine:last-child > button:only-child { flex: 0 1 auto; }
+.dsh-screenkit-policyRule, .dsh-screenkit-policyAdd { border-top: 0; padding-block: 5px; }
+.dsh-screenkit-policyAdd { padding-bottom: 12px; }
+.dsh-screenkit-policyAdd > .dsh-screenkit-selectWrap:first-child { flex: 0 1 auto; }
+.dsh-screenkit-policyAdd > .dsh-screenkit-hint { flex: 1 1 135px; min-width: 110px; margin: 0; }
+.dsh-screenkit-policyAdd > .dsh-screenkit-selectWrap:first-child select { min-width: 104px; }
+.dsh-screenkit-program { position: relative; flex: 1 1 190px; min-width: min(180px, 100%); }
+.dsh-screenkit-program > input { width: 100%; padding-right: 34px; }
+.dsh-screenkit-program > button {
+  position: absolute; inset: 1px 1px auto auto; border-radius: 7px; width: 30px; height: 30px;
+  border: none; background: transparent; color: var(--dsw-alias-label-secondary);
+  cursor: pointer; padding: 0; display: grid; place-items: center;
+}
+.dsh-screenkit-program > button:is(:hover, [aria-expanded=true]):not(:disabled) {
+  background: var(--dsw-alias-bg-overlay); color: var(--dsw-alias-brand-primary);
+}
+.dsh-screenkit-program > button:disabled { cursor: default; opacity: .55; }
+.dsh-screenkit-program > button[aria-expanded=true] svg { transform: rotate(180deg); }
+.dsh-screenkit-programSearch { position: relative; display: flex; align-items: center; gap: 8px; }
+.dsh-screenkit-programSearch > svg {
+  position: absolute; inset-inline-start: 9px; pointer-events: none; color: var(--dsw-alias-label-secondary);
+}
+.dsh-screenkit-programSearch input { flex: 1; min-width: 0; padding-inline-start: 29px; }
+.dsh-screenkit-programSearch button { display: flex; padding: 6px; }
+.dsh-screenkit-program [role=option] small { margin-inline-start: auto; color: var(--dsw-alias-label-secondary); }
+.dsh-screenkit-program [role=status] { padding: 5px 8px; }
+.dsh-screenkit-policyFold { font-size: 13px; border-top: 1px solid var(--dsw-alias-border-l1); }
+.dsh-screenkit-policyFold > summary {
+  display: flex; align-items: center; gap: 8px; padding-block: 12px; cursor: pointer;
+  list-style: none; color: var(--dsw-alias-label-primary); font-weight: 500;
+}
+.dsh-screenkit-policyFold > summary::-webkit-details-marker { display: none; }
+.dsh-screenkit-policyFold > summary:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); }
+.dsh-screenkit-policyFold > summary svg { flex: none; color: var(--dsw-alias-label-secondary); }
+.dsh-screenkit-policyFold[open] > summary svg { transform: rotate(90deg); }
+.dsh-screenkit-policyFold > .dsh-screenkit-policyLine { border: 0; padding: 0 0 12px 24px; }
+.dsh-screenkit-policyFold > .dsh-screenkit-policyLine > .dsh-screenkit-hint { flex: 0 1 auto; }
+.dsh-screenkit-policyFold > .dsh-screenkit-hint { padding: 0 0 12px 24px; }
+.dsh-screenkit-policyCount { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--dsw-alias-label-secondary); }
+.dsh-screenkit-policyLine > div .dsh-screenkit-keyState { margin-top: 4px; display: flex; }
+.dsh-screenkit-policyLine strong { font-weight: 500; }

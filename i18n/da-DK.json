@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "Bruges også til ”{0}”",
   "hotkeyFormat": "Ugyldigt format",
   "hotkeyFailed": "Registrering mislykkedes",
+  "helperUpdate": "Versionerne stemmer ikke overens. Opdater hele udvidelsespakken, og genindlæs den.",
+  "helperStopped": "Automatisk genstart er stoppet efter flere nedbrud i hjælpeprogrammet. Genindlæs udvidelsen.",
   "hotkeyOffline": "Status for genvejstaster er ikke tilgængelig",
   "hotkeyRetry": "Kontrollér genvejstaster igen",
   "hotkeyReset": "Gendan standardgenveje",

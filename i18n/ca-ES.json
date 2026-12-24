@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "També s’utilitza per a «{0}»",
   "hotkeyFormat": "Format no vàlid",
   "hotkeyFailed": "Ha fallat el registre",
+  "helperUpdate": "Les versions no coincideixen. Actualitza el paquet complet del connector i torna'l a carregar.",
+  "helperStopped": "L’assistent s’ha tancat repetidament i ja no es reiniciarà automàticament. Torneu a carregar el connector.",
   "hotkeyOffline": "Estat de les dreceres no disponible",
   "hotkeyRetry": "Torna a comprovar les dreceres",
   "hotkeyReset": "Restaura les dreceres per defecte",

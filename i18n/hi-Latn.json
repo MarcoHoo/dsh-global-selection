@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "“{0}” ke liye bhi use hota hai",
   "hotkeyFormat": "Galat format",
   "hotkeyFailed": "Registration fail hua",
+  "helperUpdate": "Versions match nahi karte. Poora plugin package update karke dobara load karein.",
+  "helperStopped": "Helper baar-baar band ho gaya. Automatic restart rok diya gaya hai. Plugin phir se load karein.",
   "hotkeyOffline": "Shortcut ka status nahi mila",
   "hotkeyRetry": "Shortcuts dobara check karein",
   "hotkeyReset": "Default shortcuts bahal karein",

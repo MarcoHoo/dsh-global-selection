@@ -2,7 +2,6 @@
 // plugin's own mouse handler. Never inject keyboard or mouse input into Windows.
 using System;
 using System.IO;
-using System.Reflection;
 using System.Threading;
 using System.Windows.Threading;
 
@@ -59,19 +58,19 @@ namespace DshScreenKit
                 Check(Native.GetForegroundWindow() == frame && (presentation || window.Hwnd == document.ToInt32()),
                     "Private WPS window did not receive the foreground");
                 WpsCapture target;
-                Check(WpsCapture.TryResolve(frame, out target) && target != null && target.IsSheet == sheet &&
+                bool web;
+                Check(WpsCapture.TryResolve(frame, out target, out web) && target != null && target.IsSheet == sheet &&
                     target.IsPresentation == presentation && target.IsCurrent(), "Could not resolve the focused WPS editor");
-                Check(!WpsCapture.IsWebEditor(frame), "Native WPS pane mistaken for a web tab");
+                Check(!web, "Native WPS pane mistaken for a web tab");
                 var cfg = new HelperConfig { AutoCapture = true, ToolbarTimeoutSeconds = 0 };
                 using (var host = new HostBridge(Stream.Null, Stream.Null, null, null))
                 using (var controller = new SelectionController(host, cfg, Theme.Light))
                 {
-                    var mouse = typeof(SelectionController).GetMethod("OnMouseMessage", BindingFlags.NonPublic | BindingFlags.Instance);
                     uint clock = 10000;
                     Action<int, Native.POINT> send = (msg, pt) =>
                     {
                         Check(target.IsCurrent(), "Test pane lost focus");
-                        mouse.Invoke(controller, new object[] { msg, pt, clock++ });
+                        controller.DevMouse(msg, pt, clock++);
                     };
                     Action<Native.POINT, Native.POINT, int> gesture = (a, b, count) =>
                     {
@@ -83,7 +82,7 @@ namespace DshScreenKit
                             send(Native.WM_LBUTTONUP, b);
                         }
                     };
-                    uint sequence = ClipboardService.Sequence();
+                    uint sequence = ClipboardProtection.Sequence();
                     Action<int, string> verify = (length, name) =>
                     {
                         Pump(220);
@@ -94,7 +93,7 @@ namespace DshScreenKit
                             && bar.View.CopyButton.IsEnabled == (length > 0) &&
                             (int)controller.DevState()["selectionLength"] == length, name + " unexpected toolbar state, chars=" +
                             controller.DevState()["selectionLength"] + " skip=" + controller.DevState()["lastCaptureSkip"]);
-                        Check(ClipboardService.Sequence() == sequence && target.IsCurrent(), "Clipboard or focus changed");
+                        Check(ClipboardProtection.Sequence() == sequence && target.IsCurrent(), "Clipboard or focus changed");
                         controller.DevClick("outside-click");
                     };
                     Action<Native.POINT, Native.POINT> checkDisabled = (start, end) =>
@@ -119,7 +118,7 @@ namespace DshScreenKit
                             "Disabled WPS hotkey must show only history");
                         controller.DevClick("outside-click");
                         change("remove");
-                        Check(ClipboardService.Sequence() == sequence && target.IsCurrent(), "Disabled WPS changed clipboard or focus");
+                        Check(ClipboardProtection.Sequence() == sequence && target.IsCurrent(), "Disabled WPS changed clipboard or focus");
                         Console.WriteLine("PASS WPS group blocks drag, preserves history and can be removed");
                     };
                     if (presentation)

@@ -56,6 +56,7 @@ namespace DshScreenKit
             if (args.Length > 0 && args[0] == "--hold") return Hold();
             try
             {
+                SettingsTests.Verify();
                 Verify();
                 VerifyRestart();
                 Console.WriteLine("PASS Windows global hotkey tests");

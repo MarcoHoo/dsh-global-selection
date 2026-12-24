@@ -1,0 +1,58 @@
+.dsh-screenkit-keyBar, .dsh-screenkit-keySummary, .dsh-screenkit-keyActions, .dsh-screenkit-keyTitle,
+.dsh-screenkit-keyControls, .dsh-screenkit-keyActive {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 5px 10px;
+  max-width: 100%; min-width: 0; font-size: 12px; line-height: 18px;
+}
+.dsh-screenkit-keyBar {
+  margin-top: 10px; padding: 3px 4px; justify-content: space-between; gap: 8px 14px;
+  color: var(--dsw-alias-label-secondary);
+}
+.dsh-screenkit-keyBar.has-issues {
+  padding: 10px 14px; border-radius: 12px;
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 6%, var(--dsw-alias-bg-layer-1));
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary) 24%, transparent);
+}
+.dsh-screenkit-keySummary { flex: 1 1 270px; }
+.dsh-screenkit-keySummary strong { display: flex; align-items: center; gap: 5px; font-weight: 500; }
+.dsh-screenkit-keySummary strong svg { flex-shrink: 0; }
+.dsh-screenkit-keyLink {
+  font: inherit; text-align: start; background: transparent; border: 0; padding: 2px 0; max-width: 100%;
+  color: var(--dsw-alias-brand-primary); cursor: pointer; overflow-wrap: anywhere; border-radius: 3px;
+}
+.dsh-screenkit-keyLink:hover { text-decoration: underline; }
+.dsh-screenkit-keyLink:disabled { cursor: default; color: var(--dsw-alias-label-secondary); opacity: .65; text-decoration: none; }
+.dsh-screenkit-keyLink:focus-visible, .dsh-screenkit-keyEditor button:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px;
+}
+.dsh-screenkit-keyState { display: inline-flex; align-items: center; gap: 5px; color: var(--dsw-alias-label-secondary); }
+.dsh-screenkit-keyState.is-on { color: var(--dsw-alias-state-success-primary); }
+.dsh-screenkit-keyState.is-error, .dsh-screenkit-keySummary strong { color: var(--dsw-alias-state-error-primary); }
+.dsh-screenkit-keyState::before { content: ''; flex: 0 0 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.dsh-screenkit-keyActive { margin-top: 4px; gap: 4px 7px; color: var(--dsw-alias-label-primary); }
+.dsh-screenkit-keyControls { justify-content: flex-end; flex: 0 1 240px; }
+.dsh-screenkit-keyEditor {
+  display: flex; align-items: center; width: 100%; min-width: 0; padding: 0 4px; height: 34px;
+  border: 1px solid var(--dsw-alias-border-l2); border-radius: 9px; background: var(--dsw-alias-bg-base);
+}
+.dsh-screenkit-keyEditor:has([aria-invalid=true]) { border-color: var(--dsw-alias-state-error-primary); }
+.dsh-screenkit-keyEditor:focus-within {
+  border-color: var(--dsw-alias-brand-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 15%, transparent);
+}
+.dsh-screenkit-keyEditor input {
+  min-width: 0; width: 100%; flex: 1; border: 0; padding: 0 5px; height: 30px; background: transparent;
+  color: var(--dsw-alias-label-primary); font: inherit; font-size: 13px; outline: 0; text-align: center;
+}
+.dsh-screenkit-keyEditor input[readonly] { cursor: pointer; }
+.dsh-screenkit-keyEditor button {
+  background: transparent; cursor: pointer; border: none; border-radius: 5px; padding: 0; flex: 0 0 25px;
+  font: inherit; height: 24px; color: var(--dsw-alias-label-secondary);
+}
+.dsh-screenkit-keyEditor button:last-child { font-size: 18px; }
+.dsh-screenkit-keyEditor button:hover:not(:disabled) { background: var(--dsw-alias-bg-overlay); color: var(--dsw-alias-brand-primary); }
+.dsh-screenkit-keyEditor :disabled { cursor: default; opacity: .45; }
+.dsh-screenkit-keyHelp { color: var(--dsw-alias-label-secondary); font-size: 11.5px; text-align: end; }
+@media (max-width: 620px) {
+  .dsh-screenkit-keyControls { flex: 1 1 100%; }
+  .dsh-screenkit-keyActions { justify-content: flex-end; flex: 1 1 auto; }
+}

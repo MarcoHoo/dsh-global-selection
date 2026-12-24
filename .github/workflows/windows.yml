@@ -1,0 +1,91 @@
+name: ScreenKit Windows
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      confirm_tag:
+        description: 'Publish only from the matching existing tag. Enter its full name, for example v1.2.3.'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Check version and explicit release confirmation
+        id: version
+        shell: pwsh
+        env:
+          CONFIRM_TAG: ${{ inputs.confirm_tag }}
+        run: |
+          $tag = 'v' + (Get-Content -LiteralPath package.json -Raw | ConvertFrom-Json).version
+          if ($tag -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Unexpected release tag' }
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch' -and
+              ($env:CONFIRM_TAG -cne $tag -or $env:GITHUB_REF -cne "refs/tags/$tag")) {
+            throw 'Select the existing release tag and enter that exact tag to confirm publication.'
+          }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+      - run: npm ci --no-audit --no-fund
+      - name: Check generated files, compile, run regression suites and verify the offline ZIP
+        run: npm run verify
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-bundle
+          path: |
+            dist/*.zip
+            dist/*.zip.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: verify
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.ref_type == 'tag' &&
+      github.ref_name == needs.verify.outputs.tag &&
+      inputs.confirm_tag == needs.verify.outputs.tag
+    runs-on: windows-latest
+    permissions:
+      actions: read
+      contents: write
+    timeout-minutes: 10
+    concurrency:
+      group: screenkit-release-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-bundle
+          path: dist
+      - name: Verify the tag commit and publish the checked bytes
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.verify.outputs.tag }}
+        run: |
+          $tag = $env:RELEASE_TAG
+          if ($tag -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Invalid tag' }
+          $commit = gh api "repos/$env:GITHUB_REPOSITORY/commits/$tag" --jq '.sha'
+          if ($LASTEXITCODE -ne 0 -or $commit -cne $env:GITHUB_SHA) { throw 'The remote tag changed' }
+          $name = "dsh-screenkit-$tag.zip"
+          $file = Join-Path dist $name
+          $digest = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ((Get-Content -LiteralPath "$file.sha256" -Raw).Trim() -cne "$digest  $name") { throw 'Checksum mismatch' }
+          gh release create $tag $file "$file.sha256" --repo $env:GITHUB_REPOSITORY --verify-tag --title $tag --generate-notes
+          if ($LASTEXITCODE -ne 0) { throw 'GitHub Release failed' }

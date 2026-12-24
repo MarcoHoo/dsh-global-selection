@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate } from 'node:timers/promises'
-import { createPolicyChannel } from '../compatibility.js'
+import { createPolicyChannel } from '../host/routes/CompatibilityRoute.js'
 
 const revision = '0'.repeat(32)
 const catalog = [

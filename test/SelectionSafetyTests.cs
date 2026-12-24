@@ -21,12 +21,24 @@ namespace DshScreenKit
             Stream input = Console.OpenStandardInput(), output = Console.OpenStandardOutput();
             while (true)
             {
-                var request = SelectionRequest.Decode(SelectionWorker.Read(input, 8192));
+                var request = SelectionWorkerProtocol.ReadRequest(input);
                 if (request.ProcessName == "stuck" || request.ProcessName == "FoxitPDFEditor") Thread.Sleep(Timeout.Infinite);
                 if (request.ProcessName == "crash") return 3;
-                SelectionWorker.Write(output, new UiaCaptureResult {
-                    Path = "focused", Text = "fixture\n中文🎯", SelectionKnown = true
-                });
+                if (request.ProcessName == "slow") Thread.Sleep(5000);
+                if (request.ProcessName == "malformed")
+                {
+                    var frame = BitConverter.GetBytes(2 * 1024 * 1024 + 1);
+                    output.Write(frame, 0, frame.Length);
+                    output.Flush();
+                    continue;
+                }
+                if (request.ProcessName == "empty" || request.ProcessName == "unsupported")
+                {
+                    SelectionWorkerProtocol.WriteResult(output, SelectionResult.Miss(request.ProcessName == "empty"
+                        ? SelectionStatus.Empty : SelectionStatus.Unsupported));
+                    continue;
+                }
+                SelectionWorkerProtocol.WriteResult(output, SelectionResult.FromText("fixture\n中文🎯", "focused"));
             }
         }
 
@@ -43,6 +55,28 @@ namespace DshScreenKit
             string file = Path.Combine(Path.GetTempPath(), "screenkit-" + Guid.NewGuid().ToString("N") + ".json");
             try
             {
+                // A literal v1.3.6 file from before the storage split, independent
+                // of the new serializer. The UI-only fields must never be saved.
+                File.WriteAllText(file, @"{""version"":1,""mode"":""balanced"",""protect"":false,
+                    ""rules"":{"":wps"":""manual"",""et"":""off"",""sample"":""auto""},""paused"":[""sample""]}");
+                var legacy = new CapturePolicy(file);
+                Check(legacy.Mode == "balanced" && !legacy.Protect &&
+                    legacy.BlockReason("wps", false) == "manual only" && legacy.BlockReason("et", true) != null &&
+                    legacy.BlockReason("sample.exe", true) == "application auto-paused", "load v1.3.6 without migration");
+                var resume = new Dictionary<string, object> {
+                    { "revision", legacy.Snapshot()["revision"] }, { "action", "resume" }, { "app", "sample.exe" }
+                };
+                using (var locked = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read))
+                    Check(legacy.Update(resume) == "storage" && legacy.BlockReason("sample", true) != null,
+                        "rejected storage write rolls back the in-memory pause and revision");
+                Check(legacy.Update(resume) == null, "retry save after file becomes available");
+                var stored = Json.ParseObject(File.ReadAllText(file));
+                Check(stored.Count == 5 && Json.Int(stored, "version") == 1 &&
+                    Json.Str(Json.Obj(stored, "rules"), "sample") == "auto" &&
+                    !stored.ContainsKey("revision") && !stored.ContainsKey("catalog") &&
+                    new CapturePolicy(file).BlockReason("sample", false) == null, "compatible rule persistence");
+                File.Delete(file);
+                Console.WriteLine("PASS v1.3.6 rules, paused apps, rollback and on-disk schema");
                 var policy = new CapturePolicy(file);
                 Func<string, string, string, string> change = (action, app, value) => policy.Update(new Dictionary<string, object> {
                     { "revision", policy.Snapshot()["revision"] }, { "action", action }, { "app", app }, { "value", value }
@@ -67,7 +101,7 @@ namespace DshScreenKit
                     policy.BlockReason("et", true) == null, "manual group outranks automatic app");
                 Check(change("set", "et", "off") == null && change("set", group, "auto") == null &&
                     policy.BlockReason("et", true) != null && policy.BlockReason("wps", false) == null, "specific exclusion");
-                Check(policy.Pause("wps") && policy.BlockReason("wps", true) != null && policy.BlockReason("wpp", false) == null &&
+                Check(policy.RecordFailure("wps", SelectionStatus.Timeout) && policy.BlockReason("wps", true) != null && policy.BlockReason("wpp", false) == null &&
                     change("remove", group, "") == null && policy.BlockReason("wps", true) != null &&
                     change("resume", "wps", "") == null && policy.BlockReason("wps", false) == null, "process pause independent of group");
                 Check(policy.BlockReason("et", true) != null && change("remove", "et", "") == null &&
@@ -93,8 +127,8 @@ namespace DshScreenKit
                 using (var reader = new SelectionWorker(Fixture))
                 {
                     var timeout = reader.Query(new SelectionRequest { ProcessName = "FoxitPDFEditor" }, 1200).Result;
-                    Check(timeout.Path == "timeout" && timeout.Text == "" && policy.Pause("FoxitPDFEditor") &&
-                        !policy.Pause("foxitpdfeditor.exe"), "a blocked editor triggers a single persistent pause");
+                    Check(timeout.Status == SelectionStatus.Timeout && timeout.Text == "" && policy.RecordFailure("FoxitPDFEditor", SelectionStatus.Timeout) &&
+                        !policy.RecordFailure("foxitpdfeditor.exe", SelectionStatus.Timeout), "a blocked editor triggers a single persistent pause");
                 }
                 policy = new CapturePolicy(file);
                 Check(policy.BlockReason("FoxitPDFEditor", false) == "application auto-paused" &&
@@ -116,13 +150,13 @@ namespace DshScreenKit
                 Check(change("set", "other", "off") == null && policy.BlockReason("other", true) != null, "disable manual");
                 Check(change("remove", "other", "") == null && change("set", "stuck", "auto") == null, "remove and add");
                 var stale = new Dictionary<string, object> { { "revision", policy.Snapshot()["revision"] }, { "action", "reset" } };
-                Check(policy.Pause("stuck") && !policy.Pause("STUCK.exe") && policy.Update(stale) == "changed", "one notice and stale write");
+                Check(policy.RecordFailure("stuck", SelectionStatus.Timeout) && !policy.RecordFailure("STUCK.exe", SelectionStatus.Timeout) && policy.Update(stale) == "changed", "one notice and stale write");
                 policy = new CapturePolicy(file);
                 Check(policy.Mode == "compatible" && policy.BlockReason("stuck", true) != null &&
                     policy.BlockReason("other", false) == null && !File.ReadAllText(file).Contains("fixture"), "persistent isolated pause");
                 Check(change("mode", "", "safe") == null && change("resume", "stuck", "") == null &&
                     policy.BlockReason("stuck", false) == null && change("protect", "", "false") == null &&
-                    !policy.Pause("stuck"), "explicit resume and protection switch");
+                    !policy.RecordFailure("stuck", SelectionStatus.Timeout), "explicit resume and protection switch");
                 Check(change("mode", "", "balanced") == null, "switch to balanced");
                 policy = new CapturePolicy(file);
                 Check(policy.Mode == "balanced" && !policy.Protect && change("reset", "", "") == null,
@@ -142,28 +176,28 @@ namespace DshScreenKit
             // Also exercise the production child's entrypoint with a stale window.
             var good = new SelectionRequest { ProcessName = "fixture" };
             using (var real = new SelectionWorker())
-                Check(real.Query(good, 3000).Result.Path == "stale", "production protocol");
+                Check(real.Query(good, 3000).Result.Status == SelectionStatus.Stale, "production protocol");
             var worker = new SelectionWorker(Fixture);
             try
             {
                 var first = worker.Query(good, 3000).Result;
-                Check(first.Text == "fixture\n中文🎯" && first.SelectionKnown, "IPC framing and Unicode");
+                Check(first.Text == "fixture\n中文🎯" && first.Status == SelectionStatus.Success, "IPC framing and Unicode");
                 using (var child = Process.GetProcessById(worker.WorkerId))
                 {
                     var blocked = worker.Query(new SelectionRequest { ProcessName = "stuck" }, 350);
-                    Check(worker.Query(good, 1000).Result.Path == "busy" && !blocked.IsCompleted, "no concurrent query");
-                    Check(blocked.Wait(2000) && blocked.Result.Path == "timeout" && child.WaitForExit(2000), "timeout reaps child");
+                    Check(worker.Query(good, 1000).Result.Status == SelectionStatus.Busy && !blocked.IsCompleted, "no concurrent query");
+                    Check(blocked.Wait(2000) && blocked.Result.Status == SelectionStatus.Timeout && child.WaitForExit(2000), "timeout reaps child");
                     Check(SpinWait.SpinUntil(() => !worker.Busy, 1000) && worker.Query(good, 3000).Result.Text == first.Text
                         && worker.WorkerId != child.Id, "fresh worker after timeout");
                 }
-                Check(worker.Query(new SelectionRequest { ProcessName = "crash" }, 2000).Result.Path == "worker-error",
+                Check(worker.Query(new SelectionRequest { ProcessName = "crash" }, 2000).Result.Status == SelectionStatus.WorkerCrashed,
                     "broken pipe is not a clean miss");
                 Check(worker.Query(good, 3000).Result.Text == first.Text, "recovery after crash");
                 using (var child = Process.GetProcessById(worker.WorkerId))
                 {
                     var blocked = worker.Query(new SelectionRequest { ProcessName = "stuck" }, 3000);
                     worker.Dispose();
-                    Check(child.WaitForExit(2000) && blocked.Wait(2000) && blocked.Result.Path == "cancelled", "shutdown while blocked");
+                    Check(child.WaitForExit(2000) && blocked.Wait(2000) && blocked.Result.Status == SelectionStatus.Cancelled, "shutdown while blocked");
                 }
             }
             finally { worker.Dispose(); }

@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "Ginagamit din para sa “{0}”",
   "hotkeyFormat": "Di-wastong format",
   "hotkeyFailed": "Hindi mairehistro",
+  "helperUpdate": "Hindi tugma ang mga bersyon. I-update ang buong plugin package at i-load itong muli.",
+  "helperStopped": "Paulit-ulit na huminto ang helper kaya itinigil ang awtomatikong pag-restart. I-reload ang plugin.",
   "hotkeyOffline": "Hindi makuha ang status ng mga shortcut",
   "hotkeyRetry": "Suriin muli ang mga shortcut",
   "hotkeyReset": "Ibalik ang mga default na shortcut",

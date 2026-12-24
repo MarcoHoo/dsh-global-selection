@@ -1,6 +1,6 @@
 # 划词翻译与截图录屏 · dsh-screenkit
 
-[English](README.md) · **简体中文** · **v1.3.6** · [更新日志](CHANGELOG.md) · [设置](#设置) · [常见问题](#常见问题)
+[English](README.md) · **简体中文** · **v1.3.7** · [更新日志](CHANGELOG.md) · [设置](#设置) · [常见问题](#常见问题)
 
 在 Windows 上用一个 DeepSeek Harness（DSH）插件完成**划词翻译、截图和录屏**。选中文字即可翻译、复制原文或回看历史，界面和翻译目标均支持 66 种语言及地区版本。按 `Alt+Q` 截图、标注或贴图，按 `Alt+R` 框选区域录制 MP4 视频或 GIF 动图。
 
@@ -18,10 +18,12 @@
 ## 安装与启动
 
 1. 准备 Windows 10/11 x64、.NET Framework 4.8 和兼容 `^0.3.0-rc.2 || ^0.4.0-alpha.1` 的 DSH。
-2. 下载并解压 [v1.3.6 完整插件 ZIP](https://github.com/MarcoHoo/dsh-screenkit/releases/download/v1.3.6/dsh-screenkit-v1.3.6.zip)。在 DSH 的「插件 → 添加插件」中选择解压后的 `dsh-screenkit` 文件夹，里面应有 `package.json` 和 `cordis.patch.yml`。
+2. 下载并解压 [v1.3.7 完整插件 ZIP](https://github.com/MarcoHoo/dsh-screenkit/releases/download/v1.3.7/dsh-screenkit-v1.3.7.zip)。在 DSH 的「插件 → 添加插件」中选择解压后的 `dsh-screenkit` 文件夹，里面应有 `package.json` 和 `cordis.patch.yml`。
 3. 启用「划词翻译与截图录屏」。托盘出现插件图标后即可使用。完整包已经包含 Windows 助手，DSH 会自动启动它。
 
 插件 ID、ZIP 内的目录名和默认数据目录名均为 `dsh-screenkit`。Windows 助手位于 `native\dsh-screenkit.exe`。
+
+也可以在 [npm](https://www.npmjs.com/package/dsh-screenkit) 查看已发布的包。手动安装请使用完整 ZIP。升级时先保存贴图、结束录屏并退出 DSH，然后一起更新设置页、后台和 Windows 助手。原有应用规则和翻译历史无需迁移。
 
 ### 从 v1.3.0 或更早的版本升级
 
@@ -54,6 +56,8 @@
 | 兼容优先（默认） | 与均衡相同 | 若应用不支持读取选区，可能模拟一次 `Ctrl+C`，短暂改动剪贴板，无法保证还原所有格式 |
 
 鼠标划词始终只读。希望快捷键取词也不改动剪贴板时，请选择「均衡」或「安全优先」。WPS 取词始终只读。
+
+如果选中文字后没有弹出悬浮条，可先打开「自动暂停的应用」检查该程序。若没有暂停，应用可能未向 Windows 提供选区，例如部分版本的微信聊天正文和 360 极速浏览器 X 网页。请保留选中状态并按 `Alt+A` 尝试手动取词。设置「自动划词」仍需要应用提供选区。
 
 Foxit PDF Editor 和 Reader 也遵循这些规则。「兼容优先」下会尝试自动划词。如果遇到卡顿，可为 `FoxitPDFEditor.exe` 或 `FoxitPDFReader.exe` 设置「仅快捷键取词」或「禁止取词」。
 
@@ -178,7 +182,7 @@ Foxit PDF Editor 和 Reader 也遵循这些规则。「兼容优先」下会尝�
 
 每次找回的贴图都以 **100% 原图大小**显示，中心对准按键时的鼠标位置。靠近屏幕边缘时，贴图会向内移动，避开任务栏。原图大于鼠标所在屏幕的工作区时，保持 100% 并尽量显示更多内容。
 
-- 已打开的贴图会跳过，关闭后可再次取回。最近关闭的 32 张贴图会保留旋转、翻转和不透明度。删除对应 PNG 会丢弃缓存状态，更改历史文件夹后只使用新文件夹。
+- 已打开的贴图会跳过，关闭后可再次取回。最多缓存最近 32 张已关闭贴图的状态，缓存像素上限为 96 MiB。未被缓存的图片仍可从磁盘加载。删除 PNG 后无法从内存找回，更换历史目录后只使用新目录。
 - 重启助手后，从磁盘中最新的截图开始取回。
 - 历史取完后，再按 `Alt+W` 会把剪贴板图片贴到鼠标附近。想跳过历史，直接从托盘选择「从剪贴板贴图」。
 
@@ -258,7 +262,9 @@ Foxit PDF Editor 和 Reader 也遵循这些规则。「兼容优先」下会尝�
 | 待解决的快捷键冲突 | `%LOCALAPPDATA%\dsh-screenkit\hotkey-fallbacks.json` | 仅在改键失败且有可用旧键时保存该功能的新旧组合。重启后优先尝试新键，若仍然失败且旧键空闲则继续使用旧键。解决冲突、清空键位或关闭功能后移除对应记录 |
 | 运行日志 | `%LOCALAPPDATA%\dsh-screenkit\` 下的 `helper.log` 与 `host.log` | 用于排查快捷键、选区读取与模型调用问题，不写入所选原文、译文或提示词 |
 
-截图历史可以保留 1 天、3 天、7 天、一个月（30 天）或永久。**缩短保留时间时会先要求确认，确认后立即删除过期历史，不进回收站。** 需要长期保存的图片请单独另存。更换目录后，助手从新目录读取历史，原目录的文件不会自动迁移。
+截图历史可保留 1 天、3 天、7 天、一个月（30 天）或永久。**缩短保留期需要确认，确认后会在后台清理符合条件的过期图片，删除不经过回收站。** 清理只处理能核实由插件自动保存、此后未修改的 PNG。旧版历史、手工替换的文件，以及无法核实文件身份的图片会保留，请按需手动整理。需要长期保存的图片请另外保存。更换历史目录不会迁移旧文件。
+
+历史图片的保存、读取和清理在后台进行。保存失败时会收到提示。若在图片编码期间复制了其他内容，助手会保留较新的剪贴板内容。
 
 ### 数据如何处理
 
@@ -279,20 +285,23 @@ Foxit PDF Editor 和 Reader 也遵循这些规则。「兼容优先」下会尝�
 
 ## 架构与开发
 
-`index.js` 负责 DSH 模型调用和助手生命周期，`logic.js` 处理设置与提示词。`client.js` 渲染设置页，通过 `hotkeys.js` 提供的 DSH 接口读取快捷键状态。Windows 助手使用 C#、WPF 和 Per-Monitor V2 DPI，通过 UTF-8 NDJSON 标准输入输出与 DSH 通信。
+完整 ZIP 已包含运行依赖、设置页和 Windows 助手。使用插件只需按本文的安装步骤加载解压后的目录。以下步骤供开发者使用。
 
-`languages.js` 定义语言匹配规则，`i18n/` 存放 66 份界面词典，`locale/` 存放中英文插件信息。修改语言后先生成设置页与语言目录，再构建助手。
+- `client/` 是设置页源码。`sections/` 按功能组织，`components/` 放共用控件，`hooks/` 和 `services/` 负责状态、请求和清理，`styles/` 存放样式。DSH 加载生成的单文件 `client.js`，并提供 React。
+- `config/settings.js` 定义字段、默认值、范围和发送给助手的字段。`config/hotkeys.js` 定义快捷键和别名。`config/capture-policy.js` 定义取词策略选项与上限。本机应用规则单独保存。
+- `index.js` 注册 DSH 插件。`host/native/` 管理进程与协议，`host/translation/` 处理模型调用、取消和流式输出，`host/routes/` 为设置页面提供本机接口。Windows 助手通过 UTF-8 NDJSON 通信，支持 Per-Monitor V2 DPI。
+- `languages.js` 定义语言匹配，`i18n/` 存放 66 份界面词典，`locale/` 存放中英文插件信息。
+
+在独立开发目录使用 Node.js 24 和 Windows 自带的 .NET Framework 4.8 构建。`package.json` 提供项目版本。修改设置、语言、版本或前端后运行 `npm run build`，再用 `npm run check:generated` 检查同步情况。
 
 ```powershell
-npm run build:languages
-npm test
-powershell -NoProfile -ExecutionPolicy Bypass -File .\native\build.ps1 -TestHotkeys
-powershell -NoProfile -ExecutionPolicy Bypass -File .\native\build.ps1 -TestScreenshots
-powershell -NoProfile -ExecutionPolicy Bypass -File .\native\build.ps1 -TestRecording
-npm run build:native
+npm ci
+npm run verify
 ```
 
-原生测试使用合成图像。构建正式版本前请先停用插件组件，或使用 `-OutputDirectory` 在其他目录构建。修改 Host 或替换助手后重新启用组件。更多细节见[原生助手文档](native/README.md)和[测试记录](docs/VERIFICATION.md)。
+完整验证会编译助手，执行后台、翻译传输和五组 Windows 回归测试，最后在 `dist/` 生成完整 ZIP 及 SHA-256 校验文件。请避免在运行中的插件目录执行重装依赖或覆盖助手。独立构建可向 `native/build.ps1` 传入 `-OutputDirectory`。
+
+[架构与源码入口](docs/ARCHITECTURE.md) · [进程通信协议](docs/PROTOCOL.md) · [回归与验收](docs/TESTING.md) · [构建与发布](docs/RELEASE.md) · [设置页回归](docs/SETTINGS-REGRESSION.md) · [Windows 助手](native/README.md) · [历史实测记录](docs/VERIFICATION.md)
 
 ## 赞赏支持
 

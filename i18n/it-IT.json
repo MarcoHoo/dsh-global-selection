@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "Usata anche per “{0}”",
   "hotkeyFormat": "Formato non valido",
   "hotkeyFailed": "Registrazione non riuscita",
+  "helperUpdate": "Le versioni non corrispondono. Aggiorna l’intero pacchetto del plugin e ricaricalo.",
+  "helperStopped": "Il programma ausiliario si è chiuso più volte. I riavvii automatici sono stati interrotti. Ricarica il plugin.",
   "hotkeyOffline": "Stato delle scorciatoie non disponibile",
   "hotkeyRetry": "Ricontrolla scorciatoie",
   "hotkeyReset": "Ripristina scorciatoie predefinite",

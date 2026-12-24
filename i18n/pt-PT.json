@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "Também usado em «{0}»",
   "hotkeyFormat": "Formato inválido",
   "hotkeyFailed": "Falha no registo",
+  "helperUpdate": "As versões não coincidem. Atualize todo o pacote do suplemento e volte a carregá-lo.",
+  "helperStopped": "O assistente encerrou várias vezes. Os reinícios automáticos foram interrompidos. Recarregue o suplemento.",
   "hotkeyOffline": "Estado dos atalhos indisponível",
   "hotkeyRetry": "Voltar a verificar os atalhos",
   "hotkeyReset": "Repor os atalhos predefinidos",

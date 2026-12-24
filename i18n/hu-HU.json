@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "Másik hozzárendelés is van ({0})",
   "hotkeyFormat": "Érvénytelen formátum",
   "hotkeyFailed": "Sikertelen regisztráció",
+  "helperUpdate": "A verziók eltérnek. Frissítse a teljes bővítménycsomagot, majd töltse be újra.",
+  "helperStopped": "A segédprogram többször leállt, ezért az automatikus újraindítás leállt. Töltse be újra a bővítményt.",
   "hotkeyOffline": "A gyorsbillentyűk állapota nem érhető el",
   "hotkeyRetry": "Gyorsbillentyűk újraellenőrzése",
   "hotkeyReset": "Alapértelmezett gyorsbillentyűk visszaállítása",

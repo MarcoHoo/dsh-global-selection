@@ -36,12 +36,14 @@ test('Selection and recording preferences reach the helper live and shutdown all
       timers.push({ callback, delay })
       return { unref() {} }
     })
+    // Allow 1.2 s for explicit PNG export, 1.8 s for pin history and 1.2 s
+    // for translation history. The native watchdog fires before this fallback.
     for (const [states, timeout] of [
-      [[], 600],
-      [['Preparing'], 15000],
-      [['Running', 'Paused'], 15000],
-      [['Running', 'Saving'], 15000],
-      [['Running', 'Saving', 'Finished'], 600],
+      [[], 6500],
+      [['Preparing'], 18000],
+      [['Running', 'Paused'], 18000],
+      [['Running', 'Saving'], 18000],
+      [['Running', 'Saving', 'Finished'], 6500],
     ]) {
       const effects = []
       const events = new EventEmitter()

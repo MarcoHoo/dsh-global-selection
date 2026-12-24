@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "Används även för ”{0}”",
   "hotkeyFormat": "Ogiltigt format",
   "hotkeyFailed": "Registrering misslyckades",
+  "helperUpdate": "Versionerna stämmer inte överens. Uppdatera hela tilläggspaketet och läs in det igen.",
+  "helperStopped": "Automatisk omstart har stoppats efter flera krascher i hjälpprogrammet. Läs in tillägget igen.",
   "hotkeyOffline": "Status för kortkommandon saknas",
   "hotkeyRetry": "Kontrollera kortkommandon igen",
   "hotkeyReset": "Återställ standardkortkommandon",

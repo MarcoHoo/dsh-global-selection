@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "Brukes også til «{0}»",
   "hotkeyFormat": "Ugyldig format",
   "hotkeyFailed": "Registrering mislyktes",
+  "helperUpdate": "Versjonene er ulike. Oppdater hele pakken med programtillegget og last det inn på nytt.",
+  "helperStopped": "Automatisk omstart er stoppet etter gjentatte krasj i hjelpeprogrammet. Last inn programtillegget på nytt.",
   "hotkeyOffline": "Status for hurtigtaster er utilgjengelig",
   "hotkeyRetry": "Sjekk hurtigtaster på nytt",
   "hotkeyReset": "Gjenopprett standard hurtigtaster",

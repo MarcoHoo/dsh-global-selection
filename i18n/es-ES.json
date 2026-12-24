@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "También se usa en «{0}»",
   "hotkeyFormat": "Formato no válido",
   "hotkeyFailed": "Error de registro",
+  "helperUpdate": "Las versiones no coinciden. Actualiza el paquete completo del complemento y vuelve a cargarlo.",
+  "helperStopped": "El asistente se cerró varias veces y ya no se reiniciará automáticamente. Vuelve a cargar el complemento.",
   "hotkeyOffline": "Estado de los atajos no disponible",
   "hotkeyRetry": "Volver a comprobar los atajos",
   "hotkeyReset": "Restaurar los atajos predeterminados",

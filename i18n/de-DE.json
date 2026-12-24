@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "Auch für „{0}“ verwendet",
   "hotkeyFormat": "Ungültiges Format",
   "hotkeyFailed": "Registrierung fehlgeschlagen",
+  "helperUpdate": "Die Versionen stimmen nicht überein. Aktualisiere das gesamte Plug-in-Paket und lade es neu.",
+  "helperStopped": "Das Hilfsprogramm wurde nach mehreren Abstürzen nicht mehr automatisch gestartet. Laden Sie das Plugin neu.",
   "hotkeyOffline": "Status der Tastenkürzel nicht verfügbar",
   "hotkeyRetry": "Tastenkürzel erneut prüfen",
   "hotkeyReset": "Standardkürzel wiederherstellen",

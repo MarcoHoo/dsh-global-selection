@@ -11,9 +11,26 @@ using System.Windows.Interop;
 using System.Windows.Threading;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using UIA = System.Windows.Automation;
+using Documents = System.Windows.Documents;
 
 namespace DshScreenKit
 {
+    internal sealed partial class PinManager
+    {
+        internal System.Collections.Generic.List<PinHistoryEntry> InspectRecall()
+        {
+            ConfigureHistory();
+            return _history.Candidates().GetAwaiter().GetResult();
+        }
+
+        internal void ReserveForTest(string path)
+        {
+            ConfigureHistory();
+            _history.Reserve(path).GetAwaiter().GetResult();
+        }
+    }
+
     internal static class ScreenshotTests
     {
         private const int Width = 1200, Height = 780;
@@ -21,7 +38,7 @@ namespace DshScreenKit
         [STAThread]
         public static int Main(string[] args)
         {
-            if (SelectionWorker.IsWorker(args)) return SelectionWorker.Run(args);
+            if (SelectionWorkerHost.IsWorker(args)) return SelectionWorkerHost.Run(args);
             if (args.Length == 2 && args[0] == SelectionSafetyTests.Fixture) return SelectionSafetyTests.FakeWorker();
             try
             {
@@ -29,6 +46,8 @@ namespace DshScreenKit
                 if (Environment.GetEnvironmentVariable("DSH_TEST_TOOLBAR_UI") == "1")
                 {
                     TestToolbarTextPattern();
+                    TestNestedDocument(10);
+                    TestNestedDocument(22);
                     TestSingleControlSelection();
                     TestToolbarHotkey();
                     app.Shutdown();
@@ -52,6 +71,8 @@ namespace DshScreenKit
                 TestPinRecallOrder();
                 TestPinRecallAfterDeletedHistoryFile();
                 TestPinRecallAfterHistoryDirectoryChange();
+                ScreenshotModuleTests.Run();
+                PinHistoryTests.Run();
                 TestMask(1);
                 TestMask(1.5);
                 TestMask(2);
@@ -255,6 +276,63 @@ namespace DshScreenKit
             Console.WriteLine("PASS toolbar button availability, disabled visuals and clicks");
         }
 
+        // Model an Electron diff view: a focused leaf below many groups, and
+        // a document holding the selection. No user window receives focus.
+        private static void TestNestedDocument(int groups)
+        {
+            var text = new Documents.Run("before selected after");
+            var leaf = new Button();
+            var password = new PasswordBox();
+            UIA.AutomationProperties.SetAutomationId(leaf, "leaf");
+            UIA.AutomationProperties.SetAutomationId(password, "protected");
+            FrameworkElement child = new StackPanel { Children = { leaf, password } };
+            for (int i = 0; i < groups; i++) child = new GroupBox { Content = child };
+            var document = new Documents.FlowDocument(new Documents.Paragraph(text));
+            document.Blocks.Add(new Documents.BlockUIContainer(child));
+            var input = new RichTextBox(document);
+            var window = new Window { Content = input, Width = 380, Height = 520, Left = -10000, Top = -10000,
+                ShowActivated = false, ShowInTaskbar = false, WindowStyle = WindowStyle.None };
+            try
+            {
+                window.Show();
+                input.Selection.Select(text.ContentStart.GetPositionAtOffset(7), text.ContentStart.GetPositionAtOffset(15));
+                PumpFor(100);
+                var hwnd = new WindowInteropHelper(window).Handle;
+                var pid = Native.PidOfWindow(hwnd);
+                var read = System.Threading.Tasks.Task.Run(() =>
+                {
+                    var root = UIA.AutomationElement.FromHandle(hwnd);
+                    var point = new Native.POINT();
+                    foreach (string id in new[] { "leaf", "protected" })
+                    {
+                        var element = root.FindFirst(UIA.TreeScope.Descendants,
+                            new UIA.PropertyCondition(UIA.AutomationElement.AutomationIdProperty, id));
+                        Require(element != null, "nested test control " + id);
+                        foreach (bool fromPoint in new[] { false, true })
+                        {
+                            SelectionResult result;
+                            string route = fromPoint ? "point" : "focused";
+                            if (id == "leaf")
+                                Require(!UiaCapture.Probe(element, route, hwnd, pid, "ScreenshotTests", 0,
+                                    point, point, out result, UiaCapture.ParentLimit(false, fromPoint),
+                                    System.Diagnostics.Stopwatch.StartNew()), "short search stays bounded");
+                            bool found = UiaCapture.Probe(element, route, hwnd, pid,
+                                "ScreenshotTests", 0, point, point, out result, UiaCapture.ParentLimit(true, fromPoint),
+                                System.Diagnostics.Stopwatch.StartNew());
+                            Require(found && (id == "leaf" ? result.Text == "selected" :
+                                result.Status == SelectionStatus.Blocked && result.Text == ""), "nested capture " + id);
+                            if (id == "leaf") Console.WriteLine("Nested selection path " + result.Path);
+                        }
+                    }
+                });
+                for (int i = 0; !read.IsCompleted && i < 250; i++) PumpFor(20);
+                Require(read.IsCompleted, "bounded nested capture");
+                read.GetAwaiter().GetResult();
+                Console.WriteLine("PASS nested UIA selection with " + groups + " groups, protected controls stop traversal");
+            }
+            finally { window.Close(); }
+        }
+
         // Read only the test window's own text through the real UIA provider.
         private static void TestToolbarTextPattern()
         {
@@ -273,7 +351,7 @@ namespace DshScreenKit
                     var read = System.Threading.Tasks.Task.Run(() =>
                         UiaCapture.TryCapture(hwnd, pid, "ScreenshotTests", pt, pt, 0));
                     for (int i = 0; !read.IsCompleted && i < 150; i++) PumpFor(20);
-                    Require(read.IsCompleted && read.Result.SelectionKnown &&
+                    Require(read.IsCompleted && read.Result.Status == (length == 0 ? SelectionStatus.Empty : SelectionStatus.Success) &&
                         read.Result.Text == input.Text.Substring(0, length), "UIA selection length " + length);
                 }
                 Console.WriteLine("PASS UI Automation distinguishes a caret, selected text and a cleared selection");
@@ -295,7 +373,7 @@ namespace DshScreenKit
                 input.Text = "whole cell value";
                 var hwnd = input.Handle;
                 uint pid = Native.PidOfWindow(hwnd);
-                uint before = ClipboardService.Sequence();
+                uint before = ClipboardProtection.Sequence();
                 foreach (int length in new[] { 4, 1, 0 })
                 {
                     input.Select(6, length);
@@ -308,7 +386,7 @@ namespace DshScreenKit
                 var mismatch = System.Threading.Tasks.Task.Run(() => UiaCapture.ReadDirectSelection(hwnd, pid + 1));
                 for (int i = 0; !mismatch.IsCompleted && i < 150; i++) PumpFor(20);
                 Require(mismatch.IsCompleted && mismatch.Result == "", "reject a mismatched control owner");
-                Require(ClipboardService.Sequence() == before, "direct selection changed the clipboard");
+                Require(ClipboardProtection.Sequence() == before, "direct selection changed the clipboard");
                 Console.WriteLine("PASS direct edit control substring, single character, caret and mismatched PID");
             }
         }
@@ -360,7 +438,7 @@ namespace DshScreenKit
                     int allowed = controller.BeginCapture(pt, CaptureTrigger.Hotkey, viewer);
                     controller.CompleteCapture(allowed, "fixture", viewer);
                     Require(view.TranslateButton.IsEnabled && view.CopyButton.IsEnabled, "normal selection for " + viewer);
-                    Require(controller.Policy.Pause(viewer), "pause simulated viewer");
+                    Require(controller.Policy.RecordFailure(viewer, SelectionStatus.Timeout), "pause simulated viewer");
                 }
                 foreach (string name in new[] { "wps", "et", "WPP", "FoxitPDFEditor", "FoxitReader" })
                 {
@@ -631,19 +709,19 @@ namespace DshScreenKit
                     File.WriteAllBytes(files[3], png);
                     File.WriteAllBytes(files[1], png);
                     File.WriteAllBytes(files[4], png);
-                    manager.MarkHistoryFileConsumed(files[4]); // Still open.
-                    var entries = manager.GetRecallCandidates();
+                    manager.ReserveForTest(files[4]); // Still open.
+                    var entries = manager.InspectRecall();
                     Require(entries.Count == 4, "skip open pins and deduplicate cached files");
                     for (int i = 0; i < entries.Count; i++)
                         Require(entries[i].HistoryPath == files[3 - i], "capture order at " + i);
                     var cached = entries[1];
                     Require(ReferenceEquals(cached.Image, image) && cached.Opacity == 0.65, "cache image and opacity");
-                    manager.MarkHistoryFileConsumed(files[3]);
-                    Require(manager.GetRecallCandidates()[0].HistoryPath == files[2], "next press skips restored file");
+                    manager.ReserveForTest(files[3]);
+                    Require(manager.InspectRecall()[0].HistoryPath == files[2], "next press skips restored file");
                 }
                 using (var manager = new PinManager(null, cfg, null, null, null))
                 {
-                    var entries = manager.GetRecallCandidates();
+                    var entries = manager.InspectRecall();
                     Require(entries.Count == files.Length && entries[0].HistoryPath == files[4], "restart from newest PNG");
                 }
             }
@@ -663,7 +741,7 @@ namespace DshScreenKit
                     var screen = System.Windows.Forms.Screen.PrimaryScreen.WorkingArea;
                     int x = screen.Left + 40, y = screen.Top + 40;
                     var work = new Native.RECT { Left = x, Top = y, Right = x + 600, Bottom = y + 400 };
-                    string path = manager.SaveScreenshotHistory(PinManager.MakeDevPattern(560, 160), "test");
+                    string path = manager.SaveScreenshotHistory(PinManager.MakeDevPattern(560, 160), "test").GetAwaiter().GetResult();
                     Require(File.Exists(path), "synthetic pin history");
                     manager.RestoreNextPin(new Native.POINT(x + 300, y + 170), work);
                     PumpFor(70);
@@ -720,13 +798,13 @@ namespace DshScreenKit
                         pin.HistoryFilePath = file;
                         pin.Close();
                     }
-                    Require(manager.GetRecallCandidates().Count == 2, "closed pins cached before deletion");
+                    Require(manager.InspectRecall().Count == 2, "closed pins cached before deletion");
                     File.Delete(newFile);
-                    var entries = manager.GetRecallCandidates();
+                    var entries = manager.InspectRecall();
                     Require(entries.Count == 1 && entries[0].HistoryPath == oldFile,
                         "deleted cached file must leave pin recall history");
                     File.Delete(oldFile);
-                    Require(manager.GetRecallCandidates().Count == 0, "empty pin-history must not recall cached files");
+                    Require(manager.InspectRecall().Count == 0, "empty pin-history must not recall cached files");
                 }
             }
             finally { Directory.Delete(dir, true); }
@@ -752,9 +830,9 @@ namespace DshScreenKit
                     var pin = new PinWindow(manager, 1, image, 75, 50, 0.8, "screenshot");
                     pin.HistoryFilePath = oldFile;
                     pin.Close();
-                    Require(manager.GetRecallCandidates().Count == 1, "cached pin belongs to its original history folder");
+                    Require(manager.InspectRecall().Count == 1, "cached pin belongs to its original history folder");
                     cfg.PinSaveDir = newDir;
-                    Require(manager.GetRecallCandidates().Count == 0,
+                    Require(manager.InspectRecall().Count == 0,
                         "cached pin from the old history folder must not be recalled");
                 }
             }

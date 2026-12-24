@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "Koristi se i za „{0}”",
   "hotkeyFormat": "Neispravan oblik",
   "hotkeyFailed": "Registracija nije uspjela",
+  "helperUpdate": "Verzije se ne podudaraju. Ažurirajte cijeli paket dodatka i ponovno ga učitajte.",
+  "helperStopped": "Automatsko ponovno pokretanje zaustavljeno je nakon više rušenja pomoćnog programa. Ponovno učitajte dodatak.",
   "hotkeyOffline": "Status prečaca nije dostupan",
   "hotkeyRetry": "Ponovno provjeri prečace",
   "hotkeyReset": "Vrati zadane prečace",

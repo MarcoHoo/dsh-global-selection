@@ -44,7 +44,7 @@ test('all 66 language files are complete and the generated settings script is cu
     assert.notEqual(data.translate, data.copy, code)
     assert.ok(!Object.values(data).some(text => text.includes('\uFFFD')), code)
   }
-  for (const name of readdirSync(file('native/src')).filter(name => name.endsWith('.cs'))) {
+  for (const name of readdirSync(file('native/src'), { recursive: true }).filter(name => name.endsWith('.cs'))) {
     const source = read('native/src/' + name)
     for (const [, key] of source.matchAll(/UiText\.(?:T|Shortcut|Status)\("(\w+)"(?!\s*\+)/g)) {
       assert.ok(english[key], name + '/' + key)
@@ -78,10 +78,18 @@ test('system locales, script and region variants and old configurations resolve 
 function settingsPage(desktopFiles, react = {}, fetch) {
   let page
   const id = JSON.parse(read('package.json')).name
+  // Expand layout-only sections, leaving interactive children available to
+  // the individual tests for focused state and effect simulation.
+  const layout = new Set(['GeneralSettings', 'HotkeyTools', 'TranslationSettings', 'ScreenshotSettings',
+    'PinSettings', 'RecordingSettings', 'SaveDirRow'])
   Object.assign(react, {
-    createElement: (type, props, ...children) => ({ type, props, children }),
+    Fragment: Symbol('Fragment'),
+    createElement(type, props, ...children) {
+      if (layout.has(type?.name)) return type(props)
+      return { type, props, children: children.flatMap(node => node?.type === react.Fragment ? node.children : [node]) }
+    },
     useState: value => react.stateFor ? react.stateFor(value) : [value, () => {}], useRef: current => ({ current }),
-    useCallback: fn => fn, useEffect() {}, useMemo: fn => fn(),
+    useCallback: fn => fn, useEffect: setup => react.effectFor?.(setup), useMemo: fn => fn(),
     useSyncExternalStore: (_, readSnapshot) => readSnapshot(),
   })
   const ctx = {
@@ -105,11 +113,43 @@ function settingsPage(desktopFiles, react = {}, fetch) {
   }
   const load = entry => {
     assert.equal(entry.id, id)
-    entry.factory(() => react).apply(ctx)
+    entry.factory(name => { assert.equal(name, 'react'); return react }).apply(ctx)
   }
-  vm.runInNewContext(read('client.js'), { window: { __ModuleLoader__: { load } }, AbortController, setTimeout, fetch })
+  const events = { addEventListener() {}, removeEventListener() {} }
+  vm.runInNewContext(read('client.js'), {
+    window: { ...events, __ModuleLoader__: { load } }, document: events, AbortController, setTimeout, clearTimeout, fetch,
+  })
   return page
 }
+
+test('settings show a reload notice only after the restart limit is reached', async () => {
+  const react = {}
+  const english = JSON.parse(read('i18n/en-US.json'))
+  for (const stopped of [false, true]) {
+    const render = settingsPage(null, react, async () =>
+      Response.json(stopped ? { error: 'helper-stopped' } : null, { status: 503 }))
+    const state = []
+    let index = 0, effect
+    react.stateFor = initial => {
+      const i = index++
+      if (!(i in state)) state[i] = initial
+      return [state[i], value => { state[i] = value }]
+    }
+    react.effectFor = setup => { if (!effect) effect = setup }
+    const page = () => render({ configForm: {
+      getSnapshot: () => ({ value: { uiLanguage: 'en-US' }, writable: true, status: 'ready' }),
+    } })
+    page()
+    const dispose = effect()
+    try {
+      await new Promise(resolve => setImmediate(resolve))
+      index = 0
+      const html = JSON.stringify(page())
+      assert.equal(html.includes(english.helperStopped), stopped)
+      if (stopped) assert.ok(!html.includes(english.hotkeyRetry))
+    } finally { dispose() }
+  }
+})
 
 test('bundle, settings page and packaged Windows helper share the plugin ID', () => {
   const pkg = JSON.parse(read('package.json'))
@@ -144,7 +184,7 @@ test('app compatibility panel displays paused apps, respects read-only mode and 
   const panel = section.children.find(node => node?.type?.name === 'CompatibilitySettings')
   assert.ok(panel)
   const render = (disabled, confirming = false, target = '', name = 'example.exe') => {
-    const values = [true, state, false, '', name, 'auto', confirming, target]
+    const values = [true, state, false, '', confirming, name, 'auto', target]
     react.stateFor = initial => [values.length ? values.shift() : initial, () => {}]
     const nodes = []
     function visit(node) {
@@ -190,9 +230,11 @@ test('app compatibility panel displays paused apps, respects read-only mode and 
   assert.equal(toggle.props['aria-label'], '正在运行的程序')
   input.props.onChange({ target: { value: 'manual.exe' } })
   assert.equal(picked, 'manual.exe')
-  const values = ['AMp', 0, ['Reader.exe', 'Sample.exe', 'Example.exe'], 0]
+  const values = [['Reader.exe', 'Sample.exe', 'Example.exe'], 0, 'AMp', 0]
   react.stateFor = () => [values.shift(), () => {}]
-  const popup = menu.type(menu.props)
+  const search = menu.type(menu.props)
+  assert.equal(search.type.name, 'SearchableSelect')
+  const popup = search.type(search.props)
   const choices = popup.children.find(n => n?.props?.role === 'listbox').children[0]
   assert.deepEqual(Array.from(choices, n => n.props.key), ['Sample.exe', 'Example.exe'])
   choices[0].props.onClick()
@@ -440,4 +482,55 @@ test('plugin settings follow the selected language independently of DSH', () => 
     row.props.onChange('auto')
     assert.deepEqual(writes.pop(), ['uiLanguage', 'auto'])
   }
+})
+
+test('language selector uses the same keyboard and filtering behavior as the program picker', () => {
+  const react = {}
+  const page = settingsPage(null, react)
+  const root = page({ configForm: { getSnapshot: () => ({ value: { uiLanguage: 'en-US' }, writable: true }) } })
+  const row = root.children.find(n => n?.props?.className?.includes('dsh-screenkit-languageCard')).children[0]
+  const chosen = []
+  const key = (key, isComposing = false) => ({ key, nativeEvent: { isComposing }, preventDefault() {}, stopPropagation() {} })
+  let placement = 'above'
+  react.stateFor = () => [placement, v => { placement = v }]
+  const picker = row.type({ ...row.props, onChange: value => chosen.push(value) }).children[1]
+  const menu = picker.children[1]
+  assert.equal(menu.type.name, 'SearchableSelect')
+  assert.equal(menu.props.above, true)
+  const values = []
+  let i
+  react.stateFor = initial => {
+    const index = i++
+    if (!(index in values)) values[index] = initial
+    return [values[index], v => { values[index] = v }]
+  }
+  const render = (query) => {
+    if (query !== undefined) render().input.onChange({ target: { value: query } })
+    i = 0
+    const [input, list] = menu.type(menu.props).children
+    assert.equal(input.props['aria-controls'], list.props.id)
+    return { input: input.props, options: list.children[0] }
+  }
+  let result = render('')
+  assert.equal(result.options.length, 67)
+  result.input.onKeyDown(key('ArrowUp'))
+  assert.equal(render().input['aria-activedescendant'], result.options.at(-1).props.id)
+  render().input.onKeyDown(key('ArrowDown'))
+  assert.equal(render().input['aria-activedescendant'], result.options[0].props.id)
+  result = render('no-such-code')
+  assert.equal(result.options.length, 0)
+  assert.equal(result.input['aria-activedescendant'], undefined)
+  result.input.onKeyDown(key('Enter'))
+  assert.equal(render('  ZH_tw  ').options[0].props.key, 'zh-TW')
+  result = render('ko')
+  assert.equal(result.options[0].props.key, 'ko-KR')
+  result.input.onKeyDown(key('Enter', true))
+  picker.props.onKeyDown(key('Escape', true))
+  assert.equal(placement, 'above')
+  assert.deepEqual(chosen, [])
+  picker.props.onKeyDown(key('Escape'))
+  assert.equal(placement, null)
+  assert.deepEqual(chosen, [])
+  result.input.onKeyDown(key('Enter'))
+  assert.deepEqual(chosen, ['ko-KR'])
 })

@@ -1,0 +1,32 @@
+.dsh-screenkit-language { position: relative; width: min(280px, 100%); }
+.dsh-screenkit-language .dsh-screenkit-select {
+  display: flex; align-items: center; justify-content: space-between; position: relative;
+  width: 100%; text-align: start; height: auto; min-height: 34px; padding-block: 4px;
+}
+.dsh-screenkit-language .dsh-screenkit-chevron { inset-inline-end: 10px; }
+.dsh-screenkit-languageMenu {
+  position: absolute; z-index: 4; inset-inline-end: 0; top: calc(100% + 5px);
+  width: 100%; padding: 8px; border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-1, Canvas); border: 1px solid var(--dsw-alias-border-l2);
+  box-shadow: 0 8px 28px rgba(0,0,0,.16);
+}
+.dsh-screenkit-languageMenu.is-above { top: auto; bottom: calc(100% + 5px); }
+.dsh-screenkit-languageMenu input { width: 100%; }
+.dsh-screenkit-languageMenu [role=listbox] { max-height: min(260px, 42vh); overflow: auto; margin-top: 6px; overscroll-behavior: contain; }
+.dsh-screenkit-languageMenu [role=option] { display: flex; gap: 8px; align-items: center; padding: 7px 9px; cursor: pointer; border-radius: 7px; }
+.dsh-screenkit-languageMenu [role=option] bdi:nth-child(2) { color: var(--dsw-alias-label-secondary); font-size: 12px; }
+.dsh-screenkit-languageMenu [role=option] span { margin-inline-start: auto; }
+.dsh-screenkit-languageMenu [role=option][aria-selected=true] { color: var(--dsw-alias-brand-primary); font-weight: 600; }
+.dsh-screenkit-languageMenu [role=option]:hover, .dsh-screenkit-languageMenu .is-active { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent); }
+.dsh-screenkit-root { overflow-wrap: anywhere; text-align: start; }
+.dsh-screenkit-root .dsh-screenkit-segmented { max-width: 100%; flex-wrap: wrap; height: auto; }
+.dsh-screenkit-root .dsh-screenkit-segment { min-height: 28px; height: auto; white-space: normal; }
+.dsh-screenkit-root .dsh-screenkit-select { max-width: 100%; padding-inline: 11px 30px; }
+.dsh-screenkit-root .dsh-screenkit-chevron { right: auto; inset-inline-end: 10px; }
+.dsh-screenkit-root .dsh-screenkit-input:not([role=combobox]), .dsh-screenkit-root .dsh-screenkit-switch { direction: ltr; }
+.dsh-screenkit-root[dir=rtl] .dsh-screenkit-advancedArrow { scale: -1 1; }
+.dsh-screenkit-root .dsh-screenkit-advanced summary { flex-wrap: wrap; }
+.dsh-screenkit-root .dsh-screenkit-modalActions { flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) {
+  .dsh-screenkit-root *, .dsh-screenkit-root *::before, .dsh-screenkit-root *::after { transition: none !important; }
+}

@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "Taip pat naudojama veiksmui „{0}“",
   "hotkeyFormat": "Netinkamas formatas",
   "hotkeyFailed": "Registruoti nepavyko",
+  "helperUpdate": "Versijos nesutampa. Atnaujinkite visą papildinio paketą ir įkelkite jį iš naujo.",
+  "helperStopped": "Pagalbinei programai kelis kartus nustojus veikti, automatinis paleidimas iš naujo sustabdytas. Iš naujo įkelkite papildinį.",
   "hotkeyOffline": "Sparčiųjų klavišų būsena nepasiekiama",
   "hotkeyRetry": "Tikrinti sparčiuosius klavišus iš naujo",
   "hotkeyReset": "Atkurti numatytuosius sparčiuosius klavišus",

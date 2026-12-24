@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "Aussi utilisé pour « {0} »",
   "hotkeyFormat": "Format incorrect",
   "hotkeyFailed": "Échec de l’enregistrement",
+  "helperUpdate": "Les versions diffèrent. Mettez à jour l’extension complète et rechargez-la.",
+  "helperStopped": "Le programme auxiliaire s’est arrêté plusieurs fois. Les redémarrages automatiques ont cessé. Rechargez l’extension.",
   "hotkeyOffline": "État des raccourcis indisponible",
   "hotkeyRetry": "Revérifier les raccourcis",
   "hotkeyReset": "Rétablir les raccourcis par défaut",

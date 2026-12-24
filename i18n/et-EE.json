@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "Kasutusel ka toimingu „{0}“ jaoks",
   "hotkeyFormat": "Vigane vorming",
   "hotkeyFailed": "Registreerimine nurjus",
+  "helperUpdate": "Versioonid ei ühti. Uuenda kogu lisandmooduli paketti ja laadi see uuesti.",
+  "helperStopped": "Abiprogrammi korduvate tõrgete järel peatati automaatsed taaskäivitused. Laadi lisand uuesti.",
   "hotkeyOffline": "Kiirklahvide olek pole saadaval",
   "hotkeyRetry": "Kontrolli kiirklahve uuesti",
   "hotkeyReset": "Taasta vaikimisi kiirklahvid",

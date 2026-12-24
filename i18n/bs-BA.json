@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "Koristi se i za „{0}“",
   "hotkeyFormat": "Neispravan format",
   "hotkeyFailed": "Registracija nije uspjela",
+  "helperUpdate": "Verzije se ne podudaraju. Ažurirajte cijeli paket dodatka i ponovo ga učitajte.",
+  "helperStopped": "Nakon više prekida rada pomoćnika zaustavljeno je automatsko ponovno pokretanje. Ponovo učitajte dodatak.",
   "hotkeyOffline": "Status prečica nije dostupan",
   "hotkeyRetry": "Ponovo provjeri prečice",
   "hotkeyReset": "Vrati zadane prečice",

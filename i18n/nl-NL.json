@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "Ook gebruikt voor ‘{0}’",
   "hotkeyFormat": "Ongeldige indeling",
   "hotkeyFailed": "Registratie mislukt",
+  "helperUpdate": "De versies verschillen. Werk het hele plug-inpakket bij en laad het opnieuw.",
+  "helperStopped": "Het hulpprogramma is meerdere keren gestopt. Automatisch opnieuw starten is gestopt. Laad de plug-in opnieuw.",
   "hotkeyOffline": "Status van sneltoetsen niet beschikbaar",
   "hotkeyRetry": "Sneltoetsen opnieuw controleren",
   "hotkeyReset": "Standaardsneltoetsen herstellen",

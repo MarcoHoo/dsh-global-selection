@@ -1,6 +1,6 @@
 # Translate, Screenshot & Record · dsh-screenkit
 
-**English** · [简体中文](README.zh.md) · **v1.3.6** · [Changelog](CHANGELOG.md) · [Settings](#settings) · [Troubleshooting](#troubleshooting)
+**English** · [简体中文](README.zh.md) · **v1.3.7** · [Changelog](CHANGELOG.md) · [Settings](#settings) · [Troubleshooting](#troubleshooting)
 
 **Translate selected text, take screenshots and record your screen** with one DeepSeek Harness (DSH) plugin for Windows. Select text to translate it, copy the original or review your history. The interface and translation targets support 66 languages and regional variants. Press `Alt+Q` to capture, annotate and pin screenshots, or `Alt+R` to select an area for an MP4 video or animated GIF.
 
@@ -18,10 +18,12 @@ Translation uses the model configured in DSH. Screenshots, pinned images, record
 ## Installation
 
 1. Use Windows 10/11 x64 with .NET Framework 4.8 and a DSH version compatible with `^0.3.0-rc.2 || ^0.4.0-alpha.1`.
-2. Download and extract the [complete v1.3.6 plugin ZIP](https://github.com/MarcoHoo/dsh-screenkit/releases/download/v1.3.6/dsh-screenkit-v1.3.6.zip). In DSH, open **Plugins → Add plugin** and select the extracted `dsh-screenkit` folder containing `package.json` and `cordis.patch.yml`.
+2. Download and extract the [complete v1.3.7 plugin ZIP](https://github.com/MarcoHoo/dsh-screenkit/releases/download/v1.3.7/dsh-screenkit-v1.3.7.zip). In DSH, open **Plugins → Add plugin** and select the extracted `dsh-screenkit` folder containing `package.json` and `cordis.patch.yml`.
 3. Enable **Translate, Screenshot & Record**. The archive includes the Windows helper. DSH starts it automatically and a tray icon appears when it is ready.
 
 The plugin ID, the folder inside the ZIP and the default data folder are all named `dsh-screenkit`. The Windows helper is `native\dsh-screenkit.exe`.
+
+The package is also available on [npm](https://www.npmjs.com/package/dsh-screenkit). Use the complete ZIP for manual installation. Before upgrading, save your pins, stop recording and quit DSH. Update the settings page, host and Windows helper together. Your app rules and translation history carry over.
 
 ### Upgrading from v1.3.0 or earlier
 
@@ -54,6 +56,8 @@ Open **App compatibility** in plugin settings. New installations use **Compatibi
 | Compatibility (default) | Same as Balanced | When selection support is unavailable, the helper may send `Ctrl+C` once. Clipboard changes are temporary where restoration succeeds. Some formats may be lost. |
 
 Mouse selection is always read-only. Choose **Balanced** or **Safety first** to keep hotkey capture read-only as well. WPS capture always uses read-only interfaces.
+
+If the toolbar stays hidden after you select text, check **Auto-paused apps** first. Some versions of WeChat and 360 Extreme Browser X may leave selections in chat messages or web pages unavailable to Windows. Keep the text selected and press `Alt+A` to try manual capture. An **Automatic** rule still requires the app to expose its selection.
 
 Foxit PDF Editor and Reader follow the same rules. Compatibility mode tries automatic capture. If you encounter slowdowns, set `FoxitPDFEditor.exe` or `FoxitPDFReader.exe` to **Hotkey only** or **No capture**.
 
@@ -178,7 +182,7 @@ Outside the screenshot editor, `Alt+W` first brings back fully off-screen pins, 
 
 Each pin returns at **100% zoom**, centered on the pointer when you press the shortcut. Near an edge, the pin shifts inward to stay visible above the taskbar. If the original image is larger than the current monitor’s work area, it stays at 100% and shows as much as possible.
 
-- Open pins are skipped until you close them. The last 32 pins you closed keep their rotation, flips and opacity while their PNG remains in the current history folder. Deleting that PNG discards the cached state. Changing the history folder uses only the new folder.
+- Open pins are skipped until closed. The helper caches up to 32 closed pins with a 96 MiB pixel budget. Older images remain available on disk. Deleting a PNG removes it from recall. Changing the history folder limits recall to the new folder.
 - After the helper restarts, recall begins with the newest screenshot on disk.
 - Once history runs out, press `Alt+W` to pin the clipboard image near the pointer. To skip history entirely, choose **Pin image from clipboard** from the tray.
 
@@ -265,7 +269,9 @@ Click a shortcut field and press the combination. Press `Enter` or leave the fie
 | Unresolved shortcut changes | `%LOCALAPPDATA%\dsh-screenkit\hotkey-fallbacks.json` | Stores the requested and active combinations only for failed replacements with a working fallback. On restart the requested key takes priority, with the previous key used if still available. Resolving, clearing or disabling the binding removes the entry |
 | Logs | `helper.log` and `host.log` in `%LOCALAPPDATA%\dsh-screenkit\` | Used to diagnose hotkeys, selection capture and model calls. Selected text, translations and prompts are excluded |
 
-Keep screenshots for 1, 3, 7 or 30 days, or forever. **Shortening the retention period asks for confirmation. Confirming immediately removes expired history files without using the Recycle Bin.** Save a separate copy of images you want to keep. Changing the folder leaves old files in their original location.
+Keep screenshots for 1, 3, 7 or 30 days, or forever. **Shortening retention asks for confirmation. Cleanup runs in the background and bypasses the Recycle Bin.** Only verified, unmodified automatic captures are eligible. Older formats, replacements and files without a stable identity remain available for manual cleanup. Save a separate copy of any image you want to keep. Changing the folder leaves old files in place.
+
+The helper saves and reads history in the background and reports save failures. If the clipboard changes during PNG encoding, the helper preserves the newer clipboard contents.
 
 ### How data is handled
 
@@ -286,20 +292,23 @@ Keep screenshots for 1, 3, 7 or 30 days, or forever. **Shortening the retention 
 
 ## Architecture and development
 
-`index.js` manages DSH model calls and the helper lifecycle. `logic.js` handles settings and prompts. `client.js` renders the settings page and reads shortcut status through the DSH route in `hotkeys.js`. The C# and WPF helper supports Per-Monitor V2 DPI and exchanges UTF-8 NDJSON over standard input and output with DSH.
+The full ZIP includes the runtime dependencies, compiled settings page and Windows helper. Users can load the extracted plugin folder in DSH. The steps below are for developers.
 
-`languages.js` defines locale matching. `i18n/` contains 66 interface dictionaries, and `locale/` holds Chinese and English plugin metadata. After editing language files, regenerate the settings strings and language catalog before rebuilding the helper.
+- `client/` holds the settings source. Feature sections use shared components, hooks, services and CSS. DSH loads one generated `client.js` and supplies React.
+- `config/settings.js` defines types, defaults, bounds and the fields permitted in helper messages. `config/hotkeys.js` defines key names and aliases. `config/capture-policy.js` defines policy options and limits. Application rules stay on the local device.
+- `index.js` registers the DSH plugin. `host/native/` manages processes and the protocol, `host/translation/` handles model requests, cancellation and streaming, and `host/routes/` serves local settings requests. The Windows helper supports Per-Monitor V2 DPI and communicates over UTF-8 NDJSON.
+- `languages.js` defines locale matching. `i18n/` contains 66 interface dictionaries. `locale/` holds English and Chinese plugin metadata.
+
+Use a separate development checkout on Windows with Node.js 24 and .NET Framework 4.8. Set the plugin version in `package.json`. After changing settings, languages, the version or the client, run `npm run build` and check generated files with `npm run check:generated`.
 
 ```powershell
-npm run build:languages
-npm test
-powershell -NoProfile -ExecutionPolicy Bypass -File .\native\build.ps1 -TestHotkeys
-powershell -NoProfile -ExecutionPolicy Bypass -File .\native\build.ps1 -TestScreenshots
-powershell -NoProfile -ExecutionPolicy Bypass -File .\native\build.ps1 -TestRecording
-npm run build:native
+npm ci
+npm run verify
 ```
 
-Native tests use synthetic images. Disable the component before replacing a running executable or use `-OutputDirectory` to stage a separate build. Re-enable the component after updating the Host or helper. See the [native helper guide](native/README.md) and [verification record](docs/VERIFICATION.md).
+Verification compiles the helper, tests the host and streaming protocol, runs five Windows suites and writes the offline ZIP and SHA-256 file under `dist/`. Keep the active plugin directory separate from dependency installs and native builds. Use `-OutputDirectory` with `native/build.ps1` to stage a standalone helper.
+
+[Architecture](docs/ARCHITECTURE.md) · [Protocol](docs/PROTOCOL.md) · [Regression tests](docs/TESTING.md) · [Release process](docs/RELEASE.md) · [Settings checks](docs/SETTINGS-REGRESSION.md) · [Windows helper](native/README.md) · [Verification history](docs/VERIFICATION.md)
 
 ## Support this project
 

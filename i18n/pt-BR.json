@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "Também usado em “{0}”",
   "hotkeyFormat": "Formato inválido",
   "hotkeyFailed": "Falha no registro",
+  "helperUpdate": "As versões não coincidem. Atualize o pacote completo do plugin e recarregue-o.",
+  "helperStopped": "O auxiliar foi encerrado várias vezes. As reinicializações automáticas foram interrompidas. Recarregue o plugin.",
   "hotkeyOffline": "Status dos atalhos indisponível",
   "hotkeyRetry": "Verificar atalhos novamente",
   "hotkeyReset": "Restaurar atalhos padrão",

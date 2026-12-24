@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "Uporablja se tudi za »{0}«",
   "hotkeyFormat": "Neveljavna oblika",
   "hotkeyFailed": "Registracija ni uspela",
+  "helperUpdate": "Različice se ne ujemajo. Posodobite celoten paket vtičnika in ga znova naložite.",
+  "helperStopped": "Po več zrušitvah pomožnega programa se je samodejni ponovni zagon ustavil. Znova naložite vtičnik.",
   "hotkeyOffline": "Stanje bližnjic ni na voljo",
   "hotkeyRetry": "Znova preveri bližnjice",
   "hotkeyReset": "Obnovi privzete bližnjice",

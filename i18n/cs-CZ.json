@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "Používá se i pro „{0}“",
   "hotkeyFormat": "Neplatný formát",
   "hotkeyFailed": "Registrace selhala",
+  "helperUpdate": "Verze se neshodují. Aktualizujte celý balíček doplňku a znovu jej načtěte.",
+  "helperStopped": "Po opakovaných pádech pomocné aplikace se automatické restarty zastavily. Znovu načtěte doplněk.",
   "hotkeyOffline": "Stav zkratek není k dispozici",
   "hotkeyRetry": "Znovu zkontrolovat zkratky",
   "hotkeyReset": "Obnovit výchozí zkratky",

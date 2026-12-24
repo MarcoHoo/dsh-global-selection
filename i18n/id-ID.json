@@ -27,6 +27,8 @@
   "hotkeyDuplicate": "Juga digunakan untuk “{0}”",
   "hotkeyFormat": "Format tidak valid",
   "hotkeyFailed": "Pendaftaran gagal",
+  "helperUpdate": "Versi komponen berbeda. Perbarui seluruh paket plugin dan muat ulang.",
+  "helperStopped": "Mulai ulang otomatis dihentikan karena aplikasi pendamping berulang kali berhenti. Muat ulang plugin.",
   "hotkeyOffline": "Status pintasan tidak tersedia",
   "hotkeyRetry": "Periksa ulang pintasan",
   "hotkeyReset": "Pulihkan pintasan default",
