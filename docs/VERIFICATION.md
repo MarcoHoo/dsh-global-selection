@@ -1,5 +1,95 @@
 # Verification record
 
+## v1.3.6 default capture policy, 2026-12-24
+
+- Tested a missing rules file, explicit Safety first and Balanced preferences, reopening the file, resetting preferences, and resetting after malformed JSON. New and reset profiles use Compatibility with automatic protection enabled. A malformed rules file blocks reads until reset.
+- The native suites passed for selection and screenshots, global hotkeys, hidden WPS Writer and Spreadsheet documents, and synthetic recording. The reader timeout uses a test process. No real PDF reader freeze was triggered.
+
+## Running program picker, 2026-12-24
+
+- The native test checks that the current session includes the test executable and that every entry is a valid, case-insensitively unique rule target. The connection tests cover overlapping rule reads, cancellation, empty results and rejection of paths or malformed replies.
+- Ran the settings page with React in an isolated Chromium profile and the Windows helper in a temporary data directory. Opening and refreshing the picker read the program list without changing the rules or paused apps. Selected the running test process, saved a rule, and checked the persisted state separately from the desktop profile.
+- Checked manual entry, filtering, keyboard navigation, Escape, refresh with a query, error recovery and existing rule labels. At 368, 480 and 640 CSS pixels the menu stayed inside the viewport horizontally. Verified zero top border on both saved rows and the add row.
+
+## PDF viewers and the general capture policy, 2026-12-24
+
+- This revision supersedes earlier Foxit exclusion tests. All six former aliases follow the normal mode and per-app rules. No viewer was added to the automatic list for Safety first.
+- The test-only reader accepts a synthetic Foxit process name and blocks indefinitely. Tests cover timeout, pause precedence over an explicit automatic rule, persistence, independent Reader behavior and resuming the Editor rule. A separate toolbar fixture uses synthetic text before and after a pause.
+- The settings panel omits the protection section for an empty list and retains automatic pauses. No real PDF selection or clipboard action is required for these checks.
+
+## Unified application rules, 2026-12-24
+
+- The native suite checks all eight WPS executable names, program and group precedence, protected Foxit aliases, exact-process pauses, persisted groups and removal. Toolbar tests check that blocked reads leave only History available and that a late selection cannot re-enable Translate or Copy.
+- Independent Writer, Spreadsheets and Presentation fixtures verified a blocked drag, history-only shortcut and successful capture after removing the group. Clipboard sequence numbers stayed unchanged.
+- The isolated plugin host and native helper completed two launches using a temporary rules file. A group survived restart. Removing it preserved a custom rule and paused process. Attempts to enable Foxit were rejected.
+- The settings tests cover folded protection and pause lists, both ways to add the WPS group, read-only behavior and removal of the unreleased WPS switch. No user rules were reset.
+
+## Isolated selection and app rules, 2026-12-24
+
+- `native/build.ps1 -TestScreenshots` runs the real reader against a stale handle and a test-only reader against synthetic selections. It verifies framed Unicode, concurrent rejection, an indefinitely blocked read, exit of the timed-out PID, replacement, a broken pipe and shutdown during a read. Policy fixtures check protected Foxit process names, rule precedence, restart persistence, one pause per incident, stale writes and corrupt file recovery.
+- The opt-in toolbar suite checks an empty caret, selected and cleared text, late replies and History. Separate WPS fixtures exercised local Writer, Spreadsheets and Presentation in the new process. Gesture fixtures check clipboard sequence numbers without injecting a system copy command.
+- The host tests cover allowed actions, request IDs, malformed messages, cancellation and limited response fields. A standalone helper with a temporary data directory checked settings updates and reset through its real stdio interface.
+- The packaged executable also exited when its test owner ended with the pipe still open. An isolated plugin host exercised the registered Connection handler through the real helper, including a read after each edit and a clean shutdown. The extracted preview passed 31 JavaScript tests.
+- The installed DSH host relaunched the native helper. The helper reported the mouse hook and registered Alt+A, Alt+Q, Alt+W and Alt+R. The desktop window could not be activated to check the expanded panel in this session.
+- No selection request was sent to a real Foxit PDF. These tests verify the exclusion and timeout mechanisms. They do not establish that a third-party provider cannot block its own UI.
+
+## WPS Presentation text boxes, 2026-12-23
+
+Tested on Windows with WPS Office 12.1.0.30321 and DeepSeek Harness 0.4.0-alpha.1. Tests used new local presentations with synthetic text.
+
+- The standalone Presentation suite checked the disabled switch, hotkey, forward and reverse drags, double and triple clicks, a click outside the text, Unicode, single characters, paragraphs and soft breaks. Carets, whitespace, object selections and inactive windows returned no text. The clipboard sequence stayed unchanged.
+- The first live test exposed two additional conditions. Cold startup could exceed 500 ms, and the transparent margin of the WPS formatting popup could cover the release point. The updated build recognized a 9-character drag, a 3-character reverse drag, and a 4-character word through both double-click and the shortcut. The first toolbar took 1,172 ms to appear. The next two automatic selections took 359 ms and 265 ms. These timings are individual observations.
+- Translate and Copy were enabled in the live toolbar. The test did not invoke either action or send any text to a model. These checks cover a normal horizontal text box in the local slide editor.
+
+## DeepSeek Harness 0.4.0-alpha.1 on Windows, 2026-12-23
+
+The installed desktop host's `@deepseek-ai/dsh-app-boot` checker rejected the original 1.3.5 engine range. It accepted the updated manifest without a version exemption. An isolated profile loaded the bundle patch and generated the settings schema with no diagnostics. The schema included WPS selection and shortcut settings.
+
+- To run the 14 version boundary checks with a desktop build, set `DSH_TEST_APP_BOOT` to an absolute path to its locally available `@deepseek-ai/dsh-app-boot/lib/index.js` and run `npm test`. The default suite checks the package metadata and both installation guides.
+- After a normal desktop restart, the linked local plugin loaded, the native helper reported ready and the settings page reported four active shortcuts. The existing toolbar duration was preserved. No compatibility exemptions or profile edits were needed.
+- The live smoke test covered this installed build. The other versions were checked against the manifest only.
+
+## Embedded WPS editors and the WPS selection setting, 2026-12-23
+
+On Windows with WPS Office 12.1.0.30321, a native workbook and two embedded online editors shared the same top-level window. The embedded views had separate Chromium renderers. A visible text selection in Writer and a nonempty spreadsheet cell exposed no selected text through the tested UI Automation and IAccessible2 interfaces. Earlier helper logs showed repeated 1,100 ms UI Automation timeouts followed by 800 ms timeouts on retries.
+
+- With the updated helper and the default WPS option on, the live log recorded a spreadsheet range drag, two Writer text drags and a shortcut in each embedded editor. All five skipped selection queries. No UI Automation timeout or retry appeared during these checks. Both shortcut invocations showed an empty toolbar. Neither document was edited, copied or sent for translation. This check only covers the observed embedded editors.
+- The foreground WPS gesture suite used independent test documents. In both native editors, turning the setting off suppressed mouse capture and kept only History available on the shortcut. Re-enabling it restored selection. The clipboard sequence stayed unchanged.
+- The toolbar tests cover disabling WPS while a read is pending. The browser settings tests exercise all 66 languages. The host bridge and compiled helper tests cover live updates without changing the global selection setting.
+
+## WPS Spreadsheets in-cell selection, 2026-12-23
+
+Live checks on WPS Office 12.1.0.30321 used an existing test workbook in a shared Writer and Spreadsheets frame. The previous version accepted the grid and rejected the focused in-cell editor. The formula bar exposed the exact selection through UI Automation.
+
+- After reloading the installed helper, forward and reverse drags inside the cell showed enabled Translate and Copy actions for two and three characters. The registered shortcut returned four selected characters and zero with a caret. A drag in the formula bar returned five. Exiting edit mode restored full-cell capture. A 3×3 grid drag also opened the toolbar.
+- The direct read left the clipboard sequence unchanged. The live checks did not click Copy or send cell contents for translation. They left cell values intact and restored the starting cell.
+- With `DSH_TEST_TOOLBAR_UI=1`, `-TestScreenshots` now checks a separate edit control with a partial selection, a single character, a caret and a mismatched process ID.
+
+## WPS mouse gestures and spreadsheet selection, 2026-12-23
+
+Verified on Windows with WPS Office 12.1.0.30321. The test suites use isolated documents and synthetic content.
+
+- `-TestWpsGestures` opened Writer and Spreadsheets in the foreground. It set real selections through COM and passed screen coordinates to the controller's mouse handler. Writer forward and reverse drags, double and triple clicks enabled both actions. A stale click and a caret did not. Forward and reverse spreadsheet drags produced the expected tab-separated text length. A mismatched drag, single click and edit double-click stayed silent. The shortcut handler read a single cell. The tests checked focus and clipboard sequence throughout. No OS input was injected, so physical input timing and real mouse-hook delivery remain outside this test.
+- `-TestWpsSpreadsheets` checked Unicode, dates, percentages, formula results, merged cells, blank positions, quoting of tabs and multiline fields, different workbooks and selection changes during a read. The reader accepted 1,024 cells, rejected 1,025 cells, 208,000 characters, whole rows, whole columns and multi-area selections, and recovered on the next valid selection.
+- `-TestWpsCopyPaste` copied A1:B2 once and queried both a protected Writer document and the spreadsheet selection before each paste. Clipboard owner, sequence and WPS copy mode remained intact. Both destinations had the expected Unicode, numbers and relative formulas. This opt-in test replaces the clipboard with test data.
+- Windows shortcut, toolbar UI, screenshot and recording tests passed. Spreadsheet geometry and delimiter escaping also have offline checks in `-TestScreenshots`.
+
+## WPS Writer manual selection, 2026-12-23
+
+Tested with WPS Office 12.1.0.30321 on Windows and the x64 .NET Framework helper. Each test document contained synthetic data.
+
+- `native/build.ps1 -TestWpsWriter` exercised the native reader in hidden Writer documents. Checked mixed Unicode, emoji, paragraph breaks, one character, 12,000 characters, whitespace, a caret, text inside a table cell, whole cells and rows, and read-only protection. Alternating between two documents preserved the active window. The reader rejected a mismatched document and a closed window. Each read left the clipboard sequence unchanged. Worker tests covered STA dispatch, COM errors, a blocked call, its timeout, concurrency limits and recovery.
+- `-TestWpsCopyPaste` also used a hidden WPS Spreadsheets workbook. **This optional test overwrites the clipboard.** It copied A1:B2 once. The WPS snapshot guard rejected a backup. Before each paste the reader queried the protected Writer document. Clipboard owner, sequence and spreadsheet copy mode stayed unchanged. Both D1:E2 and G1:H2 received the original text, number 41 and calculated value 42. The relative formula changed from `=A2+1` to `=D2+1` and `=G2+1`.
+- A separate temporary integration harness registered a test chord and delivered `WM_HOTKEY` to the test helper's own message window. It used the real WPF toolbar and hidden WPS documents with simulated foreground, visibility and focus. It checked immediate History access, delayed enablement of Translate and Copy, a document switch, mismatched focus, eight rapid invocations and dismissal. Injected native failures and timeouts exercised the editor-scoped UIA route with a test provider. Confirmed empty selections skipped that route. No synthetic copy was attempted.
+- The test did not send physical keys to a live document or exercise the user's foreground session. Real focus behavior can vary by WPS version and window layout. Mouse selection and other WPS components retain their existing UI Automation behavior.
+
+## Manual toolbar without a selection, 2026-12-23
+
+- `npm test` checks the `Alt+A` default in the DSH schema, settings page, reset operation, helper configuration and all 66 shortcut placeholders. Saved custom and empty bindings are preserved.
+- `native/build.ps1 -TestScreenshots` checks disabled button appearance and click handling through theme and language changes. With `DSH_TEST_TOOLBAR_UI=1`, a separate run reads a synthetic WPF text box through Windows UI Automation, first with a caret, then a selection, then a caret again. The toolbar tests use in-memory history and controlled selection results to check immediate history access, no model request on disabled clicks, clearing old content, late results, pause and screenshot isolation.
+- A compiled helper in `--dev` mode with an isolated data directory received `dev-simulate-selection` messages with `hotkey: true`. Light and dark snapshots confirmed the dimmed Translate and Copy actions. Empty mouse selections stayed hidden. An existing registration of `Alt+A` produced Windows error 1409 in the isolated instance and its previous test binding remained active. No keystrokes were sent to other applications.
+- The Windows shortcut, screenshot and recording regression suites all passed.
+
 ## Global shortcut editing and recovery, 2026-12-23
 
 - `npm test` covers aliases and equivalent modifier orders, disabled actions, invalid input, Enter, Escape, clearing, the five-field atomic reset, current revisions, filtered snapshots, targeted retries, cancellation and helper exit.

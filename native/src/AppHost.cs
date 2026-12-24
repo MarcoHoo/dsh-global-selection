@@ -71,7 +71,12 @@ namespace DshScreenKit
                 Log.Info("startup: initializing (dev=" + _devMode + " dshExe=" + (string.IsNullOrEmpty(_dshExe) ? "(none)" : "set") + " icon=" + (string.IsNullOrEmpty(_iconPath) ? "(none)" : "set") + ")");
 
                 Palette palette = Theme.Resolve(_cfg.Appearance);
-                _controller = new SelectionController(_bridge, _cfg, palette);
+                _controller = new SelectionController(_bridge, _cfg, palette, Path.Combine(Log.DataDirectory, "selection-rules.json"));
+                _controller.AppPaused = delegate(string app)
+                {
+                    if (!_devMode && _tray != null)
+                        _tray.ShowBalloon(UiText.T("appTitle"), UiText.T("policyNotice").Replace("{app}", app + ".exe"));
+                };
                 _screenshot = new ScreenshotController(_bridge, _cfg, _controller, delegate(string title, string text)
                 {
                     if (_tray != null) _tray.ShowBalloon(title, text);
@@ -270,6 +275,22 @@ namespace DshScreenKit
                 case "config":
                     ApplyConfigMessage(msg);
                     break;
+                case "selection-policy":
+                    if (Json.Str(msg, "action") == "listPrograms")
+                    {
+                        string requestId = Json.Str(msg, "requestId");
+                        ThreadPool.QueueUserWorkItem(delegate {
+                            string[] programs = null;
+                            try { programs = RunningPrograms.Read(); }
+                            catch (Exception) { Log.Warn("Unable to enumerate running programs"); }
+                            _bridge.SendRunningPrograms(requestId, programs);
+                        });
+                        break;
+                    }
+                    string error = _controller.Policy.Update(msg);
+                    if (error == null && Json.Str(msg, "action") != "read") _controller.RulesChanged();
+                    _bridge.SendSelectionPolicy(Json.Str(msg, "requestId"), error, _controller.Policy);
+                    break;
                 case "hotkey-retry":
                     UpdateHotkeys(Json.Str(msg, "field") ?? "*", Json.Str(msg, "requestId"), false);
                     break;
@@ -395,7 +416,7 @@ namespace DshScreenKit
                         string text = Json.Str(msg, "text") ?? "";
                         int x = Json.Int(msg, "x") ?? 400;
                         int y = Json.Int(msg, "y") ?? 300;
-                        _controller.DevSimulateSelection(text, x, y);
+                        _controller.DevSimulateSelection(text, x, y, Json.Bool(msg, "hotkey") == true);
                         SendDevState();
                         break;
                     }

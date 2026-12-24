@@ -9,7 +9,12 @@ param(
     [string]$OutputDirectory,
     [switch]$TestScreenshots,
     [switch]$TestRecording,
-    [switch]$TestHotkeys
+    [switch]$TestHotkeys,
+    [switch]$TestWpsWriter,
+    [switch]$TestWpsSpreadsheets,
+    [switch]$TestWpsPresentation,
+    [switch]$TestWpsGestures,
+    [switch]$TestWpsCopyPaste
 )
 
 $ErrorActionPreference = "Stop"
@@ -17,12 +22,15 @@ $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $srcDir = Join-Path $root "src"
 $fx = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319"
 $csc = Join-Path $fx "csc.exe"
+$wpsSuites = @($TestWpsWriter, $TestWpsSpreadsheets, $TestWpsPresentation, $TestWpsGestures, $TestWpsCopyPaste)
+$suites = @(@($TestScreenshots, $TestRecording, $TestHotkeys) + $wpsSuites | Where-Object { $_.IsPresent })
+$wps = $TestWpsWriter -or $TestWpsSpreadsheets -or $TestWpsPresentation -or $TestWpsGestures -or $TestWpsCopyPaste
+if ($suites.Count -gt 1) { throw "Run one test suite at a time." }
 if (-not $OutputDirectory) {
-    $OutputDirectory = if ($TestScreenshots -or $TestRecording -or $TestHotkeys) { Join-Path $env:TEMP "dsh-screenkit-tests" } else { $root }
+    $OutputDirectory = if ($suites.Count) { Join-Path $env:TEMP "dsh-screenkit-tests" } else { $root }
 }
 $outDir = [IO.Directory]::CreateDirectory($OutputDirectory).FullName
-if (@($TestScreenshots, $TestRecording, $TestHotkeys | Where-Object { $_.IsPresent }).Count -gt 1) { throw "Run one test suite at a time." }
-$exe = if ($TestScreenshots) { Join-Path $outDir "ScreenshotTests.exe" } elseif ($TestRecording) { Join-Path $outDir "RecordingTests.exe" } elseif ($TestHotkeys) { Join-Path $outDir "HotkeyTests.exe" } else { Join-Path $outDir "dsh-screenkit.exe" }
+$exe = if ($TestScreenshots) { Join-Path $outDir "ScreenshotTests.exe" } elseif ($TestRecording) { Join-Path $outDir "RecordingTests.exe" } elseif ($TestHotkeys) { Join-Path $outDir "HotkeyTests.exe" } elseif ($wps) { Join-Path $outDir "WpsWriterTests.exe" } else { Join-Path $outDir "dsh-screenkit.exe" }
 $manifest = Join-Path $root "app.manifest"
 $icon = Join-Path $root "assets\app.ico"
 $config = Join-Path $root "app.config"
@@ -35,6 +43,7 @@ $refs = @(
     (Join-Path $fx "mscorlib.dll"),
     (Join-Path $fx "System.dll"),
     (Join-Path $fx "System.Core.dll"),
+    (Join-Path $fx "Microsoft.CSharp.dll"),
     (Join-Path $fx "System.Drawing.dll"),
     (Join-Path $fx "System.Windows.Forms.dll"),
     (Join-Path $fx "System.Web.Extensions.dll"),
@@ -66,9 +75,14 @@ $cscArgs = @(
 if ($TestScreenshots) {
     $cscArgs += @("/target:exe", "/main:DshScreenKit.ScreenshotTests")
     $sources += Join-Path $root "..\test\ScreenshotTests.cs"
+    $sources += Join-Path $root "..\test\SelectionSafetyTests.cs"
 } elseif ($TestHotkeys) {
     $cscArgs += @("/target:exe", "/main:DshScreenKit.HotkeyTests")
     $sources += Join-Path $root "..\test\HotkeyTests.cs"
+} elseif ($wps) {
+    $cscArgs += @("/target:exe", "/main:DshScreenKit.WpsWriterTests")
+    $sources += Join-Path $root "..\test\WpsWriterTests.cs"
+    $sources += Join-Path $root "..\test\WpsGestureTests.cs"
 } elseif ($TestRecording) {
     $cscArgs += @("/target:exe", "/main:DshScreenKit.RecordingTests")
     $sources += Join-Path $root "..\test\RecordingTests.cs"
@@ -95,8 +109,12 @@ if ($LASTEXITCODE -ne 0) { throw "csc failed with exit code $LASTEXITCODE" }
 Copy-Item -LiteralPath $config -Destination ($exe + ".config") -Force
 $fi = Get-Item -LiteralPath $exe
 Write-Host ("Built {0} ({1:N0} bytes)" -f $fi.FullName, $fi.Length)
-if ($TestScreenshots -or $TestRecording -or $TestHotkeys) {
-    & $exe
+if ($suites.Count) {
+    if ($TestWpsCopyPaste) { & $exe --overwrite-test-clipboard }
+    elseif ($TestWpsSpreadsheets) { & $exe --spreadsheets }
+    elseif ($TestWpsPresentation) { & $exe --presentation }
+    elseif ($TestWpsGestures) { & $exe --show-test-documents }
+    else { & $exe }
     if ($LASTEXITCODE -ne 0) { throw "Native tests failed with exit code $LASTEXITCODE" }
 }
 Write-Host ("OK: {0}" -f $exe)

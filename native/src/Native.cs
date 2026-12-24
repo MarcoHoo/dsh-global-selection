@@ -172,6 +172,34 @@ namespace DshScreenKit
         [DllImport("user32.dll")]
         public static extern IntPtr GetForegroundWindow();
 
+        public delegate bool EnumWindowProc(IntPtr hwnd, IntPtr param);
+
+        [DllImport("user32.dll")]
+        public static extern bool EnumWindows(EnumWindowProc callback, IntPtr param);
+
+        [DllImport("user32.dll")]
+        public static extern bool EnumChildWindows(IntPtr parent, EnumWindowProc callback, IntPtr param);
+
+        [DllImport("user32.dll")]
+        public static extern bool IsChild(IntPtr parent, IntPtr candidate);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct GUITHREADINFO
+        {
+            public int Size, Flags;
+            public IntPtr Active, Focus, Capture, MenuOwner, MoveSize, Caret;
+            public RECT CaretRect;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern bool GetGUIThreadInfo(uint thread, ref GUITHREADINFO info);
+
+        public static IntPtr FocusedWindow()
+        {
+            var info = new GUITHREADINFO { Size = Marshal.SizeOf(typeof(GUITHREADINFO)) };
+            return GetGUIThreadInfo(0, ref info) ? info.Focus : IntPtr.Zero;
+        }
+
         [DllImport("user32.dll")]
         public static extern IntPtr WindowFromPoint(POINT pt);
 
@@ -182,7 +210,7 @@ namespace DshScreenKit
         [DllImport("user32.dll")]
         public static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
 
-        public const uint GA_ROOT = 2;
+        public const uint GA_PARENT = 1, GA_ROOT = 2;
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         public static extern int GetClassName(IntPtr hWnd, StringBuilder sb, int nMaxCount);
@@ -404,9 +432,11 @@ namespace DshScreenKit
                 IntPtr ok = SendMessageTimeout(h, 0x0084 /* WM_NCHITTEST */, IntPtr.Zero,
                     new IntPtr(((pt.Y & 0xFFFF) << 16) | (pt.X & 0xFFFF)),
                     0x0002 /* SMTO_ABORTIFHUNG */ | 0x0001 /* SMTO_BLOCK */, 60, out result);
+                if (ok == IntPtr.Zero && Marshal.GetLastWin32Error() == 1460) throw new TimeoutException();
                 if (ok == IntPtr.Zero) return int.MinValue;
                 return result.ToInt32();
             }
+            catch (TimeoutException) { throw; }
             catch { return int.MinValue; }
         }
 

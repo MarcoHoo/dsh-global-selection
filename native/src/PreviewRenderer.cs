@@ -52,6 +52,9 @@ namespace DshScreenKit
                 // ---- toolbar variants ----
                 ToolbarView tv = new ToolbarView(p);
                 Render(tv, Path.Combine(outDir, "toolbar-" + theme + ".png"), 0, report, "toolbar-" + theme);
+                tv.SetSelectionAvailable(false);
+                Render(tv, Path.Combine(outDir, "toolbar-" + theme + "-empty.png"), 0, report, "toolbar-" + theme + "-empty");
+                tv.SetSelectionAvailable(true);
                 tv.SetFeedback(ToolbarFeedback.Copied);
                 Render(tv, Path.Combine(outDir, "toolbar-" + theme + "-copied.png"), 0, report, "toolbar-" + theme + "-copied");
                 tv.SetFeedback(ToolbarFeedback.CopyFailed);
@@ -131,7 +134,7 @@ namespace DshScreenKit
                 // ---- tray menu ----
                 try
                 {
-                    TrayMenuWindow tm = new TrayMenuWindow(p, true, false, "Alt+Shift+T", null, null, true, "Alt+Q", null);
+                    TrayMenuWindow tm = new TrayMenuWindow(p, true, false, HelperConfig.DefaultHotkey, null, null, true, "Alt+Q", null);
                     FrameworkElement content = tm.Content as FrameworkElement;
                     if (content != null)
                     {

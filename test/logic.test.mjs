@@ -23,7 +23,7 @@ import {
 
 test('target languages and default config stay aligned', () => {
   assert.equal(DEFAULTS.targetLanguage, 'auto')
-  assert.equal(DEFAULTS.hotkey, 'Alt+Shift+T')
+  assert.equal(DEFAULTS.hotkey, 'Alt+A')
   assert.equal(DEFAULTS.skipDSH, true)
   assert.equal(DEFAULTS.screenshotEnabled, true)
   assert.equal(DEFAULTS.screenshotHotkey, 'Alt+Q')
@@ -46,6 +46,14 @@ test('target languages and default config stay aligned', () => {
   assert.deepEqual(Object.keys(TARGETS), Object.keys(UI_LANGUAGES))
   assert.deepEqual(TARGET_LANGUAGES, ['auto', ...Object.keys(UI_LANGUAGES)])
   assert.ok(MAX_TEXT_CHARS >= 8000)
+})
+
+test('the selection hotkey defaults to Alt+A and respects saved or disabled shortcuts', () => {
+  assert.equal(helperConfig({}).hotkey, 'Alt+A')
+  assert.equal(helperConfig({ hotkey: null }).hotkey, 'Alt+A')
+  for (const hotkey of ['Alt+Shift+T', 'Ctrl+Alt+P', '']) {
+    assert.equal(helperConfig({ hotkey }).hotkey, hotkey)
+  }
 })
 
 test('normalizeConfig fills defaults and rejects bad enum values', () => {

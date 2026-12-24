@@ -17,9 +17,10 @@ namespace DshScreenKit
 
         // Check metadata only. WPS cell data may outlive the foreground WPS window,
         // and flushing a cloned WPS OLE object can crash inside OleFlushClipboard.
-        public static bool IsWpsClipboard()
+        public static bool IsProtectedClipboard()
         {
-            return AppRules.IsWpsProcess(Native.ProcessNameOfWindow(Native.GetClipboardOwner()))
+            string owner = Native.ProcessNameOfWindow(Native.GetClipboardOwner());
+            return AppRules.IsWpsProcess(owner)
                 || Native.IsClipboardFormatAvailable((uint)DataFormats.GetDataFormat("WPS Spreadsheets 6.0 Format").Id)
                 || Native.IsClipboardFormatAvailable((uint)DataFormats.GetDataFormat("Kingsoft Data Descriptor").Id);
         }
@@ -113,7 +114,7 @@ namespace DshScreenKit
                 {
                     try
                     {
-                        if (!Native.IsClipboardFormatAvailable(CF_UNICODETEXT) || IsWpsClipboard()) return "";
+                        if (!Native.IsClipboardFormatAvailable(CF_UNICODETEXT) || IsProtectedClipboard()) return "";
                         IntPtr h = Native.GetClipboardData(CF_UNICODETEXT);
                         if (h == IntPtr.Zero) return "";
                         long bytesLen = (long)Native.GlobalSize(h);
@@ -172,15 +173,18 @@ namespace DshScreenKit
         public static ClipboardSnapshot Capture()
         {
             ClipboardSnapshot s = new ClipboardSnapshot();
-            if (!ClipboardService.CanOpenNow()) return s; // locked desktop / clipboard held: fail fast
+            if (ClipboardService.IsProtectedClipboard() || !ClipboardService.CanOpenNow()) return s;
             IDataObject old = null;
             for (int attempt = 0; attempt < 4; attempt++)
             {
+                // An earlier non-WPS request may be waiting while the user copies cells.
+                if (ClipboardService.IsProtectedClipboard()) return s;
                 try { old = Clipboard.GetDataObject(); break; }
                 catch (COMException) { Thread.Sleep(16 + attempt * 14); }
                 catch (ExternalException) { Thread.Sleep(16 + attempt * 14); }
                 catch (Exception) { return s; }
             }
+            if (ClipboardService.IsProtectedClipboard()) return s;
             if (old == null) { s.Captured = true; s.HadContent = false; return s; }
 
             string[] formats = null;
@@ -289,7 +293,7 @@ namespace DshScreenKit
             {
                 for (int attempt = 0; attempt < 5; attempt++)
                 {
-                    if (ClipboardService.IsWpsClipboard()) return false;
+                    if (ClipboardService.IsProtectedClipboard()) return false;
                     try { Clipboard.Clear(); return true; }
                     catch (COMException) { Thread.Sleep(22 + attempt * 15); }
                     catch (ExternalException) { Thread.Sleep(22 + attempt * 15); }
@@ -313,7 +317,7 @@ namespace DshScreenKit
             for (int attempt = 0; attempt < attempts; attempt++)
             {
                 // A WPS copy can arrive while an earlier restore is waiting to retry.
-                if (ClipboardService.IsWpsClipboard()) return false;
+                if (ClipboardService.IsProtectedClipboard()) return false;
                 try
                 {
                     Clipboard.SetDataObject(d, true);

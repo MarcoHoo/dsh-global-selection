@@ -1,6 +1,6 @@
 # Translate, Screenshot & Record · dsh-screenkit
 
-**English** · [简体中文](README.zh.md) · **v1.3.5** · [Changelog](CHANGELOG.md) · [Settings](#settings) · [Troubleshooting](#troubleshooting)
+**English** · [简体中文](README.zh.md) · **v1.3.6** · [Changelog](CHANGELOG.md) · [Settings](#settings) · [Troubleshooting](#troubleshooting)
 
 **Translate selected text, take screenshots and record your screen** with one DeepSeek Harness (DSH) plugin for Windows. Select text to translate it, copy the original or review your history. The interface and translation targets support 66 languages and regional variants. Press `Alt+Q` to capture, annotate and pin screenshots, or `Alt+R` to select an area for an MP4 video or animated GIF.
 
@@ -8,7 +8,7 @@ Translation uses the model configured in DSH. Screenshots, pinned images, record
 
 | Task | Default action |
 | --- | --- |
-| [Translate or copy text](#translate-selected-text) | Select text and use the toolbar, or press `Alt+Shift+T` to open it manually |
+| [Translate, copy or view history](#translate-selected-text) | Select text or press `Alt+A` to open the toolbar. History works without a selection |
 | [Capture and annotate a region](#capture-and-annotate) | Press `Alt+Q` and drag. Press `Enter` to copy or `Ctrl+S` to save a PNG |
 | [Keep a screenshot on screen](#pin-images) | With a region selected, press `Alt+W` or `Ctrl+T`, click the pin button or middle-click |
 | [Bring back a pin or screenshot](#restore-an-image) | Outside the screenshot editor, press `Alt+W` once per image |
@@ -17,8 +17,8 @@ Translation uses the model configured in DSH. Screenshots, pinned images, record
 
 ## Installation
 
-1. Use Windows 10/11 x64 with .NET Framework 4.8 and a DSH version compatible with `^0.3.0-rc.2`.
-2. To install from a local directory, extract the [complete v1.3.5 plugin ZIP](https://github.com/MarcoHoo/dsh-screenkit/releases/download/v1.3.5/dsh-screenkit-v1.3.5.zip). In DSH, open **Plugins → Add plugin** and choose the folder containing `package.json` and `cordis.patch.yml`.
+1. Use Windows 10/11 x64 with .NET Framework 4.8 and a DSH version compatible with `^0.3.0-rc.2 || ^0.4.0-alpha.1`.
+2. Download and extract the [complete v1.3.6 plugin ZIP](https://github.com/MarcoHoo/dsh-screenkit/releases/download/v1.3.6/dsh-screenkit-v1.3.6.zip). In DSH, open **Plugins → Add plugin** and select the extracted `dsh-screenkit` folder containing `package.json` and `cordis.patch.yml`.
 3. Enable **Translate, Screenshot & Record**. The archive includes the Windows helper. DSH starts it automatically and a tray icon appears when it is ready.
 
 The plugin ID, the folder inside the ZIP and the default data folder are all named `dsh-screenkit`. The Windows helper is `native\dsh-screenkit.exe`.
@@ -31,7 +31,9 @@ The plugin ID, the folder inside the ZIP and the default data folder are all nam
 
 ## Translate selected text
 
-Drag to select text, double-click a word or triple-click in a browser, document or chat window. If the app exposes selected text, the toolbar appears beside the pointer. If it stays hidden, keep the text selected and press the selection hotkey (default `Alt+Shift+T`).
+Drag to select text, double-click a word or triple-click in a browser, document or chat window. If automatic capture is allowed and the app exposes selected text, the toolbar appears beside the pointer.
+
+Press **`Alt+A`** to open the toolbar manually, even on the desktop or in File Explorer. **History** is available immediately. **Translate** and **Copy** stay dimmed until the helper reads a selection from the current app.
 
 ![Selection toolbar with Translate, Copy and History buttons](docs/screenshots/toolbar-en.png)
 
@@ -40,6 +42,50 @@ Drag to select text, double-click a word or triple-click in a browser, document 
 - The toolbar hides after **10 seconds** by default. Each selection restarts the timer. Set the duration to `0` to disable automatic dismissal. This timer leaves the translation card open.
 
 ![Dark translation card showing the Spanish source, its English translation and the history sidebar](docs/screenshots/translation-card-en.png)
+
+### App compatibility
+
+Open **App compatibility** in plugin settings. New installations use **Compatibility** by default. Upgrades keep your saved choice. Turning off automatic selection globally suppresses automatic reads for every app.
+
+| Default behavior | Mouse selection | Capture hotkey |
+| --- | --- | --- |
+| Safety first | Known apps including Chrome, Edge, Firefox, Notepad and local WPS editors | Try read-only capture in other apps with `Alt+A` |
+| Balanced | Try read-only capture in more apps | Read-only capture |
+| Compatibility (default) | Same as Balanced | When selection support is unavailable, the helper may send `Ctrl+C` once. Clipboard changes are temporary where restoration succeeds. Some formats may be lost. |
+
+Mouse selection is always read-only. Choose **Balanced** or **Safety first** to keep hotkey capture read-only as well. WPS capture always uses read-only interfaces.
+
+Foxit PDF Editor and Reader follow the same rules. Compatibility mode tries automatic capture. If you encounter slowdowns, set `FoxitPDFEditor.exe` or `FoxitPDFReader.exe` to **Hotkey only** or **No capture**.
+
+To change behavior for one app, type its executable name (for example `example.exe`) or click the arrow in the field or press `↓` to search running programs. The list reads program names in the current Windows session only when opened or refreshed. Programs with visible windows appear first. Processes with the same name share one entry and one rule.
+
+Choose **Automatic**, **Hotkey only** or **No capture** and click **Save** to apply the rule. Choose **Default** to remove it. When both group and program rules apply, No capture takes precedence over Hotkey only, which takes precedence over Automatic.
+
+With automatic protection on, the first timeout or reader crash stops capture for that app and requests one tray notification. The pause survives restarts. Open **Auto-paused apps** to resume an app. This keeps any explicit rules in place. Restoring defaults clears custom rules and all pauses, selects Compatibility and turns automatic protection back on. The local file `%LOCALAPPDATA%\dsh-screenkit\selection-rules.json` stores settings, app names, group identifiers and pause state.
+
+A separate reader limits how long the plugin waits. It cannot undo work already started inside a target app. If selection causes a slowdown, choose **No capture** for that app. Screenshots, pins and recording remain available.
+
+### Selecting text in WPS Office
+
+Local WPS editors support selection capture by default. Open **App compatibility → App rules** and choose **WPS Office** from the **Program name** menu, or enter `WPS Office` in the text field. Select a behavior and save it. The group covers `wps.exe`, `et.exe`, `wpp.exe`, `wpspdf.exe`, `wpsoffice.exe`, `kwps.exe`, `ket.exe` and `kwpp.exe`.
+
+With **No capture**, mouse selection leaves the toolbar hidden. Press `Alt+A` to view History with Translate and Copy disabled. Choosing Default or removing the group preserves individual program rules and pause records.
+
+**WPS embedded online documents do not support selection capture yet.** To prevent stalls, the helper skips selection queries and retries in these editors even with an Automatic rule. Press `Alt+A` to access History. Translate and Copy stay disabled. The active editor determines how a file is handled, regardless of where the file is stored.
+
+| App | With automatic selection enabled | Manual shortcut (default `Alt+A`) |
+| --- | --- | --- |
+| WPS Writer | Drag, double-click or triple-click to select text | Read selected text, including multiple paragraphs and text inside a table cell |
+| WPS Presentation | Select text inside a slide text box by dragging, double-clicking or triple-clicking | Read just the highlighted text, including paragraphs and soft line breaks |
+| WPS Spreadsheets | Drag across a rectangular range. Single and double clicks remain available for navigation and editing | Read the selected cell, merged cell or contiguous range |
+
+For **Presentation**, click inside a text box to edit it and select the words you want. A caret, a selected shape or a moved text box leaves the text actions disabled. This feature covers the local slide editor. Slide shows, notes and embedded online editors are outside its scope.
+
+To **select part of a cell**, double-click the cell and drag over the text, or select it directly in the formula bar. Press `Alt+A` for the highlighted text. This requires a visible WPS formula bar that exposes a text selection. A caret or unavailable selection leaves Translate and Copy disabled and prevents reading the whole cell by mistake.
+
+Tabs separate columns and newlines separate rows. Blank cells keep their positions. Dates, percentages and formulas use their displayed results. The helper reads one rectangle of up to 1,024 cells and 200,000 characters. It skips whole rows, whole columns, disconnected areas and oversize ranges. Translation still has an 8,000-character limit.
+
+Automatic capture checks the mouse position. An empty, mismatched or unavailable selection leaves the toolbar hidden. The shortcut still opens History, even with automatic capture disabled.
 
 ### Choose a language
 
@@ -179,7 +225,7 @@ Open **Plugins → Installed → Translate, Screenshot & Record** in DSH. Below 
 | --- | --- |
 | Enable selection actions, Show after selecting | Both on. Disable automatic display to use just the hotkey. You can pause and resume selection from the tray |
 | Toolbar display time (seconds) | Whole seconds from 0 to 3600, default 10. Press `Enter` or leave the field to save |
-| Capture hotkey, Skip DSH windows | `Alt+Shift+T`. DSH windows are skipped by default to avoid overlapping menus |
+| Capture hotkey, Skip DSH windows | Defaults to `Alt+A`. Saved shortcuts are preserved. DSH windows are skipped by default to avoid overlapping menus |
 | Show source text in results, Popup appearance | Source visible, dark theme. Light and system themes are also available |
 | Advanced settings | Override the model provider and model ID or set a custom prompt. `{target}` expands to the target language. If omitted, a target instruction is appended. Press `Ctrl+Enter` or leave the field to save |
 
@@ -223,8 +269,8 @@ Keep screenshots for 1, 3, 7 or 30 days, or forever. **Shortening the retention 
 
 ### How data is handled
 
-- Automatic selection uses only Windows UI Automation and leaves the clipboard untouched. Only when you press the selection hotkey and UI Automation cannot read the selection can the helper back up the clipboard, simulate `Ctrl+C` and attempt to restore the clipboard.
-- The helper skips simulated copying in WPS Office, terminals, some IDEs and shell windows. If WPS does not expose selected text, the toolbar stays hidden. After you switch apps, the helper also skips simulated copying while WPS owns the clipboard or it contains a recognized WPS spreadsheet format.
+- Automatic selection uses read-only WPS interfaces or Windows UI Automation and leaves the clipboard untouched. The helper also skips simulated copying when Windows reports an empty selection. Only in Compatibility mode, when a read completes without selection support, the hotkey may trigger a clipboard backup, simulated `Ctrl+C` and attempted restoration.
+- Opening the toolbar and reading text in WPS Office leave the clipboard untouched. Choosing **Copy** replaces its contents with the selected text. The helper skips simulated copying throughout WPS Office, in terminals, some IDEs and shell windows, and after switching apps while WPS owns the clipboard or it contains a recognized WPS spreadsheet format.
 - Translation requests go to your chosen provider through DSH. The Windows helper does not read API keys. Translations run independently of DSH conversations and use none of the current chat context. Each request has an 8,000-character limit and a 90-second timeout. DSH's default model can be overridden in advanced settings.
 - Enabling screenshots warms up the graphics device. The helper takes a snapshot when requested and begins continuous region capture after the recording countdown. GIF never opens audio devices. Screenshots, annotations, pins and recordings stay on the device.
 
@@ -232,7 +278,7 @@ Keep screenshots for 1, 3, 7 or 30 days, or forever. **Shortening the retention 
 
 | Symptom | What to check |
 | --- | --- |
-| No toolbar | Check whether selection is paused or DSH windows are skipped. Try `Alt+Shift+T`. Images, scanned documents and some custom controls have no accessible text selection. Elevated windows may restrict access |
+| No toolbar or disabled Translate and Copy buttons | Check [App compatibility](#app-compatibility) for rules and paused apps. Check for paused selection, a shortcut conflict or skipped DSH windows. Press your shortcut (default `Alt+A`) to view history. Images, scanned documents and some custom controls have no accessible text selection. Elevated windows may restrict access |
 | Hotkey does nothing | Check the feature switch and [shortcut status](#entering-shortcuts-and-resolving-conflicts). Free the shortcut and select **Recheck shortcuts** or choose a different combination |
 | A pin ignores clicks | Choose **Restore clicks on all images** in the tray |
 | Translation or copy failed | Check the model and connection, then retry. If another app is using the clipboard, try copying again shortly |

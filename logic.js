@@ -47,7 +47,7 @@ export const DEFAULTS = Object.freeze({
   enabled: true,
   autoCapture: true,
   toolbarTimeoutSeconds: TOOLBAR_TIMEOUT_DEFAULT,
-  hotkey: 'Alt+Shift+T',
+  hotkey: 'Alt+A',
   targetLanguage: 'auto',
   appearance: 'dark',
   showSource: true,

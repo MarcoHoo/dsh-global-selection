@@ -5,6 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
 import { resolveUiLanguage, UI_LANGUAGES } from '../languages.js'
+import { Config } from '../index.js'
 import { normalizeConfig, helperConfig, friendlyError } from '../logic.js'
 
 const file = path => new URL('../' + path, import.meta.url)
@@ -35,6 +36,8 @@ test('all 66 language files are complete and the generated settings script is cu
     assert.deepEqual(Object.keys(data).sort(), Object.keys(english).sort(), code)
     for (const key of ['promptHint', 'promptPlaceholder']) assert.ok(data[key].includes('{target}'), code + '/' + key)
     assert.equal(data.hotkeyDuplicate.split('{0}').length, 2, code + '/hotkeyDuplicate')
+    assert.equal(data.hotkeyPlaceholder, 'Alt+A', code + '/hotkeyPlaceholder')
+    assert.ok(!data.hotkeyHint.includes('Alt+Shift+T'), code + '/hotkeyHint')
     for (const key of locales) assert.ok(data['target.' + key]?.trim(), code + '/' + key)
     assert.notEqual(data.heroOn, data.heroOff, code)
     assert.notEqual(data.pinHistoryShortenCancel, data.pinHistoryShortenConfirm, code)
@@ -72,15 +75,15 @@ test('system locales, script and region variants and old configurations resolve 
 })
 
 // Exercise the plugin's actual registration and settings page without a live DSH session.
-function settingsPage(desktopFiles) {
+function settingsPage(desktopFiles, react = {}, fetch) {
   let page
   const id = JSON.parse(read('package.json')).name
-  const react = {
+  Object.assign(react, {
     createElement: (type, props, ...children) => ({ type, props, children }),
-    useState: value => [value, () => {}], useRef: current => ({ current }),
+    useState: value => react.stateFor ? react.stateFor(value) : [value, () => {}], useRef: current => ({ current }),
     useCallback: fn => fn, useEffect() {}, useMemo: fn => fn(),
     useSyncExternalStore: (_, readSnapshot) => readSnapshot(),
-  }
+  })
   const ctx = {
     effect: f => f(), locale: { register: ns => assert.equal(ns, id) },
     remote: { desktopFiles },
@@ -104,7 +107,7 @@ function settingsPage(desktopFiles) {
     assert.equal(entry.id, id)
     entry.factory(() => react).apply(ctx)
   }
-  vm.runInNewContext(read('client.js'), { window: { __ModuleLoader__: { load } }, AbortController, setTimeout })
+  vm.runInNewContext(read('client.js'), { window: { __ModuleLoader__: { load } }, AbortController, setTimeout, fetch })
   return page
 }
 
@@ -120,6 +123,110 @@ test('bundle, settings page and packaged Windows helper share the plugin ID', ()
     assert.ok(pkg.files.includes('native/' + helper))
     assert.ok(readdirSync(file('native')).includes(helper))
   }
+})
+
+test('app compatibility panel displays paused apps, respects read-only mode and submits revision-bound changes', async () => {
+  const sent = []
+  const catalog = [
+    { key: ':wps', label: 'WPS Office', locked: false, members: ['wps', 'et', 'wpp'] },
+    { key: ':fixture', label: 'Protected fixture', locked: true, members: ['fixture'] },
+  ]
+  const state = { catalog, revision: 'a'.repeat(32), mode: 'safe', protect: true, storageError: false,
+    rules: { sample: 'manual', ':wps': 'off', et: 'auto' }, paused: ['sample'] }
+  const react = {}
+  const page = settingsPage(null, react, async (url, init) => {
+    assert.equal(url, 'api/dsh-screenkit.compatibility')
+    sent.push(JSON.parse(init.body))
+    return Response.json({ state, error: null })
+  })
+  const root = page({ configForm: { getSnapshot: () => ({ value: { uiLanguage: 'zh-CN' }, writable: true }) } })
+  const section = root.children.find(node => node?.props?.['aria-labelledby'] === 'dsh-screenkit-selection-translation-title')
+  const panel = section.children.find(node => node?.type?.name === 'CompatibilitySettings')
+  assert.ok(panel)
+  const render = (disabled, confirming = false, target = '', name = 'example.exe') => {
+    const values = [true, state, false, '', name, 'auto', confirming, target]
+    react.stateFor = initial => [values.length ? values.shift() : initial, () => {}]
+    const nodes = []
+    function visit(node) {
+      if (Array.isArray(node)) return node.forEach(visit)
+      if (!node || typeof node !== 'object') return
+      nodes.push(node)
+      node.children?.forEach(visit)
+    }
+    visit(panel.type({ ...panel.props, disabled }))
+    return nodes
+  }
+  const readOnly = render(true)
+  for (const node of readOnly.filter(n => ['select', 'input', 'button'].includes(n.type))) assert.ok(node.props.disabled)
+  const nodes = render(false)
+  const button = title => nodes.find(n => n.type === 'button' && n.children.includes(title))
+  const folds = nodes.filter(n => n.props?.className === 'dsh-screenkit-policyFold')
+  assert.equal(folds.length, 2)
+  assert.ok(folds.every(n => !n.props.open))
+  assert.equal(folds[0].children[0].children[1], '内置保护规则')
+  assert.match(JSON.stringify(folds[0]), /Protected fixture/)
+  assert.doesNotMatch(JSON.stringify(folds[0]), /"type":"(?:select|button)"/)
+  const previousCatalog = state.catalog
+  state.catalog = catalog.filter(group => !group.locked)
+  const current = render(false)
+  assert.equal(current.filter(n => n.props?.className === 'dsh-screenkit-policyFold').length, 1)
+  assert.ok(!JSON.stringify(current).includes('内置保护规则'))
+  assert.ok(current.some(n => n.children.includes('自动暂停的应用')))
+  state.catalog = previousCatalog
+  assert.equal(folds[1].children[0].children[1], '自动暂停的应用')
+  assert.match(JSON.stringify(folds[1]), /sample\.exe/)
+  assert.ok(nodes.some(n => n.children.includes('WPS Office · 禁止取词')))
+  assert.ok(nodes.some(n => n.type === 'select' && n.props['aria-label'] === 'WPS Office' && n.props.value === 'off'))
+  assert.ok(!JSON.stringify(nodes).includes(':wps.exe'))
+  const selectedGroup = render(false, false, ':wps', '')
+  assert.ok(!selectedGroup.some(n => n.type === 'input' || n.type?.name === 'ProgramField'))
+  assert.equal(readOnly.find(n => n.type?.name === 'ProgramField').props.disabled, true)
+  assert.equal(nodes.filter(n => n.props?.className?.includes('dsh-screenkit-policyRule')).length, 3)
+  const field = nodes.find(n => n.type?.name === 'ProgramField')
+  let picked, selectedRule
+  react.stateFor = () => ['above', () => {}]
+  const picker = field.type({ ...field.props, onChange: name => { picked = name }, setRule: rule => { selectedRule = rule } })
+  const [input, toggle, menu] = picker.children
+  assert.equal(toggle.props['aria-label'], '正在运行的程序')
+  input.props.onChange({ target: { value: 'manual.exe' } })
+  assert.equal(picked, 'manual.exe')
+  const values = ['AMp', 0, ['Reader.exe', 'Sample.exe', 'Example.exe'], 0]
+  react.stateFor = () => [values.shift(), () => {}]
+  const popup = menu.type(menu.props)
+  const choices = popup.children.find(n => n?.props?.role === 'listbox').children[0]
+  assert.deepEqual(Array.from(choices, n => n.props.key), ['Sample.exe', 'Example.exe'])
+  choices[0].props.onClick()
+  assert.equal(picked, 'Sample.exe')
+  assert.equal(selectedRule, 'manual')
+  assert.equal(sent.length, 0, 'picking a program does not commit the rule')
+  await selectedGroup.find(n => n.type === 'button' && n.children.includes('保存')).props.onClick()
+  await render(false, false, '', '  WPS Office ').find(n => n.type === 'button' && n.children.includes('保存')).props.onClick()
+  assert.ok(nodes.some(n => n.props?.label === '默认取词策略' && n.props.value === 'safe'))
+  assert.ok(nodes.some(n => n.type === 'select' && n.props['aria-label'] === 'sample.exe' && n.props.value === 'manual'))
+  await button('继续划词').props.onClick()
+  await nodes.find(n => n.type === 'select' && n.props['aria-label'] === 'sample.exe').props.onChange({ target: { value: '' } })
+  await button('保存').props.onClick()
+  button('恢复默认规则').props.onClick()
+  assert.equal(sent.length, 5)
+  await render(false, true).find(n => n.type === 'button' && n.children.includes('恢复默认规则')).props.onClick()
+  assert.deepEqual(sent, [
+    { action: 'set', revision: state.revision, app: ':wps', value: 'auto' },
+    { action: 'set', revision: state.revision, app: ':wps', value: 'auto' },
+    { action: 'resume', revision: state.revision, app: 'sample' },
+    { action: 'remove', revision: state.revision, app: 'sample' },
+    { action: 'set', revision: state.revision, app: 'example.exe', value: 'auto' },
+    { action: 'reset', revision: state.revision },
+  ])
+})
+
+test('the unreleased WPS switch is absent and ignored even if an old draft supplied it', () => {
+  const raw = { wpsCapture: false, uiLanguage: 'zh-CN' }
+  for (const value of [Config({}), normalizeConfig(raw), helperConfig(normalizeConfig(raw))])
+    assert.equal(Object.hasOwn(value, 'wpsCapture'), false)
+  const root = settingsPage()({ configForm: { getSnapshot: () => ({ value: raw, writable: true }) } })
+  assert.ok(!JSON.stringify(root).includes('在 WPS 中启用划词'))
+  const section = root.children.find(node => node?.props?.['aria-labelledby'] === 'dsh-screenkit-selection-translation-title')
+  assert.ok(section.children.some(node => node?.type?.name === 'CompatibilitySettings'))
 })
 
 test('recording shortcut defaults to Alt+R, validates edits and allows disabling', async () => {
@@ -165,6 +272,12 @@ test('hotkey settings reject aliases of enabled bindings, record chords, cancel 
     }
   }
   const row = field => find(page(), node => node.props?.field === field)
+  const previous = value.hotkey
+  delete value.hotkey
+  assert.equal(row('hotkey').props.value, 'Alt+A')
+  assert.equal(Config({}).hotkey.get(), 'Alt+A')
+  value.hotkey = previous
+  assert.equal(row('hotkey').props.value, previous)
   const commit = text => row('recordingHotkey').props.onCommit(text)
   for (const clash of ['option + Control + a', 'PGDN+Alt', 'CTRL+Plus', 'Ctrl+=', 'meta+f8']) {
     assert.equal(await commit(clash), false, clash)
@@ -204,7 +317,7 @@ test('hotkey settings reject aliases of enabled bindings, record chords, cancel 
   assert.equal(mutations[0].length, 5)
   assert.ok(mutations[0].every(op => op.op === 'set' && op.path.length === 1))
   assert.deepEqual(Object.fromEntries(mutations[0].map(op => [op.path[0], op.value])), {
-    hotkey: 'Alt+Shift+T', screenshotHotkey: 'Alt+Q', pinHotkey: 'Alt+W', recordingHotkey: 'Alt+R', pinClickThroughHotkey: '',
+    hotkey: 'Alt+A', screenshotHotkey: 'Alt+Q', pinHotkey: 'Alt+W', recordingHotkey: 'Alt+R', pinClickThroughHotkey: '',
   })
   assert.equal(value.model, 'unchanged')
 })
@@ -305,6 +418,9 @@ test('plugin settings follow the selected language independently of DSH', () => 
     assert.ok(JSON.stringify(picker).includes(UI_LANGUAGES[uiLanguage]))
     const selection = root.children.find(node => node?.props?.className === 'dsh-screenkit-group')
     const controls = selection.children.find(node => node?.props?.className?.includes('dsh-screenkit-selectionCard')).children
+    for (const key of ['policyProcess', 'policyBuiltIn', 'policyPausedApps', 'policyWpsHint', 'policyLockedHint'])
+      assert.equal(row.props.t(key), strings[key])
+    assert.ok(!Object.hasOwn(strings, 'wpsCaptureLabel'))
     const timeout = controls.find(node => node?.props?.label === strings.toolbarTimeoutLabel)
     assert.equal(timeout.props.value, '10')
     timeout.props.onCommit('0')

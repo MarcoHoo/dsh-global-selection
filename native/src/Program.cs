@@ -86,6 +86,7 @@ namespace DshScreenKit
         [STAThread]
         public static int Main(string[] args)
         {
+            if (SelectionWorker.IsWorker(args)) return SelectionWorker.Run(args);
             if (args.Length == 1 && args[0] == RecordingEncoder.Argument) return RecordingEncoder.Run();
             LaunchArgs a = LaunchArgs.Parse(args);
 

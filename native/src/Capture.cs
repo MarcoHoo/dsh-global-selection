@@ -1,10 +1,9 @@
 // Capture.cs - UI Automation TextPattern selection capture + app classification rules.
-// Runs on a short-lived worker thread with a hard timeout from SelectionController.
+// All production UIA calls run in the supervised selection process.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Text;
-using System.Threading;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Text;
@@ -14,6 +13,9 @@ namespace DshScreenKit
     internal sealed class UiaCaptureResult
     {
         public string Text = "";
+        // A supported TextPattern can positively report an empty selection.
+        // In that case asking the app to copy can produce unrelated text.
+        public bool SelectionKnown;
         public bool Stale;
         public string Path = "";
         public long ElapsedMs;
@@ -44,7 +46,7 @@ namespace DshScreenKit
         // Replacing its clipboard cancels copy mode even if the text is restored.
         private static readonly HashSet<string> WpsProcs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "wps", "et", "wpp", "wpspdf", "wpsoffice"
+            "wps", "et", "wpp", "wpspdf", "wpsoffice", "kwps", "ket", "kwpp"
         };
 
         // Clicks on these shell surfaces must never be treated as double/triple-click text
@@ -75,6 +77,37 @@ namespace DshScreenKit
             return WpsProcs.Contains(procName);
         }
 
+        internal static string[] WpsMembers()
+        {
+            var names = new string[WpsProcs.Count];
+            WpsProcs.CopyTo(names);
+            Array.Sort(names, StringComparer.Ordinal);
+            return names;
+        }
+
+        public static bool IsWpsWriter(string procName)
+        {
+            return string.Equals(procName, "wps", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(procName, "kwps", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(procName, "wpsoffice", StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static bool IsWpsSpreadsheet(string procName)
+        {
+            return string.Equals(procName, "et", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(procName, "ket", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(procName, "wps", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(procName, "wpsoffice", StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static bool IsWpsPresentation(string procName)
+        {
+            return string.Equals(procName, "wpp", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(procName, "kwpp", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(procName, "wps", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(procName, "wpsoffice", StringComparison.OrdinalIgnoreCase);
+        }
+
         public static bool CanUseClipboardFallback(CaptureTrigger trigger, string procName, string className)
         {
             return trigger == CaptureTrigger.Hotkey
@@ -101,7 +134,6 @@ namespace DshScreenKit
             return false;
         }
 
-        /// <summary>Chromium browsers lazily enable renderer accessibility; UIA needs a short retry window.</summary>
         public static bool IsChromiumLike(string procName)
         {
             if (string.IsNullOrEmpty(procName)) return false;
@@ -109,232 +141,137 @@ namespace DshScreenKit
             if (p == "chrome" || p == "msedge" || p == "brave" || p == "chromium" || p == "vivaldi" || p == "opera"
                 || p == "opera_gx" || p == "arc" || p == "360chromex" || p == "360chrome" || p == "360se" || p == "360ee"
                 || p == "qqbrowser" || p == "quark") return true;
-            return p.Contains("chrome") || p.Contains("msedge") || p.Contains("chromium") || p.Contains("brave")
-                || p.Contains("vivaldi") || p.Contains("opera") || p.Contains("360") || p.Contains("qqbrowser");
+            return false;
         }
     }
 
     internal static class UiaCapture
     {
-        private const int MaxTextChars = 200000;
+        internal const int MaxTextChars = 200000;
 
-        /// <summary>Warm up the UIA client on a background thread so the first real selection is fast.</summary>
-        public static void Prewarm()
+        internal static bool IsTimeout(Exception ex)
         {
-            try
-            {
-                Thread th = new Thread(delegate()
-                {
-                    try
-                    {
-                        AutomationElement fe = AutomationElement.FocusedElement;
-                        if (fe != null) { try { object p; fe.TryGetCurrentPattern(TextPattern.Pattern, out p); } catch { } }
-                    }
-                    catch { }
-                });
-                th.IsBackground = true;
-                th.Name = "uia-prewarm";
-                th.Start();
-            }
-            catch { }
+            return ex is TimeoutException || ex.HResult == unchecked((int)0x80131505)
+                || ex.HResult == unchecked((int)0x800705B4) || ex.HResult == unchecked((int)0x8001011F);
         }
 
-        /// <summary>
-        /// Read the current selection of targetHwnd using UI Automation TextPattern.
-        /// Never joins the full document: only TextPatternRange.GetText(-1) for selected ranges.
-        /// geometry: 0 = no mouse sanity check (hotkey), 1 = click trigger (anchor must be near
-        /// the selected glyphs), 2 = drag trigger (the mouse-down point must be on the same
-        /// visual line(s) as the selected glyphs, i.e. its Y is within the line band expanded
-        /// by 36px; X is intentionally not constrained because dragging from whitespace before
-        /// or after the glyphs on a line is a legitimate way to select that text).
-        /// </summary>
+        // One bounded pass. Never enumerate a provider's entire accessibility tree.
+        // Geometry 0 = manual, 1 = click, 2 = drag.
         public static UiaCaptureResult TryCapture(IntPtr targetHwnd, uint targetPid, string targetProcName, Native.POINT anchor,
-            Native.POINT downPoint, int geometry)
+            Native.POINT downPoint, int geometry, bool windowOnly = false)
         {
-            UiaCaptureResult res = new UiaCaptureResult();
-            Stopwatch sw = Stopwatch.StartNew();
-            bool wantRects = geometry != 0;
+            if (targetHwnd == IntPtr.Zero || targetPid == 0 ||
+                (!windowOnly && AppRules.IsWpsProcess(targetProcName))) return SelectionWorker.Miss("excluded");
+            var result = new UiaCaptureResult { Path = "no-selection" };
+            var timer = Stopwatch.StartNew();
             try
             {
-                // ---- route 1: focused element, accepted only when it belongs to the target app ----
-                AutomationElement focused = null;
-                try { focused = AutomationElement.FocusedElement; } catch { }
-                if (focused != null)
+                var walker = TreeWalker.RawViewWalker;
+                if (!windowOnly && Native.GetForegroundWindow() == targetHwnd)
                 {
-                    int fpid = -1;
-                    try { fpid = focused.Current.ProcessId; } catch { }
-                    bool sameApp = fpid > 0 && (uint)fpid == targetPid;
-                    if (!sameApp && fpid > 0)
-                    {
-                        string fp = Native.ProcessNameOfPid((uint)fpid);
-                        if (!string.IsNullOrEmpty(fp) && string.Equals(fp, targetProcName, StringComparison.OrdinalIgnoreCase)) sameApp = true;
-                    }
-                    if (sameApp)
-                    {
-                        List<Rect> rects = wantRects ? new List<Rect>() : null;
-                        string path;
-                        string t = SelectionFrom(focused, wantRects, 2, rects, sw, out path);
-                        if (t.Length > 0)
-                        {
-                            res.Text = t;
-                            res.Path = "focused" + path;
-                            res.Stale = IsStaleForGeometry(geometry, anchor, downPoint, rects);
-                            res.ElapsedMs = sw.ElapsedMilliseconds;
-                            return res;
-                        }
-                    }
+                    if (Probe(AutomationElement.FocusedElement, "focused", targetHwnd, targetPid, targetProcName,
+                        geometry, anchor, downPoint, result, 3)) return result;
+                    // In Chromium the text node under the pointer often has a
+                    // Document ancestor while keyboard focus stays on the frame.
+                    if (Native.GetForegroundWindow() != targetHwnd) return SelectionWorker.Miss("stale");
+                    if (Native.RootWindowAt(downPoint.X, downPoint.Y) == targetHwnd &&
+                        Probe(AutomationElement.FromPoint(new Point(downPoint.X, downPoint.Y)), "point",
+                            targetHwnd, targetPid, targetProcName, geometry, anchor, downPoint, result, 6)) return result;
                 }
 
-                // ---- route 2: target window and its TextPattern descendants ----
-                AutomationElement root = null;
-                try { root = AutomationElement.FromHandle(targetHwnd); } catch { }
-                if (root != null)
+                var root = AutomationElement.FromHandle(targetHwnd);
+                if (root == null || (uint)root.Current.ProcessId != targetPid) return SelectionWorker.Miss("stale");
+                if (Probe(root, "window", targetHwnd, targetPid, targetProcName, geometry, anchor, downPoint, result, 0))
+                    return result;
+                // Direct child edit controls only. A result count limit on
+                // FindAll would still make the provider visit every descendant.
+                var item = walker.GetFirstChild(root);
+                for (int i = 0; item != null && i < 6; i++)
                 {
-                    List<Rect> rects = wantRects ? new List<Rect>() : null;
-                    string path;
-                    string t = SelectionFrom(root, wantRects, 0, rects, sw, out path);
-                    if (t.Length > 0)
-                    {
-                        res.Text = t;
-                        res.Path = "window" + path;
-                        res.Stale = IsStaleForGeometry(geometry, anchor, downPoint, rects);
-                        res.ElapsedMs = sw.ElapsedMilliseconds;
-                        return res;
-                    }
-
-                    // Explicit Document route: Chrome's page is AutomationId RootWebArea / ControlType
-                    // Document, NOT the first TextPattern descendant (that is the omnibox, whose
-                    // selection is empty). This also covers classic Notepad's Edit / WinForms /
-                    // WPF documents. On a cold Chrome the first UIA query lazily enables renderer
-                    // accessibility; this FindFirst usually answers within the same call.
-                    try
-                    {
-                        AutomationElement doc = root.FindFirst(TreeScope.Descendants,
-                            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Document));
-                        if (doc != null)
-                        {
-                            List<Rect> rdoc = wantRects ? new List<Rect>() : null;
-                            string tdoc = SelectionFromOne(doc, wantRects, rdoc);
-                            if (tdoc.Length > 0)
-                            {
-                                res.Text = tdoc;
-                                res.Path = "document";
-                                res.Stale = IsStaleForGeometry(geometry, anchor, downPoint, rdoc);
-                                res.ElapsedMs = sw.ElapsedMilliseconds;
-                                return res;
-                            }
-                        }
-                    }
-                    catch { }
-
-                    AutomationElementCollection all = null;
-                    try
-                    {
-                        all = root.FindAll(TreeScope.Descendants,
-                            new PropertyCondition(AutomationElement.IsTextPatternAvailableProperty, true));
-                    }
-                    catch { }
-                    if (all != null)
-                    {
-                        int count = Math.Min(all.Count, 24);
-                        for (int i = 0; i < count; i++)
-                        {
-                            if (sw.ElapsedMilliseconds > 1100) break;
-                            AutomationElement el = null;
-                            try { el = all[i]; } catch { continue; }
-                            if (el == null) continue;
-                            List<Rect> r2 = wantRects ? new List<Rect>() : null;
-                            t = SelectionFrom(el, wantRects, 0, r2, sw, out path);
-                            if (t.Length > 0)
-                            {
-                                res.Text = t;
-                                res.Path = "descendant" + path;
-                                res.Stale = IsStaleForGeometry(geometry, anchor, downPoint, r2);
-                                res.ElapsedMs = sw.ElapsedMilliseconds;
-                                return res;
-                            }
-                        }
-                    }
+                    if (timer.ElapsedMilliseconds > 900) return SelectionWorker.Miss("timeout");
+                    if (Probe(item, "child", targetHwnd, targetPid, targetProcName, geometry, anchor, downPoint, result, 0))
+                        return result;
+                    if (i < 5) item = walker.GetNextSibling(item);
                 }
             }
             catch (Exception ex)
             {
-                res.Path = "error:" + ex.GetType().Name;
+                return SelectionWorker.Miss(IsTimeout(ex) ? "timeout" : "provider-error");
             }
-            if (string.IsNullOrEmpty(res.Path)) res.Path = "no-selection";
-            res.ElapsedMs = sw.ElapsedMilliseconds;
-            return res;
+            finally { result.ElapsedMs = timer.ElapsedMilliseconds; }
+            return result;
         }
 
-        private static string SelectionFrom(AutomationElement el, bool wantRects, int ancestorHops, List<Rect> rects,
-            Stopwatch sw, out string path)
+        private static bool Probe(AutomationElement element, string route, IntPtr frame, uint pid, string process,
+            int geometry, Native.POINT anchor, Native.POINT down, UiaCaptureResult result, int parents)
         {
-            path = "";
-            AutomationElement cur = el;
-            for (int hop = 0; hop <= ancestorHops && cur != null; hop++)
+            for (int i = 0; element != null && i <= parents; i++)
             {
-                if (sw.ElapsedMilliseconds > 1200) break;
-                string text = SelectionFromOne(cur, wantRects, rects);
-                if (text.Length > 0)
+                int owner = element.Current.ProcessId;
+                if (owner <= 0 || ((uint)owner != pid &&
+                    !string.Equals(Native.ProcessNameOfPid((uint)owner), process, StringComparison.OrdinalIgnoreCase))) break;
+                var handle = new IntPtr(element.Current.NativeWindowHandle);
+                if (handle != IntPtr.Zero && handle != frame && !Native.IsChild(frame, handle)) break;
+                if (element.Current.IsPassword)
                 {
-                    path = hop == 0 ? "" : "+ancestor" + hop;
-                    return text;
+                    result.SelectionKnown = true;
+                    result.Path = "password";
+                    return true;
                 }
-                if (hop == ancestorHops) break;
-                try { cur = TreeWalker.ControlViewWalker.GetParent(cur); } catch { break; }
+                var rects = geometry == 0 ? null : new List<Rect>();
+                string text = SelectionFromOne(element, geometry != 0, rects, result);
+                if (text.Length != 0 || result.SelectionKnown)
+                {
+                    result.Text = text;
+                    result.Path = route + (i == 0 ? "" : "+ancestor" + i);
+                    result.Stale = IsStaleForGeometry(geometry, anchor, down, rects);
+                    return true;
+                }
+                if (i == parents || handle == frame) break;
+                element = TreeWalker.RawViewWalker.GetParent(element);
             }
-            return "";
+            return false;
         }
 
-        private static string SelectionFromOne(AutomationElement el, bool wantRects, List<Rect> rects)
+        // WPS mirrors the in-cell selection in its formula bar. Query exactly
+        // this element: a caret or absent TextPattern must never fall through
+        // to other text controls, the full formula or the stored cell value.
+        internal static string ReadDirectSelection(IntPtr hwnd, uint pid)
         {
-            try
+            AutomationElement element = AutomationElement.FromHandle(hwnd);
+            if (element == null || (uint)element.Current.ProcessId != pid) return "";
+            return SelectionFromOne(element, false, null, new UiaCaptureResult());
+        }
+
+        private static string SelectionFromOne(AutomationElement el, bool wantRects, List<Rect> rects, UiaCaptureResult result)
+        {
+            object patternObj;
+            if (!el.TryGetCurrentPattern(TextPattern.Pattern, out patternObj)) return "";
+            var tp = patternObj as TextPattern;
+            if (tp == null) return "";
+            var ranges = tp.GetSelection();
+            if (!wantRects && ranges != null && (ranges.Length > 0 || tp.SupportedTextSelection != SupportedTextSelection.None))
+                result.SelectionKnown = true;
+            if (ranges == null || ranges.Length == 0) return "";
+            var sb = new StringBuilder();
+            for (int i = 0; i < Math.Min(ranges.Length, 32) && sb.Length < MaxTextChars; i++)
             {
-                object patternObj;
-                if (!el.TryGetCurrentPattern(TextPattern.Pattern, out patternObj)) return "";
-                TextPattern tp = patternObj as TextPattern;
-                if (tp == null) return "";
-                TextPatternRange[] ranges = tp.GetSelection();
-                if (ranges == null || ranges.Length == 0) return "";
-                StringBuilder sb = new StringBuilder();
-                for (int i = 0; i < ranges.Length; i++)
+                var range = ranges[i];
+                if (range == null) continue;
+                string text = range.GetText(MaxTextChars - sb.Length);
+                if (!string.IsNullOrEmpty(text)) sb.Append(text, 0, Math.Min(text.Length, MaxTextChars - sb.Length));
+                if (!wantRects || rects == null || rects.Count >= 512) continue;
+                var bounds = range.GetBoundingRectangles();
+                if (bounds == null) continue;
+                for (int k = 0; k < Math.Min(bounds.Length, 512) && rects.Count < 512; k++)
                 {
-                    TextPatternRange range = ranges[i];
-                    if (range == null) continue;
-                    try
-                    {
-                        string s = range.GetText(-1);
-                        if (!string.IsNullOrEmpty(s)) sb.Append(s);
-                    }
-                    catch { }
-                    if (wantRects && rects != null)
-                    {
-                        try
-                        {
-                            Rect[] rr = range.GetBoundingRectangles();
-                            if (rr != null)
-                            {
-                                for (int k = 0; k < rr.Length; k++)
-                                {
-                                    Rect r = rr[k];
-                                    if (r.IsEmpty || r.Width <= 0 || r.Height <= 0) continue;
-                                    if (double.IsNaN(r.X) || double.IsNaN(r.Y) || double.IsInfinity(r.X) || double.IsInfinity(r.Y)) continue;
-                                    rects.Add(r);
-                                }
-                            }
-                        }
-                        catch { }
-                    }
+                    Rect r = bounds[k];
+                    if (r.IsEmpty || r.Width <= 0 || r.Height <= 0) continue;
+                    if (double.IsNaN(r.X) || double.IsNaN(r.Y) || double.IsInfinity(r.X) || double.IsInfinity(r.Y)) continue;
+                    rects.Add(r);
                 }
-                if (sb.Length == 0) return "";
-                string raw = sb.ToString();
-                if (raw.Length > MaxTextChars) raw = raw.Substring(0, MaxTextChars);
-                return ClipboardService.NormalizeText(raw);
             }
-            catch
-            {
-                return "";
-            }
+            return sb.Length == 0 ? "" : ClipboardService.NormalizeText(sb.ToString());
         }
 
         private static bool NearAny(Native.POINT pt, List<Rect> rects, double margin)

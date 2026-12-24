@@ -16,6 +16,7 @@ import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import z from '@deepseek-ai/schemastery'
 import { LEGACY_TARGETS, UI_LANGUAGES } from './languages.js'
+import { createPolicyChannel } from './compatibility.js'
 import { createHotkeyChannel } from './hotkeys.js'
 import {
   DEFAULTS,
@@ -40,7 +41,7 @@ const LOG_DIR = path.join(process.env.LOCALAPPDATA || path.join(homedir(), 'AppD
 const LOG_FILE = path.join(LOG_DIR, 'host.log')
 const MAX_LOG_BYTES = 256 * 1024
 const MAX_RESTART_ATTEMPTS = 6
-const HELPER_VERSION = '1.3.5'
+const HELPER_VERSION = '1.3.6'
 // Match the native fallbacks and give desktopFiles.open absolute host paths.
 const DEFAULT_PIN_SAVE_DIR = path.join(LOG_DIR, 'pin-history')
 const DEFAULT_RECORDING_SAVE_DIR = path.join(LOG_DIR, 'Recordings')
@@ -52,7 +53,7 @@ export const Config = z.object({
   enabled: z.boolean().default(true).volatile(),
   autoCapture: z.boolean().default(true).volatile(),
   toolbarTimeoutSeconds: z.number().min(0).max(TOOLBAR_TIMEOUT_MAX).step(1).default(TOOLBAR_TIMEOUT_DEFAULT).volatile(),
-  hotkey: z.string().default('Alt+Shift+T').volatile(),
+  hotkey: z.string().default(DEFAULTS.hotkey).volatile(),
   targetLanguage: z.union([...TARGET_LANGUAGES, ...Object.keys(LEGACY_TARGETS)]).default('auto').volatile(),
   appearance: z.union(['dark', 'light', 'system']).default('dark').volatile(),
   showSource: z.boolean().default(true).volatile(),
@@ -248,6 +249,7 @@ function createBridge(ctx, rawConfig) {
   }
 
   const hotkeys = createHotkeyChannel(writeToHelper)
+  const policy = createPolicyChannel(writeToHelper)
 
   const abortAllJobs = (reason) => {
     for (const controller of jobs.values()) {
@@ -457,6 +459,9 @@ function createBridge(ctx, rawConfig) {
         hotkeys.configure({ type: 'config', config: helperConfig(settings) })
         writeToHelper({ type: 'translation-target', targetLanguage: settings.targetLanguage })
         break
+      case 'selection-policy':
+        policy.receive(message)
+        break
       case 'hotkey-status':
       case 'hotkey-captured':
         hotkeys.receive(message)
@@ -545,6 +550,7 @@ function createBridge(ctx, rawConfig) {
       if (child !== current) return
       child = null
       hotkeys.reset()
+      policy.reset()
       recordingActive = false
       abortAllJobs('native helper stopped')
       if (stopping) {
@@ -572,6 +578,7 @@ function createBridge(ctx, rawConfig) {
 
   return {
     hotkeyRoute: hotkeys.route,
+    policyRoute: policy.route,
     start() {
       startHelper()
     },
@@ -594,6 +601,7 @@ function createBridge(ctx, rawConfig) {
       if (stopping) return
       stopping = true
       hotkeys.reset()
+      policy.reset()
       if (restartTimer !== null) {
         clearTimeout(restartTimer)
         restartTimer = null
@@ -640,6 +648,7 @@ export function apply(ctx, rawConfig) {
   ctx.inject?.(['connection'], scope => {
     if (!scope.connection.fetch?.register) return
     scope.effect(() => scope.connection.fetch.register(bridge.hotkeyRoute), `${PACKAGE_NAME}: hotkey status`)
+    scope.effect(() => scope.connection.fetch.register(bridge.policyRoute), `${PACKAGE_NAME}: selection rules`)
   })
 }
 

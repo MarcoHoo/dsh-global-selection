@@ -1,4 +1,4 @@
-// ToolbarView.cs - the compact action pill shown next to a fresh selection.
+// ToolbarView.cs - selection actions and history, also available via the hotkey.
 using System;
 using System.Windows;
 using System.Windows.Controls;
@@ -105,6 +105,12 @@ namespace DshScreenKit
         public Button CopyButton { get { return _copyBtn; } }
         public Button HistoryButton { get { return _historyBtn; } }
         public ToolbarFeedback Feedback { get { return _feedback; } }
+
+        public void SetSelectionAvailable(bool available)
+        {
+            _translateBtn.IsEnabled = available;
+            _copyBtn.IsEnabled = available;
+        }
 
         public void ApplyPalette(Palette p)
         {

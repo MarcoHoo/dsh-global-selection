@@ -8,7 +8,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-test('recording preferences reach the helper live and shutdown allows file finalization', async t => {
+test('Selection and recording preferences reach the helper live and shutdown allows file finalization', async t => {
   const temp = mkdtempSync(path.join(tmpdir(), 'dsh-bridge-test-'))
   const previous = process.env.LOCALAPPDATA
   const child = new EventEmitter()
@@ -55,12 +55,18 @@ test('recording preferences reach the helper live and shutdown allows file final
       let folder = defaults.recordingSaveDir.get()
       let quality = defaults.recordingQuality.get()
       let shortcut = defaults.recordingHotkey.get()
-      apply(ctx, { ...defaults, recordingSaveDir: { get: () => folder }, recordingQuality: { get: () => quality },
+      let auto = defaults.autoCapture.get()
+      apply(ctx, { ...defaults, autoCapture: { get: () => auto }, recordingSaveDir: { get: () => folder }, recordingQuality: { get: () => quality },
         recordingHotkey: { get: () => shortcut } })
       assert.equal(commands.at(-1).type, 'init')
       assert.equal(commands.at(-1).config.recordingHotkey, 'Alt+R')
       assert.equal(commands.at(-1).config.recordingSaveDir, folder)
       assert.equal(commands.at(-1).config.recordingQuality, 'high')
+      assert.equal(commands.at(-1).config.autoCapture, true)
+      auto = false
+      events.emit('loader/volatile-update')
+      assert.equal(commands.at(-2).type, 'config')
+      assert.equal(commands.at(-2).config.autoCapture, false)
       quality = 'original'
       shortcut = 'Ctrl+Shift+R'
       events.emit('loader/volatile-update')
@@ -71,6 +77,7 @@ test('recording preferences reach the helper live and shutdown allows file final
       events.emit('loader/volatile-update')
       const update = commands.at(-2)
       assert.equal(update.type, 'config')
+      assert.equal(update.config.autoCapture, false)
       assert.equal(update.config.recordingHotkey, '')
       assert.equal(update.config.recordingSaveDir, folder)
       assert.equal(update.config.recordingQuality, quality)

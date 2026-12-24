@@ -208,7 +208,8 @@ namespace DshScreenKit
         public bool Enabled = true;
         public bool AutoCapture = true;
         public int ToolbarTimeoutSeconds = 10;
-        public string Hotkey = "Alt+Shift+T";
+        public const string DefaultHotkey = "Alt+A";
+        public string Hotkey = DefaultHotkey;
         public string Appearance = "dark";
         public bool ShowSource = true;
         public bool SkipDSH = true;

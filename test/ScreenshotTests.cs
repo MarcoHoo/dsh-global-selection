@@ -19,18 +19,31 @@ namespace DshScreenKit
         private const int Width = 1200, Height = 780;
 
         [STAThread]
-        public static int Main()
+        public static int Main(string[] args)
         {
+            if (SelectionWorker.IsWorker(args)) return SelectionWorker.Run(args);
+            if (args.Length == 2 && args[0] == SelectionSafetyTests.Fixture) return SelectionSafetyTests.FakeWorker();
             try
             {
                 var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                if (Environment.GetEnvironmentVariable("DSH_TEST_TOOLBAR_UI") == "1")
+                {
+                    TestToolbarTextPattern();
+                    TestSingleControlSelection();
+                    TestToolbarHotkey();
+                    app.Shutdown();
+                    return 0;
+                }
                 if (Environment.GetEnvironmentVariable("DSH_TEST_PIN_UI") == "1")
                 {
                     TestPinRecallWindows();
                     app.Shutdown();
                     return 0;
                 }
+                SelectionSafetyTests.Run();
                 TestClipboardFallbackPolicy();
+                TestWpsGrid();
+                TestToolbarButtons();
                 TestToolbarTimeout();
                 TestLanguages();
                 TestPinZoom();
@@ -172,11 +185,14 @@ namespace DshScreenKit
                 Require(!AppRules.CanUseClipboardFallback(trigger, "chrome", "Chrome_WidgetWin_1"), "UIA only on retry for " + trigger);
             }
             const CaptureTrigger hotkey = CaptureTrigger.Hotkey;
-            foreach (string proc in new[] { "wps", "et", "WPS", "ET", "wpp", "wpspdf", "wpsoffice" })
+            foreach (string proc in new[] { "wps", "et", "WPS", "ET", "wpp", "wpspdf", "wpsoffice", "kwps", "ket", "kwpp" })
             {
                 Require(AppRules.IsWpsProcess(proc), "protect WPS clipboard owner " + proc);
-                Require(!AppRules.CanUseClipboardFallback(hotkey, proc, ""), "UIA only in " + proc);
+                Require(!AppRules.CanUseClipboardFallback(hotkey, proc, ""), "no synthetic copy in " + proc);
             }
+            Require(AppRules.IsWpsWriter("WPS") && AppRules.IsWpsWriter("kwps") &&
+                !AppRules.IsWpsWriter("et") && !AppRules.IsWpsWriter("wpp") &&
+                !AppRules.IsWpsWriter("wpspdf") && !AppRules.IsWpsWriter("winword"), "Writer native routing");
             Require(!AppRules.CanUseClipboardFallback(hotkey, "", ""), "unidentified foreground");
             Require(!AppRules.CanUseClipboardFallback(hotkey, "pwsh", ""), "terminal process");
             Require(!AppRules.CanUseClipboardFallback(hotkey, "other", "ConsoleWindowClass"), "terminal class");
@@ -184,6 +200,199 @@ namespace DshScreenKit
             Require(AppRules.CanUseClipboardFallback(hotkey, "notepad", "Notepad"), "ordinary hotkey fallback");
             Require(AppRules.CanUseClipboardFallback(hotkey, "chrome", "Chrome_WidgetWin_1"), "browser hotkey retry");
             Console.WriteLine("PASS hotkey-only clipboard fallback and WPS exclusions");
+        }
+
+        private static void TestWpsGrid()
+        {
+            foreach (string cls in new[] { "KCefContainerWindow", "CefBrowserWindow", "Chrome_WidgetWin_0", "Chrome_RenderWidgetHostHWND" })
+                Require(WpsCapture.IsWebHostClass(cls), "embedded WPS browser " + cls);
+            foreach (string cls in new[] { null, "", "OpusApp", "XLMAIN", "_WwG", "EXCEL7", "EXCEL6", "EXCEL<", "mdiClass", "PP12FrameClass" })
+                Require(!WpsCapture.IsWebHostClass(cls), "native WPS pane " + cls);
+            Require(AppRules.IsWpsPresentation("WPP") && AppRules.IsWpsPresentation("kwpp") &&
+                AppRules.IsWpsPresentation("wps") && AppRules.IsWpsPresentation("wpsoffice") &&
+                !AppRules.IsWpsPresentation("et") && !AppRules.IsWpsPresentation("powerpnt"), "Presentation process routing");
+            foreach (var trigger in new[] { CaptureTrigger.Drag, CaptureTrigger.Click, CaptureTrigger.Hotkey })
+                foreach (string name in new[] { "wpp", "wps", "kwpp", "wpsoffice" })
+                    Require(!AppRules.CanUseClipboardFallback(trigger, name, "mdiClass"), "no simulated Presentation copy");
+            Require(AppRules.IsWpsSpreadsheet("ET") && AppRules.IsWpsSpreadsheet("ket") &&
+                AppRules.IsWpsSpreadsheet("wps") && AppRules.IsWpsSpreadsheet("wpsoffice") &&
+                !AppRules.IsWpsSpreadsheet("wpp") && !AppRules.IsWpsSpreadsheet("excel"), "WPS grid process routing");
+            foreach (var trigger in new[] { CaptureTrigger.Drag, CaptureTrigger.Click, CaptureTrigger.Hotkey })
+                foreach (string name in new[] { "et", "wps", "ket", "wpsoffice" })
+                    Require(!AppRules.CanUseClipboardFallback(trigger, name, "EXCEL7"), "no simulated grid copy");
+            Require(WpsSpreadsheetCapture.MatchesRectangle(2, 5, 2, 3, 2, 5, 3, 7), "forward selection");
+            Require(WpsSpreadsheetCapture.MatchesRectangle(2, 5, 2, 3, 3, 7, 2, 5), "reverse selection");
+            Require(WpsSpreadsheetCapture.MatchesRectangle(2, 5, 2, 3, 2, 7, 3, 5), "other diagonal");
+            Require(!WpsSpreadsheetCapture.MatchesRectangle(2, 5, 2, 3, 2, 5, 2, 7), "reject stale larger rectangle");
+            var field = new System.Text.StringBuilder();
+            WpsSpreadsheetCapture.AppendField(field, "a\tb\r\n\"c\"");
+            Require(field.ToString() == "\"a\tb\n\"\"c\"\"\"", "escape embedded grid delimiters");
+            Console.WriteLine("PASS grid selection geometry, escaping and clipboard exclusion");
+        }
+
+        private static void TestToolbarButtons()
+        {
+            Require(new HelperConfig().Hotkey == "Alt+A", "default toolbar hotkey");
+            var view = new ToolbarView(Theme.Light);
+            int translations = 0, copies = 0, history = 0;
+            view.TranslateClicked += delegate { translations++; };
+            view.CopyClicked += delegate { copies++; };
+            view.HistoryClicked += delegate { history++; };
+            foreach (bool selected in new[] { false, true, false })
+            {
+                view.SetSelectionAvailable(selected);
+                view.ApplyPalette(selected ? Theme.Light : Theme.Dark);
+                view.RefreshLanguage();
+                Require(view.TranslateButton.IsEnabled == selected && view.CopyButton.IsEnabled == selected &&
+                    view.HistoryButton.IsEnabled, "selection-dependent actions");
+                Require((view.TranslateButton.Opacity < 1) == !selected && (view.CopyButton.Opacity < 1) == !selected &&
+                    view.HistoryButton.Opacity == 1, "only unavailable actions dim");
+                ((DshButton)view.TranslateButton).PerformClick();
+                ((DshButton)view.CopyButton).PerformClick();
+                ((DshButton)view.HistoryButton).PerformClick();
+            }
+            Require(translations == 1 && copies == 1 && history == 3, "disabled actions ignore clicks");
+            Console.WriteLine("PASS toolbar button availability, disabled visuals and clicks");
+        }
+
+        // Read only the test window's own text through the real UIA provider.
+        private static void TestToolbarTextPattern()
+        {
+            var input = new TextBox { Text = "test selection" };
+            var window = new Window { Content = input, Width = 220, Height = 60, Left = -10000, Top = -10000,
+                ShowActivated = false, ShowInTaskbar = false, WindowStyle = WindowStyle.None };
+            try
+            {
+                window.Show();
+                var hwnd = new WindowInteropHelper(window).Handle;
+                var pid = Native.PidOfWindow(hwnd);
+                var pt = new Native.POINT();
+                foreach (int length in new[] { 0, 4, 0 })
+                {
+                    input.Select(0, length);
+                    var read = System.Threading.Tasks.Task.Run(() =>
+                        UiaCapture.TryCapture(hwnd, pid, "ScreenshotTests", pt, pt, 0));
+                    for (int i = 0; !read.IsCompleted && i < 150; i++) PumpFor(20);
+                    Require(read.IsCompleted && read.Result.SelectionKnown &&
+                        read.Result.Text == input.Text.Substring(0, length), "UIA selection length " + length);
+                }
+                Console.WriteLine("PASS UI Automation distinguishes a caret, selected text and a cleared selection");
+            }
+            finally { window.Close(); }
+        }
+
+        // The WPS in-cell editor mirrors selected text in a separate native
+        // edit control. Exercise the same direct TextPattern read without WPS.
+        private static void TestSingleControlSelection()
+        {
+            using (var form = new System.Windows.Forms.Form())
+            using (var input = new System.Windows.Forms.TextBox())
+            {
+                form.ShowInTaskbar = false;
+                form.StartPosition = System.Windows.Forms.FormStartPosition.Manual;
+                form.Location = new System.Drawing.Point(-10000, -10000);
+                form.Controls.Add(input);
+                input.Text = "whole cell value";
+                var hwnd = input.Handle;
+                uint pid = Native.PidOfWindow(hwnd);
+                uint before = ClipboardService.Sequence();
+                foreach (int length in new[] { 4, 1, 0 })
+                {
+                    input.Select(6, length);
+                    var read = System.Threading.Tasks.Task.Run(() => UiaCapture.ReadDirectSelection(hwnd, pid));
+                    for (int i = 0; !read.IsCompleted && i < 150; i++) PumpFor(20);
+                    Require(read.IsCompleted && read.Result == input.Text.Substring(6, length),
+                        "direct editor selection length " + length);
+                }
+                input.SelectAll();
+                var mismatch = System.Threading.Tasks.Task.Run(() => UiaCapture.ReadDirectSelection(hwnd, pid + 1));
+                for (int i = 0; !mismatch.IsCompleted && i < 150; i++) PumpFor(20);
+                Require(mismatch.IsCompleted && mismatch.Result == "", "reject a mismatched control owner");
+                Require(ClipboardService.Sequence() == before, "direct selection changed the clipboard");
+                Console.WriteLine("PASS direct edit control substring, single character, caret and mismatched PID");
+            }
+        }
+
+        // Opt-in desktop test. Use synthetic results and in-memory history, never
+        // send input to another app or copy selected text to the system clipboard.
+        private static void TestToolbarHotkey()
+        {
+            HistoryStore.UsePreviewHistory();
+            var config = new HelperConfig { AutoCapture = false, ToolbarTimeoutSeconds = 0 };
+            var pt = new Native.POINT(350, 300);
+            using (var output = new MemoryStream())
+            using (var host = new HostBridge(Stream.Null, output, null, null))
+            using (var controller = new SelectionController(host, config, Theme.Light))
+            {
+                var bar = controller.Toolbar;
+                var view = bar.View;
+                int first = controller.BeginCapture(pt, CaptureTrigger.Hotkey, "test");
+                Require(bar.IsShown && !view.TranslateButton.IsEnabled && !view.CopyButton.IsEnabled &&
+                    view.HistoryButton.IsEnabled, "instant history while awaiting selection");
+                controller.ApplyConfig(config.Clone());
+                controller.CompleteCapture(first, "selected", "test");
+                Require(view.TranslateButton.IsEnabled && view.CopyButton.IsEnabled, "manual selection with auto capture off");
+                view.SetFeedback(ToolbarFeedback.Copied);
+                int next = controller.BeginCapture(pt, CaptureTrigger.Hotkey, "test");
+                controller.CompleteCapture(first, "stale", "test");
+                controller.CompleteCapture(next, "  \n ", "test");
+                Require((int)controller.DevState()["selectionLength"] == 0 && view.Feedback == ToolbarFeedback.None,
+                    "no previous selection or copy feedback");
+                controller.DevClick("toolbar-translate");
+                controller.DevClick("toolbar-copy");
+                Require(bar.IsShown && controller.Card == null && view.Feedback == ToolbarFeedback.None &&
+                    output.Length == 0, "empty toolbar ignores selection actions");
+                controller.DevClick("toolbar-history");
+                controller.CompleteCapture(next, "late", "test");
+                Require(!bar.IsShown && controller.Card != null && controller.Card.IsOpen && output.Length == 0,
+                    "history opens without a model request, late result ignored");
+                controller.DevClick("outside-click");
+                int oldWps = controller.BeginCapture(pt, CaptureTrigger.Hotkey, "et");
+                Require(controller.Policy.Update(new System.Collections.Generic.Dictionary<string, object> {
+                    { "revision", controller.Policy.Snapshot()["revision"] }, { "action", "set" },
+                    { "app", CapturePolicy.WpsGroup }, { "value", "off" }
+                }) == null, "add WPS group exclusion");
+                controller.RulesChanged();
+                controller.CompleteCapture(oldWps, "late", "et");
+                Require(!bar.IsShown, "disabling WPS cancels pending reads");
+                foreach (string viewer in new[] { "FoxitPDFEditor", "FoxitReader" })
+                {
+                    int allowed = controller.BeginCapture(pt, CaptureTrigger.Hotkey, viewer);
+                    controller.CompleteCapture(allowed, "fixture", viewer);
+                    Require(view.TranslateButton.IsEnabled && view.CopyButton.IsEnabled, "normal selection for " + viewer);
+                    Require(controller.Policy.Pause(viewer), "pause simulated viewer");
+                }
+                foreach (string name in new[] { "wps", "et", "WPP", "FoxitPDFEditor", "FoxitReader" })
+                {
+                    int disabled = controller.BeginCapture(pt, CaptureTrigger.Hotkey, name);
+                    controller.CompleteCapture(disabled, "ignored", name);
+                    Require(bar.IsShown && view.HistoryButton.IsEnabled && !view.TranslateButton.IsEnabled &&
+                        !view.CopyButton.IsEnabled, "history only for " + name);
+                    int drag = controller.BeginCapture(pt, CaptureTrigger.Drag, name);
+                    controller.CompleteCapture(drag, "ignored", name);
+                    Require(!bar.IsShown, "disabled automatic capture for " + name);
+                }
+                int other = controller.BeginCapture(pt, CaptureTrigger.Hotkey, "test");
+                controller.CompleteCapture(other, "selected", "test");
+                Require(view.TranslateButton.IsEnabled && view.CopyButton.IsEnabled, "other apps unaffected by WPS setting");
+                int automatic = controller.BeginCapture(pt, CaptureTrigger.Drag, "test");
+                controller.CompleteCapture(automatic, "", "test");
+                Require(!bar.IsShown, "empty mouse gesture stays hidden");
+                int pending = controller.BeginCapture(pt, CaptureTrigger.Hotkey, "test");
+                controller.DevClick("outside-click");
+                controller.CompleteCapture(pending, "stale", "test");
+                Require(!bar.IsShown && !view.CopyButton.IsEnabled, "no late result after dismissal");
+                controller.DevSimulateSelection("selected again", pt.X, pt.Y, true);
+                Require(bar.IsShown && view.CopyButton.IsEnabled, "next selection restores actions");
+                controller.BeginScreenshotSession();
+                controller.Shortcut.Pressed();
+                Require(!bar.IsShown, "screenshot isolation");
+                controller.EndScreenshotSession();
+                controller.TogglePauseLocal();
+                controller.Shortcut.Pressed();
+                Require(!bar.IsShown, "paused hotkey stays inactive");
+            }
+            Console.WriteLine("PASS manual toolbar, late results, history, dismissal and isolation");
         }
 
         private static void TestToolbarTimeout()

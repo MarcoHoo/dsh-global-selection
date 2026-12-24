@@ -12,7 +12,7 @@ namespace DshScreenKit
 {
     internal sealed class HostBridge : IDisposable
     {
-        public const string Version = "1.3.5";
+        public const string Version = "1.3.6";
 
         private readonly Stream _input;
         private readonly Stream _output;
@@ -171,6 +171,21 @@ namespace DshScreenKit
             m["type"] = "suspended";
             m["suspended"] = suspended;
             return Send(m);
+        }
+
+        public bool SendRunningPrograms(string requestId, string[] programs)
+        {
+            return Send(new Dictionary<string, object> {
+                { "type", "selection-policy" }, { "requestId", requestId }, { "programs", programs }
+            });
+        }
+
+        public bool SendSelectionPolicy(string requestId, string error, CapturePolicy policy)
+        {
+            return Send(new Dictionary<string, object> {
+                { "type", "selection-policy" }, { "requestId", requestId },
+                { "error", error }, { "state", policy.Snapshot() }
+            });
         }
 
         public bool SendDevState(Dictionary<string, object> extra)

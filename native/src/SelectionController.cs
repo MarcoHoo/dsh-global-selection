@@ -70,8 +70,11 @@ namespace DshScreenKit
         private const int DragDelayMs = 30;
         private const int ClickDelayMs = 50;
         private const int HotkeyDelayMs = 15;
-        private const int ChromiumRetryDelayMs = 60;
-        private const int RetryDelayMs = 45;
+        internal readonly CapturePolicy Policy;
+        internal Action<string> AppPaused;
+        private readonly SelectionWorker _reader = new SelectionWorker();
+        // 0 = idle, 1 = copying, 2 = timed out. A pending restore must not block read-only capture.
+        private int _clipboardBusy;
 
         private readonly HostBridge _host;
         private readonly HelperConfig _cfg;
@@ -82,9 +85,8 @@ namespace DshScreenKit
         private Palette _palette;
         private bool _paused;
         private bool _disposed;
-        private bool _capturing;
         private bool _screenshotActive;
-        private int _captureGen;
+        private volatile int _captureGen;
 
         private ToolbarWindow _toolbar;
         private CardWindow _card;
@@ -102,6 +104,7 @@ namespace DshScreenKit
         private bool _downOwn;
         private bool _dragging;
         private Native.POINT _downPt;
+        private IntPtr _downWindow;
         private int _clickCount;
         private Native.POINT _lastClickPt;
         private uint _lastClickTime;
@@ -126,8 +129,9 @@ namespace DshScreenKit
         /// <summary>Returns the tray menu HWND while it is open (for own-window click detection).</summary>
         public Func<IntPtr> TrayMenuHwndProvider;
 
-        public SelectionController(HostBridge host, HelperConfig cfg, Palette palette)
+        public SelectionController(HostBridge host, HelperConfig cfg, Palette palette, string rulesPath = null)
         {
+            Policy = new CapturePolicy(rulesPath);
             _host = host;
             _cfg = cfg;
             _palette = palette;
@@ -137,6 +141,7 @@ namespace DshScreenKit
             _dragThresholdSq = t * t;
 
             _toolbar = new ToolbarWindow(palette);
+            _toolbar.View.SetSelectionAvailable(false);
             _toolbar.View.TranslateClicked += delegate { OnTranslateClicked(); };
             _toolbar.View.CopyClicked += delegate { OnCopyClicked(); };
             _toolbar.View.HistoryClicked += delegate { OnHistoryClicked(); };
@@ -162,7 +167,6 @@ namespace DshScreenKit
             {
                 Log.Exception("mouse hook install", ex);
             }
-            UiaCapture.Prewarm();
         }
 
         // ------------------------------------------------------------------
@@ -193,13 +197,14 @@ namespace DshScreenKit
 
                 if (!_cfg.Enabled)
                 {
-                    CancelPendingCapture();
+                    _reader.Cancel();
                     HideToolbar();
                     if (_card != null) _card.CloseByUser();
                 }
-                else if (!_cfg.AutoCapture)
+                else if (!_cfg.AutoCapture && _selectionTrigger != CaptureTrigger.Hotkey)
                 {
                     CancelPendingCapture();
+                    _reader.Cancel();
                 }
             }
             catch (Exception ex) { Log.Exception("apply config", ex); }
@@ -211,7 +216,7 @@ namespace DshScreenKit
             _paused = !_paused;
             if (_paused)
             {
-                CancelPendingCapture();
+                _reader.Cancel();
                 HideToolbar();
                 if (_card != null) _card.CloseByUser();
             }
@@ -284,7 +289,6 @@ namespace DshScreenKit
                     {
                         _clickCount = 0;
                         NotifyOutsideMouseDown();
-                        CancelPendingCapture();
                         HideToolbar();
                         if (_card != null) _card.CloseByUser();
                     }
@@ -316,6 +320,7 @@ namespace DshScreenKit
             _downOwn = false;
             _dragging = false;
             _downPt = pt;
+            _downWindow = _cfg.AutoCapture ? Native.WindowFromPoint(pt) : IntPtr.Zero;
 
             uint dt = time - _lastClickTime;
             int dblW = Math.Max(Native.GetSystemMetrics(Native.SM_CXDOUBLECLK), 6);
@@ -329,7 +334,6 @@ namespace DshScreenKit
             NotifyOutsideMouseDown();
 
             // A click outside the popup dismisses it and cancels any in-flight capture.
-            CancelPendingCapture();
             HideToolbar();
             if (_card != null) _card.CloseByUser();
         }
@@ -432,7 +436,7 @@ namespace DshScreenKit
         public void BeginScreenshotSession()
         {
             _screenshotActive = true;
-            CancelPendingCapture();
+            _reader.Cancel();
             HideToolbar();
             _down = false;
             _downOwn = false;
@@ -459,13 +463,6 @@ namespace DshScreenKit
             if (_disposed || !EffectiveEnabled || _screenshotActive) return;
             try
             {
-                IntPtr fg = Native.GetForegroundWindow();
-                if (fg == IntPtr.Zero || IsOwnWindow(fg)) return;
-                string cls = Native.ClassNameOf(fg);
-                string proc = Native.ProcessNameOfPid(Native.PidOfWindow(fg));
-                if (AppRules.IsLockOrLogon(proc)) return;
-                if (AppRules.IsShellSurfaceForClicks(proc, cls)) { Log.Info("hotkey: skipped (shell surface " + proc + ")"); return; }
-                if (_cfg.SkipDSH && AppRules.IsDshProcess(proc)) { Log.Info("hotkey: skipped (DSH process)"); return; }
                 Native.POINT cur;
                 Native.GetCursorPos(out cur);
                 StartCapture(cur, CaptureTrigger.Hotkey);
@@ -482,20 +479,37 @@ namespace DshScreenKit
                 {
                     if (!_cfg.AutoCapture) { _lastCaptureSkip = "autoCapture disabled"; return; }
                 }
-                CancelPendingCapture();
-
                 IntPtr fg = Native.GetForegroundWindow();
-                if (fg == IntPtr.Zero) { _lastCaptureSkip = "no foreground window"; return; }
-                if (IsOwnWindow(fg)) { _lastCaptureSkip = "own window is foreground"; return; }
-                string cls = Native.ClassNameOf(fg);
-                uint pid = Native.PidOfWindow(fg);
-                string proc = Native.ProcessNameOfPid(pid);
+                uint pid = fg == IntPtr.Zero ? 0 : Native.PidOfWindow(fg);
+                string proc = pid == 0 ? "" : Native.ProcessNameOfPid(pid);
                 if (AppRules.IsLockOrLogon(proc))
                 {
                     _lastCaptureSkip = "lock/logon foreground";
                     Log.Info("capture skipped: lock/logon foreground");
                     return;
                 }
+                if (_cfg.SkipDSH && AppRules.IsDshProcess(proc))
+                {
+                    _lastCaptureSkip = "DSH process";
+                    Log.Info("capture skipped: DSH process");
+                    return;
+                }
+
+                int gen = BeginCapture(anchor, trigger, proc);
+                if (fg == IntPtr.Zero) { _lastCaptureSkip = "no foreground window"; return; }
+                if (IsOwnWindow(fg)) { _lastCaptureSkip = "own window is foreground"; return; }
+                string blocked = Policy.BlockReason(proc, trigger == CaptureTrigger.Hotkey);
+                if (blocked != null) { _lastCaptureSkip = blocked; return; }
+                if (_reader.Busy || Volatile.Read(ref _clipboardBusy) == 1) { _lastCaptureSkip = "reader busy"; return; }
+                // Never hit-test or query the WPS web surface. A manual invocation
+                // already opened the empty toolbar for History in BeginCapture.
+                if (AppRules.IsWpsProcess(proc) && WpsCapture.IsWebEditor(fg))
+                {
+                    _lastCaptureSkip = "WPS web editor";
+                    Log.Info("capture skipped: " + _lastCaptureSkip + " trigger=" + trigger);
+                    return;
+                }
+                string cls = Native.ClassNameOf(fg);
                 if (AppRules.IsShellSurfaceForClicks(proc, cls))
                 {
                     // Explorer/desktop/taskbar/start-menu: dragging there selects files or nothing, UIA
@@ -515,40 +529,13 @@ namespace DshScreenKit
                         return;
                     }
                 }
-                if (_cfg.SkipDSH && AppRules.IsDshProcess(proc))
-                {
-                    _lastCaptureSkip = "DSH process";
-                    Log.Info("capture skipped: DSH process");
-                    return;
-                }
-
-                bool allowClipboard = pid != (uint)_myPid && AppRules.CanUseClipboardFallback(trigger, proc, cls);
-                Native.POINT downPoint = trigger == CaptureTrigger.Drag ? _downPt : anchor;
-                if (trigger == CaptureTrigger.Drag || trigger == CaptureTrigger.Click)
-                {
-                    // Title-bar / scrollbar / border / menu drags and clicks are window chrome,
-                    // never a text selection: skip them before any capture or synthetic Ctrl+C.
-                    int hit = Native.HitTestAt(downPoint);
-                    if (hit >= 2 && hit <= 21)
-                    {
-                        _lastCaptureSkip = "non-client mouse gesture (" + hit + ")";
-                        Log.Info("capture skipped: non-client mouse gesture (nchittest=" + hit + ")");
-                        return;
-                    }
-                }
-
+                bool allowClipboard = Policy.Mode == "compatible" && pid != (uint)_myPid &&
+                    AppRules.CanUseClipboardFallback(trigger, proc, cls);
                 _lastCaptureSkip = "";
-                _captureStartedAt = unchecked((uint)Environment.TickCount);
-                int gen = ++_captureGen;
-                _capturing = true;
-                _selectionTrigger = trigger;
-                HideToolbar();
-                // UIA bounding-rect sanity (physical pixels, verified for Notepad / WPF / WinForms /
-                // Chrome by the selection probe) runs on top of the WM_NCHITTEST rejection:
-                // click => mouse-up near the selected glyphs; drag => mouse-down near them.
-                int geometry = trigger == CaptureTrigger.Click ? 1 : (trigger == CaptureTrigger.Drag ? 2 : 0);
-                Log.Info("capture start trigger=" + trigger + " proc=" + proc + " clipboardFallback=" + allowClipboard);
-                RunCaptureAsync(gen, anchor, trigger, fg, pid, proc, allowClipboard, downPoint, geometry);
+                RunCaptureAsync(gen, new SelectionRequest {
+                    Frame = fg, Pid = pid, ProcessName = proc, Trigger = trigger, Anchor = anchor,
+                    Down = trigger == CaptureTrigger.Drag ? _downPt : anchor
+                }, allowClipboard);
             }
             catch (Exception ex)
             {
@@ -559,165 +546,142 @@ namespace DshScreenKit
         private void CancelPendingCapture()
         {
             _captureGen++;
-            _capturing = false;
+        }
+
+        internal int BeginCapture(Native.POINT anchor, CaptureTrigger trigger, string sourceProc)
+        {
+            // History is usable immediately, even on the desktop. Never keep an
+            // earlier selection enabled while resolving the current one.
+            HideToolbar();
+            int gen = _captureGen;
+            _selectionTrigger = trigger;
+            _anchor = anchor;
+            _captureStartedAt = unchecked((uint)Environment.TickCount);
+            if (trigger == CaptureTrigger.Hotkey) ShowToolbar("", sourceProc);
+            return gen;
+        }
+
+        internal void CompleteCapture(int gen, string text, string sourceProc)
+        {
+            if (gen != _captureGen || _disposed || !EffectiveEnabled || _screenshotActive) return;
+            if (string.IsNullOrWhiteSpace(text)) return;
+            if (_selectionTrigger != CaptureTrigger.Dev &&
+                Policy.BlockReason(sourceProc, _selectionTrigger == CaptureTrigger.Hotkey) != null) return;
+            if (_selectionTrigger == CaptureTrigger.Hotkey)
+            {
+                // A slow result must not move the toolbar or reset its timer.
+                if (_toolbar.IsShown) SetToolbarText(text);
+            }
+            else ShowToolbar(text, sourceProc);
         }
 
         // ------------------------------------------------------------------
         // capture pipeline
         // ------------------------------------------------------------------
-        private async void RunCaptureAsync(int gen, Native.POINT anchor, CaptureTrigger trigger, IntPtr targetHwnd,
-            uint targetPid, string targetProc, bool allowClipboard, Native.POINT downPoint, int geometry)
+        internal void RulesChanged()
+        {
+            HideToolbar();
+            _reader.Cancel();
+        }
+
+        private void PauseApplication(string process)
+        {
+            if (_disposed || !Policy.Pause(process)) return;
+            Log.Warn("selection auto-paused proc=" + process);
+            if (AppPaused != null) AppPaused(CapturePolicy.Normalize(process));
+        }
+
+        private async void RunCaptureAsync(int gen, SelectionRequest request, bool allowClipboard)
         {
             try
             {
-                int firstDelay = trigger == CaptureTrigger.Hotkey ? HotkeyDelayMs
-                    : trigger == CaptureTrigger.Click ? ClickDelayMs : DragDelayMs;
-                await Task.Delay(firstDelay);
-                if (gen != _captureGen || _disposed) return;
-                if (!EffectiveEnabled) return;
-                if (Native.GetForegroundWindow() != targetHwnd)
+                string process = request.ProcessName;
+                var trigger = request.Trigger;
+                // Capture only the WPS window identity here. COM and TextPattern
+                // calls are exclusively made inside the supervised child.
+                WpsCapture wps = null;
+                if (AppRules.IsWpsProcess(process))
                 {
-                    Log.Info("capture aborted: foreground changed before UIA");
+                    if (!WpsCapture.TryResolve(request.Frame, out wps) || wps == null ||
+                        !wps.Accepts(trigger, _downWindow, request.Anchor)) return;
+                    request.Pane = wps.Identity;
+                }
+                await Task.Delay(trigger == CaptureTrigger.Hotkey ? HotkeyDelayMs
+                    : trigger == CaptureTrigger.Click ? ClickDelayMs : DragDelayMs);
+                if (gen != _captureGen || _disposed || !EffectiveEnabled || !request.IsForeground() ||
+                    Policy.BlockReason(process, trigger == CaptureTrigger.Hotkey) != null ||
+                    (wps != null && !wps.IsCurrent()) || Volatile.Read(ref _clipboardBusy) == 1) return;
+
+                int budget = wps != null ? wps.BudgetMs : (AppRules.IsChromiumLike(process) ? 1250 : 1100);
+                if (_reader.WorkerId == 0) budget += 400; // includes cold CLR startup
+                var read = await _reader.Query(request, budget);
+                Log.Info("selection result proc=" + process + " path=" + read.Path + " ms=" + read.ElapsedMs + " chars=" + read.Text.Length);
+                // Even if the user clicked elsewhere, remember which application
+                // timed out. Never retry, send Ctrl+C or apply a late response.
+                if (read.Path == "timeout" || read.Path == "worker-error")
+                {
+                    PauseApplication(process);
                     return;
                 }
+                if (gen != _captureGen || _disposed || !EffectiveEnabled || read.Stale || !request.IsForeground()
+                    || (wps != null && !wps.IsCurrent())) return;
+                string text = read.Text;
+                if (text.Length == 0 && read.Path == "no-selection" && !read.SelectionKnown &&
+                    allowClipboard && Policy.Mode == "compatible")
+                    text = await RunClipboardFallbackAsync(request.Frame, gen, process);
 
-                bool chromium = AppRules.IsChromiumLike(targetProc);
-                UiaCaptureResult uia = await RunUiaAsync(targetHwnd, targetPid, targetProc, anchor, downPoint, geometry, chromium ? 1250 : 1100);
-                if (gen != _captureGen || _disposed) return;
-                string text = uia.Text ?? "";
-                if (uia.Stale)
-                {
-                    Log.Info("capture aborted: UIA selection does not match the mouse gesture (" + uia.Path + ")");
-                    return;
-                }
-                if (text.Length > 0) Log.Info("uia captured chars=" + text.Length + " path=" + uia.Path + " ms=" + uia.ElapsedMs);
-                else Log.Info("uia miss path=" + (uia.Path ?? "") + " ms=" + uia.ElapsedMs);
+                if (gen == _captureGen && !_disposed && request.IsForeground())
+                    CompleteCapture(gen, text, process);
+            }
+            catch (Exception ex) { Log.Exception("capture pipeline", ex); }
+        }
 
-                // Mouse selections can settle late. Chromium may also need a second
-                // query to expose its accessibility tree, even on a manual hotkey.
-                if (text.Length == 0 && (trigger != CaptureTrigger.Hotkey || chromium))
+        // Manual clipboard fallback is a single transaction. Keep its snapshot in
+        // the helper so cancellation never kills a pending clipboard restore.
+        private Task<string> RunClipboardFallbackAsync(IntPtr targetHwnd, int gen, string process)
+        {
+            if (Interlocked.CompareExchange(ref _clipboardBusy, 1, 0) != 0) return Task.FromResult("");
+            var tcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            try
+            {
+                var th = new Thread(delegate()
                 {
-                    await Task.Delay(chromium ? ChromiumRetryDelayMs : RetryDelayMs);
-                    if (gen != _captureGen || _disposed || !EffectiveEnabled) return;
-                    if (Native.GetForegroundWindow() != targetHwnd) return;
-                    uia = await RunUiaAsync(targetHwnd, targetPid, targetProc, anchor, downPoint, geometry, 800);
-                    if (gen != _captureGen || _disposed) return;
-                    if (uia.Stale)
+                    string r = "";
+                    try { r = TryClipboardFallback(targetHwnd, gen); }
+                    catch (Exception ex) { Log.Exception("clipboard fallback worker", ex); }
+                    finally
                     {
-                        Log.Info("capture aborted: UIA selection does not match the mouse gesture (retry, " + uia.Path + ")");
-                        return;
+                        Interlocked.Exchange(ref _clipboardBusy, 0);
+                        tcs.TrySetResult(r ?? "");
                     }
-                    text = uia.Text ?? "";
-                    if (text.Length > 0) Log.Info("uia captured chars=" + text.Length + " path=" + uia.Path + " ms=" + uia.ElapsedMs + " (retry)");
-                    else Log.Info("uia miss path=" + (uia.Path ?? "") + " ms=" + uia.ElapsedMs + " (retry)");
-                }
-
-                // Only an explicit selection hotkey can reach this fallback.
-                if (text.Length == 0 && allowClipboard && Native.GetForegroundWindow() == targetHwnd)
-                    text = await RunClipboardFallbackAsync(targetHwnd);
-
-                if (gen != _captureGen || _disposed) return;
-                if (text.Length == 0)
-                {
-                    Log.Info("capture empty trigger=" + trigger + " proc=" + targetProc);
-                    return;
-                }
-                if (!EffectiveEnabled) return;
-                if (Native.GetForegroundWindow() != targetHwnd)
-                {
-                    Log.Info("capture aborted: foreground changed before popup");
-                    return;
-                }
-                ShowSelection(text, anchor, trigger, targetProc);
+                });
+                th.IsBackground = true;
+                th.SetApartmentState(ApartmentState.STA);
+                th.Name = "clipboard-fallback";
+                th.Start();
+                return WaitFallbackAsync(tcs.Task, gen, process);
             }
-            catch (Exception ex)
-            {
-                Log.Exception("capture pipeline", ex);
-            }
-            finally
-            {
-                if (gen == _captureGen) _capturing = false;
-            }
+            catch { Interlocked.Exchange(ref _clipboardBusy, 0); throw; }
         }
 
-        private static Task<UiaCaptureResult> RunUiaAsync(IntPtr targetHwnd, uint targetPid, string targetProc,
-            Native.POINT anchor, Native.POINT downPoint, int geometry, int timeoutMs)
+        private async Task<string> WaitFallbackAsync(Task<string> task, int gen, string process)
         {
-            TaskCompletionSource<UiaCaptureResult> tcs = new TaskCompletionSource<UiaCaptureResult>();
-            Thread th = new Thread(delegate()
-            {
-                UiaCaptureResult r;
-                try { r = UiaCapture.TryCapture(targetHwnd, targetPid, targetProc, anchor, downPoint, geometry); }
-                catch (Exception ex)
-                {
-                    r = new UiaCaptureResult();
-                    r.Path = "exception:" + ex.GetType().Name;
-                }
-                tcs.TrySetResult(r);
-            });
-            th.IsBackground = true;
-            th.Name = "uia-capture";
-            th.Start();
-            return WaitWithTimeout(tcs.Task, timeoutMs);
-        }
-
-        private static async Task<UiaCaptureResult> WaitWithTimeout(Task<UiaCaptureResult> task, int timeoutMs)
-        {
-            Task completed = await Task.WhenAny(task, Task.Delay(timeoutMs));
-            if (completed == task)
-            {
-                try { return task.Result; } catch { }
-            }
-            UiaCaptureResult r = new UiaCaptureResult();
-            r.Path = "timeout";
-            Log.Info("UIA capture timed out after " + timeoutMs + "ms");
-            return r;
-        }
-
-        /// <summary>
-        /// Run the Ctrl+C fallback on its own STA worker. Clipboard snapshots and
-        /// the two short copy attempts must never block the WPF thread that
-        /// receives the low-level mouse hook: a slow callback can make Windows
-        /// silently drop WH_MOUSE_LL, after which no further drags are seen until
-        /// the helper restarts. Keeping the UI thread free avoids that failure.
-        /// </summary>
-        private Task<string> RunClipboardFallbackAsync(IntPtr targetHwnd)
-        {
-            TaskCompletionSource<string> tcs = new TaskCompletionSource<string>();
-            Thread th = new Thread(delegate()
-            {
-                string r = "";
-                try { r = TryClipboardFallback(targetHwnd); }
-                catch (Exception ex) { Log.Exception("clipboard fallback worker", ex); }
-                tcs.TrySetResult(r ?? "");
-            });
-            th.IsBackground = true;
-            th.SetApartmentState(ApartmentState.STA);
-            th.Name = "clipboard-fallback";
-            th.Start();
-            return WaitFallbackAsync(tcs.Task, 3000);
-        }
-
-        private static async Task<string> WaitFallbackAsync(Task<string> task, int timeoutMs)
-        {
-            Task completed = await Task.WhenAny(task, Task.Delay(timeoutMs));
-            if (completed == task)
-            {
-                try { return task.Result ?? ""; } catch { return ""; }
-            }
-            Log.Warn("clipboard fallback worker timed out after " + timeoutMs + "ms");
+            if (await Task.WhenAny(task, Task.Delay(3000)) == task) return task.Result;
+            Interlocked.CompareExchange(ref _clipboardBusy, 2, 1);
+            if (gen == _captureGen) CancelPendingCapture();
+            PauseApplication(process);
             return "";
         }
 
         /// <summary>
         /// Careful Ctrl+C fallback on an STA worker: snapshot clipboard ->
-        /// SendInput Ctrl+C (up to two attempts) -> wait for a sequence change and
+        /// SendInput Ctrl+C (once) -> wait for a sequence change and
         /// text -> restore the old clipboard once. Logs only lengths/timings/
         /// sequence numbers, never clipboard contents.
         /// </summary>
-        private string TryClipboardFallback(IntPtr targetHwnd)
+        private string TryClipboardFallback(IntPtr targetHwnd, int gen)
         {
-            if (_disposed) return "";
+            if (_disposed || gen != _captureGen) return "";
             if (Native.GetForegroundWindow() != targetHwnd) return "";
 
             // Do not synthesize chords while the user is still holding modifiers.
@@ -728,11 +692,13 @@ namespace DshScreenKit
                 return "";
             }
 
-            if (ClipboardService.IsWpsClipboard())
+            if (gen != _captureGen) return "";
+            if (ClipboardService.IsProtectedClipboard())
             {
-                Log.Info("clipboard fallback skipped: WPS clipboard");
+                Log.Info("clipboard fallback skipped: protected clipboard");
                 return "";
             }
+            uint seqBefore = ClipboardService.Sequence();
             ClipboardSnapshot snap = ClipboardSnapshot.Capture();
             if (!snap.Captured)
             {
@@ -745,30 +711,29 @@ namespace DshScreenKit
                 return "";
             }
 
-            uint seqBefore = ClipboardService.Sequence();
             Stopwatch total = Stopwatch.StartNew();
             string text = "";
             bool changed = false;
             bool restored = false;
             bool sendFailed = false;
-            int attempts = 0;
             uint seqAfter = seqBefore;
             try
             {
-                while (attempts < 2 && text.Length == 0 && total.ElapsedMilliseconds < 1800)
+                if (gen != _captureGen || _disposed) return "";
+                if (ClipboardService.Sequence() != seqBefore || ClipboardService.IsProtectedClipboard() ||
+                    Native.GetForegroundWindow() != targetHwnd)
                 {
-                    if (Native.GetForegroundWindow() != targetHwnd || ClipboardService.IsWpsClipboard())
-                    {
-                        Log.Info("clipboard fallback stopped: foreground changed or WPS clipboard");
-                        break;
-                    }
-                    attempts++;
-                    if (!Native.SendCtrlC())
-                    {
-                        sendFailed = true;
-                        Log.Warn("clipboard fallback: SendInput Ctrl+C failed (attempt " + attempts + ")");
-                        break;
-                    }
+                    Log.Info("clipboard fallback stopped: foreground or clipboard changed");
+                    return "";
+                }
+                if (gen != _captureGen || _disposed) return "";
+                if (!Native.SendCtrlC())
+                {
+                    sendFailed = true;
+                    Log.Warn("clipboard fallback: SendInput Ctrl+C failed");
+                }
+                else
+                {
                     long attemptStart = total.ElapsedMilliseconds;
                     long changedAt = -1;
                     while (total.ElapsedMilliseconds - attemptStart < 400)
@@ -789,8 +754,6 @@ namespace DshScreenKit
                         }
                         if (total.ElapsedMilliseconds - changedAt > 170) break; // clipboard changed to a non-text payload
                     }
-                    if (text.Length > 0 || changed) break;
-                    Thread.Sleep(70);
                 }
             }
             catch (Exception ex)
@@ -800,26 +763,30 @@ namespace DshScreenKit
             if (changed)
             {
                 Thread.Sleep(6);
-                restored = snap.Restore();
+                if (ClipboardService.Sequence() == seqAfter) restored = snap.Restore();
             }
             Log.Info("clipboard fallback captured=" + (text.Length > 0) + " chars=" + text.Length
-                + " attempts=" + attempts + " changed=" + changed + " sendFailed=" + sendFailed
+                + " changed=" + changed + " sendFailed=" + sendFailed
                 + " seqBefore=" + seqBefore + " seqAfter=" + seqAfter
                 + " restored=" + restored + " ms=" + total.ElapsedMilliseconds);
             return text;
         }
 
-        private void ShowSelection(string text, Native.POINT anchor, CaptureTrigger trigger, string sourceProc)
+        private void SetToolbarText(string text)
         {
-            _selectionText = text;
-            _anchor = anchor;
-            _selectionTrigger = trigger;
+            _selectionText = string.IsNullOrWhiteSpace(text) ? "" : text;
+            _toolbar.View.SetSelectionAvailable(_selectionText.Length > 0);
+        }
+
+        private void ShowToolbar(string text, string sourceProc)
+        {
+            SetToolbarText(text);
             _toolbarTimer.Stop();
-            _toolbar.ShowAt(anchor);
+            _toolbar.ShowAt(_anchor);
             _toolbarTimer.Show(_cfg.ToolbarTimeoutSeconds);
             uint totalMs = unchecked((uint)Environment.TickCount - _captureStartedAt);
-            Log.Info("toolbar shown chars=" + text.Length + " trigger=" + trigger + " proc=" + sourceProc
-                + " anchor=" + anchor.X + "," + anchor.Y + " totalMs=" + totalMs);
+            Log.Info("toolbar shown chars=" + text.Length + " trigger=" + _selectionTrigger + " proc=" + sourceProc
+                + " anchor=" + _anchor.X + "," + _anchor.Y + " totalMs=" + totalMs);
         }
 
         // ------------------------------------------------------------------
@@ -827,7 +794,7 @@ namespace DshScreenKit
         // ------------------------------------------------------------------
         private void OnTranslateClicked()
         {
-            if (_disposed || !EffectiveEnabled) return;
+            if (_disposed || !EffectiveEnabled || !_toolbar.IsShown) return;
             if (string.IsNullOrEmpty(_selectionText)) return;
             try
             {
@@ -878,7 +845,7 @@ namespace DshScreenKit
 
         private void OnCopyClicked()
         {
-            if (_disposed || string.IsNullOrEmpty(_selectionText)) return;
+            if (_disposed || !EffectiveEnabled || !_toolbar.IsShown || string.IsNullOrEmpty(_selectionText)) return;
             try
             {
                 bool ok = ClipboardService.SetText(_selectionText);
@@ -891,10 +858,12 @@ namespace DshScreenKit
 
         private void HideToolbar()
         {
+            CancelPendingCapture();
             try
             {
                 _toolbarTimer.Stop();
                 if (_toolbar.IsShown) _toolbar.HideToolbar();
+                SetToolbarText("");
                 _toolbar.View.SetFeedback(ToolbarFeedback.None);
             }
             catch (Exception ex) { Log.Exception("hide toolbar", ex); }
@@ -903,21 +872,17 @@ namespace DshScreenKit
         // ------------------------------------------------------------------
         // dev/test helpers (only reachable when the process was started with --dev)
         // ------------------------------------------------------------------
-        public void DevSimulateSelection(string text, int x, int y)
+        public void DevSimulateSelection(string text, int x, int y, bool hotkey)
         {
-            CancelPendingCapture();
-            HideToolbar();
             if (_card != null) _card.CloseByUser();
             _lastCaptureSkip = "";
-            if (!EffectiveEnabled)
+            if (!EffectiveEnabled || _screenshotActive)
             {
-                _selectionText = "";
-                Log.Info("dev simulate skipped: helper disabled or paused");
+                HideToolbar();
                 return;
             }
-            if (string.IsNullOrEmpty(text)) { _selectionText = ""; return; }
-            _captureStartedAt = unchecked((uint)Environment.TickCount);
-            ShowSelection(text, new Native.POINT(x, y), CaptureTrigger.Dev, "dev");
+            int gen = BeginCapture(new Native.POINT(x, y), hotkey ? CaptureTrigger.Hotkey : CaptureTrigger.Dev, "dev");
+            CompleteCapture(gen, text, "dev");
         }
 
         /// <summary>
@@ -980,7 +945,6 @@ namespace DshScreenKit
             }
             if (t == "outside-click")
             {
-                CancelPendingCapture();
                 HideToolbar();
                 if (_card != null) _card.CloseByUser();
                 return "ok";
@@ -997,6 +961,9 @@ namespace DshScreenKit
         {
             Dictionary<string, object> d = new Dictionary<string, object>();
             d["toolbarVisible"] = _toolbar.IsShown;
+            d["toolbarTranslateEnabled"] = _toolbar.View.TranslateButton.IsEnabled;
+            d["toolbarCopyEnabled"] = _toolbar.View.CopyButton.IsEnabled;
+            d["toolbarHistoryEnabled"] = _toolbar.View.HistoryButton.IsEnabled;
             d["toolbarFeedback"] = _toolbar.View.Feedback.ToString();
             d["toolbarAnchor"] = new int[] { _anchor.X, _anchor.Y };
             try
@@ -1054,6 +1021,7 @@ namespace DshScreenKit
         {
             if (_disposed) return;
             _disposed = true;
+            _reader.Dispose();
             _captureGen++;
             try { _toolbarTimer.Stop(); } catch { }
             try

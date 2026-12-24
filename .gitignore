@@ -1,1 +1,3 @@
 /docs/ideas-and-plan/
+# Windows can keep the previous executable mapped until the helper exits.
+/native/dsh-screenkit.exe~RF*.TMP
